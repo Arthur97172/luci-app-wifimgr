@@ -14,9 +14,6 @@ msgstr ""
 msgid "· Average signal: %s dBm"
 msgstr ""
 
-msgid "· WiFi 7: %s"
-msgstr ""
-
 msgid "%s networks · %s clients · %s radios up"
 msgstr ""
 
@@ -71,6 +68,9 @@ msgstr ""
 msgid "Active links"
 msgstr ""
 
+msgid "Actual"
+msgstr ""
+
 msgid "Add Access Point"
 msgstr ""
 
@@ -86,10 +86,19 @@ msgstr ""
 msgid "Add WiFi 7 Network"
 msgstr ""
 
-msgid "Add network ▾"
+msgid "Add network"
 msgstr ""
 
 msgid "Advanced parameters"
+msgstr ""
+
+msgid "Afghanistan"
+msgstr ""
+
+msgid "Albania"
+msgstr ""
+
+msgid "Algeria"
 msgstr ""
 
 msgid "Aligned TWT"
@@ -113,7 +122,25 @@ msgstr ""
 msgid "Already part of an MLO group — remove existing MLO first"
 msgstr ""
 
+msgid "American Samoa"
+msgstr ""
+
 msgid "An error occurred."
+msgstr ""
+
+msgid "Andorra"
+msgstr ""
+
+msgid "Angola"
+msgstr ""
+
+msgid "Anguilla"
+msgstr ""
+
+msgid "Antarctica"
+msgstr ""
+
+msgid "Antigua and Barbuda"
 msgstr ""
 
 msgid "Apply"
@@ -123,6 +150,15 @@ msgid "Apply & Reboot"
 msgstr ""
 
 msgid "Applying changes..."
+msgstr ""
+
+msgid "Argentina"
+msgstr ""
+
+msgid "Armenia"
+msgstr ""
+
+msgid "Aruba"
 msgstr ""
 
 msgid "Assoc band"
@@ -143,6 +179,9 @@ msgstr ""
 msgid "Available Networks"
 msgstr ""
 
+msgid "Azerbaijan"
+msgstr ""
+
 msgid "BSSID lock"
 msgstr ""
 
@@ -158,13 +197,37 @@ msgstr ""
 msgid "Background radar"
 msgstr ""
 
+msgid "Bahamas"
+msgstr ""
+
+msgid "Bahrain"
+msgstr ""
+
 msgid "Band"
+msgstr ""
+
+msgid "Bangladesh"
+msgstr ""
+
+msgid "Barbados"
 msgstr ""
 
 msgid "Before sysupgrade: download backup. After sysupgrade: upload & restore."
 msgstr ""
 
+msgid "Belarus"
+msgstr ""
+
 msgid "Belgium"
+msgstr ""
+
+msgid "Belize"
+msgstr ""
+
+msgid "Benin"
+msgstr ""
+
+msgid "Bermuda"
 msgstr ""
 
 msgid "Best Effort"
@@ -173,7 +236,25 @@ msgstr ""
 msgid "Best:"
 msgstr ""
 
+msgid "Bhutan"
+msgstr ""
+
 msgid "Blocks direct traffic between connected clients — useful for guest networks."
+msgstr ""
+
+msgid "Bolivia"
+msgstr ""
+
+msgid "Bonaire, Sint Eustatius and Saba"
+msgstr ""
+
+msgid "Bosnia and Herzegovina"
+msgstr ""
+
+msgid "Botswana"
+msgstr ""
+
+msgid "Bouvet Island"
 msgstr ""
 
 msgid "Brazil"
@@ -182,7 +263,31 @@ msgstr ""
 msgid "Bridge type"
 msgstr ""
 
+msgid "British Indian Ocean Territory"
+msgstr ""
+
+msgid "Brunei"
+msgstr ""
+
+msgid "Bulgaria"
+msgstr ""
+
+msgid "Burkina Faso"
+msgstr ""
+
+msgid "Burundi"
+msgstr ""
+
 msgid "CAC"
+msgstr ""
+
+msgid "Cabo Verde"
+msgstr ""
+
+msgid "Cambodia"
+msgstr ""
+
+msgid "Cameroon"
 msgstr ""
 
 msgid "Canada"
@@ -197,7 +302,16 @@ msgstr ""
 msgid "Cannot add a second MLO STA — one is already active. Remove it first (Networks tab)."
 msgstr ""
 
+msgid "Cayman Islands"
+msgstr ""
+
+msgid "Central African Republic"
+msgstr ""
+
 msgid "Ch"
+msgstr ""
+
+msgid "Chad"
 msgstr ""
 
 msgid "Change"
@@ -212,10 +326,19 @@ msgstr ""
 msgid "Channel width"
 msgstr ""
 
+msgid "Chile"
+msgstr ""
+
 msgid "China"
 msgstr ""
 
+msgid "Chipset"
+msgstr ""
+
 msgid "Choose an upstream network"
+msgstr ""
+
+msgid "Christmas Island"
 msgstr ""
 
 msgid "Client isolation"
@@ -230,10 +353,28 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
+msgid "Cocos (Keeling) Islands"
+msgstr ""
+
+msgid "Colombia"
+msgstr ""
+
+msgid "Comoros"
+msgstr ""
+
 msgid "Config error"
 msgstr ""
 
 msgid "Configuration lost — this network is no longer active. Remove it and set it up again using the wizard."
+msgstr ""
+
+msgid "Configured"
+msgstr ""
+
+msgid "Congo"
+msgstr ""
+
+msgid "Congo, Democratic Republic"
 msgstr ""
 
 msgid "Connected"
@@ -245,6 +386,12 @@ msgstr ""
 msgid "Connection"
 msgstr ""
 
+msgid "Cook Islands"
+msgstr ""
+
+msgid "Costa Rica"
+msgstr ""
+
 msgid "Country"
 msgstr ""
 
@@ -254,7 +401,22 @@ msgstr ""
 msgid "Create WiFi 7 Network"
 msgstr ""
 
+msgid "Croatia"
+msgstr ""
+
+msgid "Cuba"
+msgstr ""
+
+msgid "Curaçao"
+msgstr ""
+
+msgid "Cyprus"
+msgstr ""
+
 msgid "Czech Republic"
+msgstr ""
+
+msgid "Côte d'Ivoire"
 msgstr ""
 
 msgid "DFS"
@@ -278,6 +440,9 @@ msgstr ""
 msgid "Denmark"
 msgstr ""
 
+msgid "Device"
+msgstr ""
+
 msgid "Diagnostics"
 msgstr ""
 
@@ -294,6 +459,15 @@ msgid "Disconnect client"
 msgstr ""
 
 msgid "Disconnected"
+msgstr ""
+
+msgid "Djibouti"
+msgstr ""
+
+msgid "Dominica"
+msgstr ""
+
+msgid "Dominican Republic"
 msgstr ""
 
 msgid "Done"
@@ -314,6 +488,12 @@ msgstr ""
 msgid "Downloaded — %s"
 msgstr ""
 
+msgid "Driver"
+msgstr ""
+
+msgid "Driver-specific per-band TX power tables are not exposed by this hardware."
+msgstr ""
+
 msgid "EML disabled"
 msgstr ""
 
@@ -332,7 +512,16 @@ msgstr ""
 msgid "Each box = one 20 MHz subchannel. Green = active, red = punctured."
 msgstr ""
 
+msgid "Ecuador"
+msgstr ""
+
 msgid "Edit"
+msgstr ""
+
+msgid "Egypt"
+msgstr ""
+
+msgid "El Salvador"
 msgstr ""
 
 msgid "Enable only if you have 802.11b/g devices — reduces 2.4GHz performance for all clients."
@@ -344,10 +533,25 @@ msgstr ""
 msgid "Encryption"
 msgstr ""
 
+msgid "Equatorial Guinea"
+msgstr ""
+
+msgid "Eritrea"
+msgstr ""
+
 msgid "Error: %s"
 msgstr ""
 
 msgid "Error: read failed"
+msgstr ""
+
+msgid "Estonia"
+msgstr ""
+
+msgid "Eswatini"
+msgstr ""
+
+msgid "Ethiopia"
 msgstr ""
 
 msgid "Explicit TxBF"
@@ -365,7 +569,19 @@ msgstr ""
 msgid "Failed to save settings."
 msgstr ""
 
+msgid "Falkland Islands (Malvinas)"
+msgstr ""
+
+msgid "Faroe Islands"
+msgstr ""
+
+msgid "Fiji"
+msgstr ""
+
 msgid "Finland"
+msgstr ""
+
+msgid "Firmware"
 msgstr ""
 
 msgid "Force 5 GHz link"
@@ -374,16 +590,85 @@ msgstr ""
 msgid "France"
 msgstr ""
 
+msgid "French Guiana"
+msgstr ""
+
+msgid "French Polynesia"
+msgstr ""
+
+msgid "French Southern Territories"
+msgstr ""
+
 msgid "Freq"
 msgstr ""
 
+msgid "Gabon"
+msgstr ""
+
+msgid "Gambia"
+msgstr ""
+
+msgid "Georgia"
+msgstr ""
+
 msgid "Germany"
+msgstr ""
+
+msgid "Ghana"
+msgstr ""
+
+msgid "Gibraltar"
+msgstr ""
+
+msgid "Greece"
+msgstr ""
+
+msgid "Greenland"
+msgstr ""
+
+msgid "Grenada"
+msgstr ""
+
+msgid "Guadeloupe"
+msgstr ""
+
+msgid "Guam"
+msgstr ""
+
+msgid "Guatemala"
+msgstr ""
+
+msgid "Guernsey"
+msgstr ""
+
+msgid "Guinea"
+msgstr ""
+
+msgid "Guinea-Bissau"
+msgstr ""
+
+msgid "Guyana"
+msgstr ""
+
+msgid "Haiti"
+msgstr ""
+
+msgid "Hardware ID"
+msgstr ""
+
+msgid "Heard Island and McDonald Islands"
 msgstr ""
 
 msgid "Hidden SSID"
 msgstr ""
 
 msgid "Hide"
+msgstr ""
+
+msgid "Honduras"
+msgstr ""
+
+msgid "Hong Kong"
 msgstr ""
 
 msgid "Hungary"
@@ -395,28 +680,79 @@ msgstr ""
 msgid "IP mode"
 msgstr ""
 
+msgid "Iceland"
+msgstr ""
+
+msgid "India"
+msgstr ""
+
+msgid "Indonesia"
+msgstr ""
+
 msgid "Initiating reboot..."
 msgstr ""
 
 msgid "Interface"
 msgstr ""
 
+msgid "Iran"
+msgstr ""
+
+msgid "Iraq"
+msgstr ""
+
 msgid "Ireland"
+msgstr ""
+
+msgid "Isle of Man"
 msgstr ""
 
 msgid "Isolate clients"
 msgstr ""
 
+msgid "Israel"
+msgstr ""
+
 msgid "Italy"
+msgstr ""
+
+msgid "Jamaica"
 msgstr ""
 
 msgid "Japan"
 msgstr ""
 
+msgid "Jersey"
+msgstr ""
+
+msgid "Jordan"
+msgstr ""
+
+msgid "Kazakhstan"
+msgstr ""
+
+msgid "Kenya"
+msgstr ""
+
 msgid "Kernel"
 msgstr ""
 
+msgid "Kiribati"
+msgstr ""
+
 msgid "Korea"
+msgstr ""
+
+msgid "Korea, North"
+msgstr ""
+
+msgid "Korea, South"
+msgstr ""
+
+msgid "Kuwait"
+msgstr ""
+
+msgid "Kyrgyzstan"
 msgstr ""
 
 msgid "L3 / NAT — connects to upstream WiFi on one radio (STA), re-broadcasts on a different radio (AP)."
@@ -431,10 +767,31 @@ msgstr ""
 msgid "LPI beacon enhance"
 msgstr ""
 
+msgid "Laos"
+msgstr ""
+
+msgid "Latvia"
+msgstr ""
+
+msgid "Lebanon"
+msgstr ""
+
 msgid "Legacy"
 msgstr ""
 
 msgid "Legacy rates (b/g)"
+msgstr ""
+
+msgid "Lesotho"
+msgstr ""
+
+msgid "Liberia"
+msgstr ""
+
+msgid "Libya"
+msgstr ""
+
+msgid "Liechtenstein"
 msgstr ""
 
 msgid "Link"
@@ -450,6 +807,9 @@ msgid "Link Status"
 msgstr ""
 
 msgid "Links"
+msgstr ""
+
+msgid "Lithuania"
 msgstr ""
 
 msgid "Loading diagnostics..."
@@ -468,6 +828,9 @@ msgid "Local SSID is required"
 msgstr ""
 
 msgid "Local password"
+msgstr ""
+
+msgid "Luxembourg"
 msgstr ""
 
 msgid "MAC"
@@ -491,6 +854,27 @@ msgstr ""
 msgid "MLO STA"
 msgstr ""
 
+msgid "Macao"
+msgstr ""
+
+msgid "Madagascar"
+msgstr ""
+
+msgid "Malawi"
+msgstr ""
+
+msgid "Malaysia"
+msgstr ""
+
+msgid "Maldives"
+msgstr ""
+
+msgid "Mali"
+msgstr ""
+
+msgid "Malta"
+msgstr ""
+
 msgid "Manual"
 msgstr ""
 
@@ -498,6 +882,18 @@ msgid "Manual (per-radio dBm)"
 msgstr ""
 
 msgid "Manual: enter dBm limits in the radio cards below, then click Apply here — mode and limits are saved in one step."
+msgstr ""
+
+msgid "Marshall Islands"
+msgstr ""
+
+msgid "Martinique"
+msgstr ""
+
+msgid "Mauritania"
+msgstr ""
+
+msgid "Mauritius"
 msgstr ""
 
 msgid "Max clients"
@@ -509,6 +905,45 @@ msgstr ""
 msgid "Max stations"
 msgstr ""
 
+msgid "Mayotte"
+msgstr ""
+
+msgid "Mexico"
+msgstr ""
+
+msgid "Micronesia"
+msgstr ""
+
+msgid "Moldova"
+msgstr ""
+
+msgid "Monaco"
+msgstr ""
+
+msgid "Mongolia"
+msgstr ""
+
+msgid "Montenegro"
+msgstr ""
+
+msgid "Montserrat"
+msgstr ""
+
+msgid "Morocco"
+msgstr ""
+
+msgid "Mozambique"
+msgstr ""
+
+msgid "Myanmar"
+msgstr ""
+
+msgid "Namibia"
+msgstr ""
+
+msgid "Nauru"
+msgstr ""
+
 msgid "Nearby Networks"
 msgstr ""
 
@@ -516,6 +951,9 @@ msgid "Neg-TTLM"
 msgstr ""
 
 msgid "Neg-TTLM inactive"
+msgstr ""
+
+msgid "Nepal"
 msgstr ""
 
 msgid "Netherlands"
@@ -536,7 +974,22 @@ msgstr ""
 msgid "Networks"
 msgstr ""
 
+msgid "New Caledonia"
+msgstr ""
+
 msgid "New Zealand"
+msgstr ""
+
+msgid "Nicaragua"
+msgstr ""
+
+msgid "Niger"
+msgstr ""
+
+msgid "Nigeria"
+msgstr ""
+
+msgid "Niue"
 msgstr ""
 
 msgid "No"
@@ -572,6 +1025,15 @@ msgstr ""
 msgid "Noise floor"
 msgstr ""
 
+msgid "Norfolk Island"
+msgstr ""
+
+msgid "North Macedonia"
+msgstr ""
+
+msgid "Northern Mariana Islands"
+msgstr ""
+
 msgid "Norway"
 msgstr ""
 
@@ -581,10 +1043,31 @@ msgstr ""
 msgid "OWE (open secure)"
 msgstr ""
 
+msgid "Oman"
+msgstr ""
+
 msgid "Only 1 free radio — MLO requires at least 2. Remove an existing MLO network first."
 msgstr ""
 
 msgid "Open"
+msgstr ""
+
+msgid "Pakistan"
+msgstr ""
+
+msgid "Palau"
+msgstr ""
+
+msgid "Palestine"
+msgstr ""
+
+msgid "Panama"
+msgstr ""
+
+msgid "Papua New Guinea"
+msgstr ""
+
+msgid "Paraguay"
 msgstr ""
 
 msgid "Password"
@@ -602,6 +1085,15 @@ msgstr ""
 msgid "Per-link:"
 msgstr ""
 
+msgid "Peru"
+msgstr ""
+
+msgid "Philippines"
+msgstr ""
+
+msgid "Pitcairn"
+msgstr ""
+
 msgid "Please wait..."
 msgstr ""
 
@@ -614,7 +1106,13 @@ msgstr ""
 msgid "Preamble Puncturing"
 msgstr ""
 
+msgid "Puerto Rico"
+msgstr ""
+
 msgid "Punctured (click to restore)"
+msgstr ""
+
+msgid "Qatar"
 msgstr ""
 
 msgid "RADIO STATS"
@@ -674,7 +1172,16 @@ msgstr ""
 msgid "Restored — wifi reloading…"
 msgstr ""
 
+msgid "Romania"
+msgstr ""
+
 msgid "Russia"
+msgstr ""
+
+msgid "Rwanda"
+msgstr ""
+
+msgid "Réunion"
 msgstr ""
 
 msgid "SDK patch"
@@ -690,6 +1197,39 @@ msgid "SSID is required"
 msgstr ""
 
 msgid "STR (simultaneous TX/RX)"
+msgstr ""
+
+msgid "Saint Barthélemy"
+msgstr ""
+
+msgid "Saint Helena, Ascension and Tristan da Cunha"
+msgstr ""
+
+msgid "Saint Kitts and Nevis"
+msgstr ""
+
+msgid "Saint Lucia"
+msgstr ""
+
+msgid "Saint Martin (French part)"
+msgstr ""
+
+msgid "Saint Pierre and Miquelon"
+msgstr ""
+
+msgid "Saint Vincent and the Grenadines"
+msgstr ""
+
+msgid "Samoa"
+msgstr ""
+
+msgid "San Marino"
+msgstr ""
+
+msgid "Sao Tome and Principe"
+msgstr ""
+
+msgid "Saudi Arabia"
 msgstr ""
 
 msgid "Save"
@@ -731,10 +1271,22 @@ msgstr ""
 msgid "Selected radio is at capacity — choose a different radio or remove an existing network first."
 msgstr ""
 
+msgid "Senegal"
+msgstr ""
+
+msgid "Serbia"
+msgstr ""
+
 msgid "Set Up Repeater"
 msgstr ""
 
+msgid "Seychelles"
+msgstr ""
+
 msgid "Show"
+msgstr ""
+
+msgid "Sierra Leone"
 msgstr ""
 
 msgid "Signal"
@@ -749,13 +1301,40 @@ msgstr ""
 msgid "Sim. links"
 msgstr ""
 
+msgid "Singapore"
+msgstr ""
+
+msgid "Sint Maarten (Dutch part)"
+msgstr ""
+
 msgid "Slovakia"
+msgstr ""
+
+msgid "Slovenia"
+msgstr ""
+
+msgid "Solomon Islands"
+msgstr ""
+
+msgid "Somalia"
+msgstr ""
+
+msgid "South Africa"
+msgstr ""
+
+msgid "South Georgia and the South Sandwich Islands"
+msgstr ""
+
+msgid "South Sudan"
 msgstr ""
 
 msgid "Spain"
 msgstr ""
 
 msgid "Spatial reuse"
+msgstr ""
+
+msgid "Sri Lanka"
 msgstr ""
 
 msgid "Start"
@@ -791,10 +1370,22 @@ msgstr ""
 msgid "Stopping…"
 msgstr ""
 
+msgid "Sudan"
+msgstr ""
+
+msgid "Suriname"
+msgstr ""
+
+msgid "Svalbard and Jan Mayen"
+msgstr ""
+
 msgid "Sweden"
 msgstr ""
 
 msgid "Switzerland"
+msgstr ""
+
+msgid "Syria"
 msgstr ""
 
 msgid "System Logs"
@@ -815,6 +1406,9 @@ msgstr ""
 msgid "TX / RX"
 msgstr ""
 
+msgid "TX Power Info"
+msgstr ""
+
 msgid "TX Power Info — %s"
 msgstr ""
 
@@ -830,22 +1424,73 @@ msgstr ""
 msgid "Taiwan"
 msgstr ""
 
+msgid "Tajikistan"
+msgstr ""
+
+msgid "Tanzania"
+msgstr ""
+
 msgid "Temp:"
+msgstr ""
+
+msgid "Thailand"
 msgstr ""
 
 msgid "This network requires WPA3 encryption."
 msgstr ""
 
+msgid "Timor-Leste"
+msgstr ""
+
+msgid "Togo"
+msgstr ""
+
+msgid "Tokelau"
+msgstr ""
+
+msgid "Tonga"
+msgstr ""
+
 msgid "Total: %s"
 msgstr ""
 
+msgid "Trinidad and Tobago"
+msgstr ""
+
+msgid "Tunisia"
+msgstr ""
+
+msgid "Turkey"
+msgstr ""
+
+msgid "Turkmenistan"
+msgstr ""
+
+msgid "Turks and Caicos Islands"
+msgstr ""
+
+msgid "Tuvalu"
+msgstr ""
+
 msgid "Type"
+msgstr ""
+
+msgid "Uganda"
+msgstr ""
+
+msgid "Ukraine"
+msgstr ""
+
+msgid "United Arab Emirates"
 msgstr ""
 
 msgid "United Kingdom"
 msgstr ""
 
 msgid "United States"
+msgstr ""
+
+msgid "United States Minor Outlying Islands"
 msgstr ""
 
 msgid "Unknown"
@@ -872,10 +1517,34 @@ msgstr ""
 msgid "Upstream password"
 msgstr ""
 
+msgid "Uruguay"
+msgstr ""
+
 msgid "Util"
 msgstr ""
 
+msgid "Uzbekistan"
+msgstr ""
+
+msgid "Vanuatu"
+msgstr ""
+
+msgid "Vatican City"
+msgstr ""
+
+msgid "Venezuela"
+msgstr ""
+
 msgid "Video"
+msgstr ""
+
+msgid "Vietnam"
+msgstr ""
+
+msgid "Virgin Islands, British"
+msgstr ""
+
+msgid "Virgin Islands, U.S."
 msgstr ""
 
 msgid "Voice"
@@ -920,6 +1589,12 @@ msgstr ""
 msgid "WPA3 will be used automatically. Select at least 2 bands."
 msgstr ""
 
+msgid "Wallis and Futuna"
+msgstr ""
+
+msgid "Western Sahara"
+msgstr ""
+
 msgid "WiFi 4"
 msgstr ""
 
@@ -950,7 +1625,19 @@ msgstr ""
 msgid "Width"
 msgstr ""
 
+msgid "World (00)"
+msgstr ""
+
+msgid "Yemen"
+msgstr ""
+
 msgid "Yes"
+msgstr ""
+
+msgid "Zambia"
+msgstr ""
+
+msgid "Zimbabwe"
 msgstr ""
 
 msgid "advertised  ⚠"
@@ -990,6 +1677,12 @@ msgid "idle"
 msgstr ""
 
 msgid "maxassoc"
+msgstr ""
+
+msgid "min %s · avg %s · max %s dBm"
+msgstr ""
+
+msgid "min %s · avg %s · max %s%%"
 msgstr ""
 
 msgid "mlo-steerd:"
@@ -1043,6 +1736,12 @@ msgstr ""
 msgid "·"
 msgstr ""
 
+msgid "· WiFi 7: %s"
+msgstr ""
+
+msgid "Åland Islands"
+msgstr ""
+
 msgid "—"
 msgstr ""
 
@@ -1070,44 +1769,5 @@ msgstr ""
 msgid "■ Stop"
 msgstr ""
 
-msgid "▲"
-msgstr ""
-
 msgid "▶ Resume"
-msgstr ""
-
-msgid "▼"
-msgstr ""
-
-msgid "Actual"
-msgstr ""
-
-msgid "Chipset"
-msgstr ""
-
-msgid "Configured"
-msgstr ""
-
-msgid "Device"
-msgstr ""
-
-msgid "Driver"
-msgstr ""
-
-msgid "Driver-specific per-band TX power tables are not exposed by this hardware."
-msgstr ""
-
-msgid "Firmware"
-msgstr ""
-
-msgid "Hardware ID"
-msgstr ""
-
-msgid "TX Power Info"
-msgstr ""
-
-msgid "min %s · avg %s · max %s dBm"
-msgstr ""
-
-msgid "min %s · avg %s · max %s%%"
 msgstr ""

@@ -14,9 +14,6 @@ msgstr ""
 msgid "· Average signal: %s dBm"
 msgstr "· 平均信号：%s dBm"
 
-msgid "· WiFi 7: %s"
-msgstr "· WiFi 7：%s"
-
 msgid "%s networks · %s clients · %s radios up"
 msgstr "%s 个网络 · %s 个客户端 · %s 个射频已启用"
 
@@ -71,6 +68,9 @@ msgstr "活动 / 总链路"
 msgid "Active links"
 msgstr "活动链路"
 
+msgid "Actual"
+msgstr "当前"
+
 msgid "Add Access Point"
 msgstr "添加接入点"
 
@@ -86,11 +86,20 @@ msgstr "添加 WDS / 桥接"
 msgid "Add WiFi 7 Network"
 msgstr "添加 WiFi 7 网络"
 
-msgid "Add network ▾"
-msgstr "添加网络 ▾"
+msgid "Add network"
+msgstr "添加网络"
 
 msgid "Advanced parameters"
 msgstr "高级参数"
+
+msgid "Afghanistan"
+msgstr "阿富汗"
+
+msgid "Albania"
+msgstr "阿尔巴尼亚"
+
+msgid "Algeria"
+msgstr "阿尔及利亚"
 
 msgid "Aligned TWT"
 msgstr "对齐 TWT"
@@ -113,8 +122,26 @@ msgstr "允许链路"
 msgid "Already part of an MLO group — remove existing MLO first"
 msgstr "已属于 MLO 组 — 请先移除现有 MLO"
 
+msgid "American Samoa"
+msgstr "美属萨摩亚"
+
 msgid "An error occurred."
 msgstr "发生错误。"
+
+msgid "Andorra"
+msgstr "安道尔"
+
+msgid "Angola"
+msgstr "安哥拉"
+
+msgid "Anguilla"
+msgstr "安圭拉"
+
+msgid "Antarctica"
+msgstr "南极洲"
+
+msgid "Antigua and Barbuda"
+msgstr "安提瓜和巴布达"
 
 msgid "Apply"
 msgstr "应用"
@@ -124,6 +151,15 @@ msgstr "应用并重启"
 
 msgid "Applying changes..."
 msgstr "正在应用更改…"
+
+msgid "Argentina"
+msgstr "阿根廷"
+
+msgid "Armenia"
+msgstr "亚美尼亚"
+
+msgid "Aruba"
+msgstr "阿鲁巴"
 
 msgid "Assoc band"
 msgstr "关联频段"
@@ -143,6 +179,9 @@ msgstr "每 8 秒自动刷新 ·"
 msgid "Available Networks"
 msgstr "可用网络"
 
+msgid "Azerbaijan"
+msgstr "阿塞拜疆"
+
 msgid "BSSID lock"
 msgstr "BSSID 锁定"
 
@@ -158,14 +197,38 @@ msgstr "背景"
 msgid "Background radar"
 msgstr "背景雷达"
 
+msgid "Bahamas"
+msgstr "巴哈马"
+
+msgid "Bahrain"
+msgstr "巴林"
+
 msgid "Band"
 msgstr "频段"
+
+msgid "Bangladesh"
+msgstr "孟加拉国"
+
+msgid "Barbados"
+msgstr "巴巴多斯"
 
 msgid "Before sysupgrade: download backup. After sysupgrade: upload & restore."
 msgstr "系统升级前：下载备份。系统升级后：上传并恢复。"
 
+msgid "Belarus"
+msgstr "白俄罗斯"
+
 msgid "Belgium"
 msgstr "比利时"
+
+msgid "Belize"
+msgstr "伯利兹"
+
+msgid "Benin"
+msgstr "贝宁"
+
+msgid "Bermuda"
+msgstr "百慕大"
 
 msgid "Best Effort"
 msgstr "尽力而为"
@@ -173,8 +236,26 @@ msgstr "尽力而为"
 msgid "Best:"
 msgstr "最佳："
 
+msgid "Bhutan"
+msgstr "不丹"
+
 msgid "Blocks direct traffic between connected clients — useful for guest networks."
 msgstr "阻止已连接客户端之间直接通信 — 适用于访客网络。"
+
+msgid "Bolivia"
+msgstr "玻利维亚"
+
+msgid "Bonaire, Sint Eustatius and Saba"
+msgstr "博奈尔、圣尤斯特歇斯和萨巴"
+
+msgid "Bosnia and Herzegovina"
+msgstr "波斯尼亚和黑塞哥维那"
+
+msgid "Botswana"
+msgstr "博茨瓦纳"
+
+msgid "Bouvet Island"
+msgstr "布韦岛"
 
 msgid "Brazil"
 msgstr "巴西"
@@ -182,8 +263,32 @@ msgstr "巴西"
 msgid "Bridge type"
 msgstr "桥接类型"
 
+msgid "British Indian Ocean Territory"
+msgstr "英属印度洋领地"
+
+msgid "Brunei"
+msgstr "文莱"
+
+msgid "Bulgaria"
+msgstr "保加利亚"
+
+msgid "Burkina Faso"
+msgstr "布基纳法索"
+
+msgid "Burundi"
+msgstr "布隆迪"
+
 msgid "CAC"
 msgstr "CAC"
+
+msgid "Cabo Verde"
+msgstr "佛得角"
+
+msgid "Cambodia"
+msgstr "柬埔寨"
+
+msgid "Cameroon"
+msgstr "喀麦隆"
 
 msgid "Canada"
 msgstr "加拿大"
@@ -197,8 +302,17 @@ msgstr "无法添加 MLO STA — 相同射频上已有本地 MLO AP 运行。请
 msgid "Cannot add a second MLO STA — one is already active. Remove it first (Networks tab)."
 msgstr "无法添加第二个 MLO STA — 已有一个正在运行。请先移除它（“网络”标签页）。"
 
+msgid "Cayman Islands"
+msgstr "开曼群岛"
+
+msgid "Central African Republic"
+msgstr "中非共和国"
+
 msgid "Ch"
 msgstr "信道"
+
+msgid "Chad"
+msgstr "乍得"
 
 msgid "Change"
 msgstr "更改"
@@ -212,11 +326,20 @@ msgstr "信道"
 msgid "Channel width"
 msgstr "信道宽度"
 
+msgid "Chile"
+msgstr "智利"
+
 msgid "China"
 msgstr "中国"
 
+msgid "Chipset"
+msgstr "芯片组"
+
 msgid "Choose an upstream network"
 msgstr "选择上级网络"
+
+msgid "Christmas Island"
+msgstr "圣诞岛"
 
 msgid "Client isolation"
 msgstr "客户端隔离"
@@ -230,11 +353,29 @@ msgstr "客户端将获得此路由器的 LAN IP 地址。"
 msgid "Close"
 msgstr "关闭"
 
+msgid "Cocos (Keeling) Islands"
+msgstr "科科斯（基林）群岛"
+
+msgid "Colombia"
+msgstr "哥伦比亚"
+
+msgid "Comoros"
+msgstr "科摩罗"
+
 msgid "Config error"
 msgstr "配置错误"
 
 msgid "Configuration lost — this network is no longer active. Remove it and set it up again using the wizard."
 msgstr "配置已丢失 — 此网络不再生效。请将其移除并使用向导重新设置。"
+
+msgid "Configured"
+msgstr "已配置"
+
+msgid "Congo"
+msgstr "刚果（布）"
+
+msgid "Congo, Democratic Republic"
+msgstr "刚果（金）"
 
 msgid "Connected"
 msgstr "已连接"
@@ -245,6 +386,12 @@ msgstr "连接中…"
 msgid "Connection"
 msgstr "连接"
 
+msgid "Cook Islands"
+msgstr "库克群岛"
+
+msgid "Costa Rica"
+msgstr "哥斯达黎加"
+
 msgid "Country"
 msgstr "国家/地区"
 
@@ -254,8 +401,23 @@ msgstr "国家和法规索引必须一起更改。"
 msgid "Create WiFi 7 Network"
 msgstr "创建 WiFi 7 网络"
 
+msgid "Croatia"
+msgstr "克罗地亚"
+
+msgid "Cuba"
+msgstr "古巴"
+
+msgid "Curaçao"
+msgstr "库拉索"
+
+msgid "Cyprus"
+msgstr "塞浦路斯"
+
 msgid "Czech Republic"
 msgstr "捷克"
+
+msgid "Côte d'Ivoire"
+msgstr "科特迪瓦"
 
 msgid "DFS"
 msgstr "DFS"
@@ -278,6 +440,9 @@ msgstr "守护进程日志"
 msgid "Denmark"
 msgstr "丹麦"
 
+msgid "Device"
+msgstr "设备"
+
 msgid "Diagnostics"
 msgstr "诊断"
 
@@ -295,6 +460,15 @@ msgstr "断开客户端"
 
 msgid "Disconnected"
 msgstr "已断开"
+
+msgid "Djibouti"
+msgstr "吉布提"
+
+msgid "Dominica"
+msgstr "多米尼克"
+
+msgid "Dominican Republic"
+msgstr "多米尼加共和国"
 
 msgid "Done"
 msgstr "完成"
@@ -314,6 +488,12 @@ msgstr "下载备份"
 msgid "Downloaded — %s"
 msgstr "已下载 — %s"
 
+msgid "Driver"
+msgstr "驱动"
+
+msgid "Driver-specific per-band TX power tables are not exposed by this hardware."
+msgstr "此硬件未提供按频段区分的驱动发射功率表。"
+
 msgid "EML disabled"
 msgstr "EML 已禁用"
 
@@ -332,8 +512,17 @@ msgstr "EMLSR 支持"
 msgid "Each box = one 20 MHz subchannel. Green = active, red = punctured."
 msgstr "每个方块代表一个 20 MHz 子信道。绿色 = 启用，红色 = 打孔。"
 
+msgid "Ecuador"
+msgstr "厄瓜多尔"
+
 msgid "Edit"
 msgstr "编辑"
+
+msgid "Egypt"
+msgstr "埃及"
+
+msgid "El Salvador"
+msgstr "萨尔瓦多"
 
 msgid "Enable only if you have 802.11b/g devices — reduces 2.4GHz performance for all clients."
 msgstr "仅在拥有 802.11b/g 设备时启用 — 会降低所有客户端的 2.4GHz 性能。"
@@ -344,11 +533,26 @@ msgstr "正在启用 WiFi 7…"
 msgid "Encryption"
 msgstr "加密方式"
 
+msgid "Equatorial Guinea"
+msgstr "赤道几内亚"
+
+msgid "Eritrea"
+msgstr "厄立特里亚"
+
 msgid "Error: %s"
 msgstr "错误：%s"
 
 msgid "Error: read failed"
 msgstr "错误：读取失败"
+
+msgid "Estonia"
+msgstr "爱沙尼亚"
+
+msgid "Eswatini"
+msgstr "埃斯瓦蒂尼"
+
+msgid "Ethiopia"
+msgstr "埃塞俄比亚"
 
 msgid "Explicit TxBF"
 msgstr "显式 TxBF"
@@ -365,8 +569,20 @@ msgstr "失败"
 msgid "Failed to save settings."
 msgstr "保存设置失败。"
 
+msgid "Falkland Islands (Malvinas)"
+msgstr "福克兰群岛（马尔维纳斯）"
+
+msgid "Faroe Islands"
+msgstr "法罗群岛"
+
+msgid "Fiji"
+msgstr "斐济"
+
 msgid "Finland"
 msgstr "芬兰"
+
+msgid "Firmware"
+msgstr "固件"
 
 msgid "Force 5 GHz link"
 msgstr "强制使用 5 GHz 链路"
@@ -374,17 +590,86 @@ msgstr "强制使用 5 GHz 链路"
 msgid "France"
 msgstr "法国"
 
+msgid "French Guiana"
+msgstr "法属圭亚那"
+
+msgid "French Polynesia"
+msgstr "法属波利尼西亚"
+
+msgid "French Southern Territories"
+msgstr "法属南部领地"
+
 msgid "Freq"
 msgstr "频率"
 
+msgid "Gabon"
+msgstr "加蓬"
+
+msgid "Gambia"
+msgstr "冈比亚"
+
+msgid "Georgia"
+msgstr "格鲁吉亚"
+
 msgid "Germany"
 msgstr "德国"
+
+msgid "Ghana"
+msgstr "加纳"
+
+msgid "Gibraltar"
+msgstr "直布罗陀"
+
+msgid "Greece"
+msgstr "希腊"
+
+msgid "Greenland"
+msgstr "格陵兰"
+
+msgid "Grenada"
+msgstr "格林纳达"
+
+msgid "Guadeloupe"
+msgstr "瓜德罗普"
+
+msgid "Guam"
+msgstr "关岛"
+
+msgid "Guatemala"
+msgstr "危地马拉"
+
+msgid "Guernsey"
+msgstr "根西岛"
+
+msgid "Guinea"
+msgstr "几内亚"
+
+msgid "Guinea-Bissau"
+msgstr "几内亚比绍"
+
+msgid "Guyana"
+msgstr "圭亚那"
+
+msgid "Haiti"
+msgstr "海地"
+
+msgid "Hardware ID"
+msgstr "硬件 ID"
+
+msgid "Heard Island and McDonald Islands"
+msgstr "赫德岛与麦克唐纳群岛"
 
 msgid "Hidden SSID"
 msgstr "隐藏 SSID"
 
 msgid "Hide"
 msgstr "隐藏"
+
+msgid "Honduras"
+msgstr "洪都拉斯"
+
+msgid "Hong Kong"
+msgstr "香港"
 
 msgid "Hungary"
 msgstr "匈牙利"
@@ -395,29 +680,80 @@ msgstr "IP 地址"
 msgid "IP mode"
 msgstr "IP 模式"
 
+msgid "Iceland"
+msgstr "冰岛"
+
+msgid "India"
+msgstr "印度"
+
+msgid "Indonesia"
+msgstr "印度尼西亚"
+
 msgid "Initiating reboot..."
 msgstr "正在重启…"
 
 msgid "Interface"
 msgstr "接口"
 
+msgid "Iran"
+msgstr "伊朗"
+
+msgid "Iraq"
+msgstr "伊拉克"
+
 msgid "Ireland"
 msgstr "爱尔兰"
+
+msgid "Isle of Man"
+msgstr "马恩岛"
 
 msgid "Isolate clients"
 msgstr "客户端隔离"
 
+msgid "Israel"
+msgstr "以色列"
+
 msgid "Italy"
 msgstr "意大利"
+
+msgid "Jamaica"
+msgstr "牙买加"
 
 msgid "Japan"
 msgstr "日本"
 
+msgid "Jersey"
+msgstr "泽西岛"
+
+msgid "Jordan"
+msgstr "约旦"
+
+msgid "Kazakhstan"
+msgstr "哈萨克斯坦"
+
+msgid "Kenya"
+msgstr "肯尼亚"
+
 msgid "Kernel"
 msgstr "内核"
 
+msgid "Kiribati"
+msgstr "基里巴斯"
+
 msgid "Korea"
 msgstr "韩国"
+
+msgid "Korea, North"
+msgstr "朝鲜"
+
+msgid "Korea, South"
+msgstr "韩国"
+
+msgid "Kuwait"
+msgstr "科威特"
+
+msgid "Kyrgyzstan"
+msgstr "吉尔吉斯斯坦"
 
 msgid "L3 / NAT — connects to upstream WiFi on one radio (STA), re-broadcasts on a different radio (AP)."
 msgstr "三层 / NAT — 在一个射频上连接上级 WiFi（STA），并在另一个射频上重新广播（AP）。"
@@ -431,11 +767,32 @@ msgstr "LPI SKU 索引"
 msgid "LPI beacon enhance"
 msgstr "LPI 信标增强"
 
+msgid "Laos"
+msgstr "老挝"
+
+msgid "Latvia"
+msgstr "拉脱维亚"
+
+msgid "Lebanon"
+msgstr "黎巴嫩"
+
 msgid "Legacy"
 msgstr "传统"
 
 msgid "Legacy rates (b/g)"
 msgstr "传统速率 (b/g)"
+
+msgid "Lesotho"
+msgstr "莱索托"
+
+msgid "Liberia"
+msgstr "利比里亚"
+
+msgid "Libya"
+msgstr "利比亚"
+
+msgid "Liechtenstein"
+msgstr "列支敦士登"
 
 msgid "Link"
 msgstr "链路"
@@ -451,6 +808,9 @@ msgstr "链路状态"
 
 msgid "Links"
 msgstr "链路"
+
+msgid "Lithuania"
+msgstr "立陶宛"
 
 msgid "Loading diagnostics..."
 msgstr "正在加载诊断信息…"
@@ -469,6 +829,9 @@ msgstr "本地 SSID 为必填项"
 
 msgid "Local password"
 msgstr "本地密码"
+
+msgid "Luxembourg"
+msgstr "卢森堡"
 
 msgid "MAC"
 msgstr "MAC"
@@ -491,6 +854,27 @@ msgstr "MLO 客户端"
 msgid "MLO STA"
 msgstr "MLO STA"
 
+msgid "Macao"
+msgstr "澳门"
+
+msgid "Madagascar"
+msgstr "马达加斯加"
+
+msgid "Malawi"
+msgstr "马拉维"
+
+msgid "Malaysia"
+msgstr "马来西亚"
+
+msgid "Maldives"
+msgstr "马尔代夫"
+
+msgid "Mali"
+msgstr "马里"
+
+msgid "Malta"
+msgstr "马耳他"
+
 msgid "Manual"
 msgstr "手动"
 
@@ -499,6 +883,18 @@ msgstr "手动（按射频设置 dBm）"
 
 msgid "Manual: enter dBm limits in the radio cards below, then click Apply here — mode and limits are saved in one step."
 msgstr "手动：在下方射频卡片中输入 dBm 限制，然后点击此处的应用 — 模式和限制会一起保存。"
+
+msgid "Marshall Islands"
+msgstr "马绍尔群岛"
+
+msgid "Martinique"
+msgstr "马提尼克"
+
+msgid "Mauritania"
+msgstr "毛里塔尼亚"
+
+msgid "Mauritius"
+msgstr "毛里求斯"
 
 msgid "Max clients"
 msgstr "最大客户端数"
@@ -509,6 +905,45 @@ msgstr "最大并发链路数"
 msgid "Max stations"
 msgstr "最大站点数"
 
+msgid "Mayotte"
+msgstr "马约特"
+
+msgid "Mexico"
+msgstr "墨西哥"
+
+msgid "Micronesia"
+msgstr "密克罗尼西亚"
+
+msgid "Moldova"
+msgstr "摩尔多瓦"
+
+msgid "Monaco"
+msgstr "摩纳哥"
+
+msgid "Mongolia"
+msgstr "蒙古"
+
+msgid "Montenegro"
+msgstr "黑山"
+
+msgid "Montserrat"
+msgstr "蒙特塞拉特"
+
+msgid "Morocco"
+msgstr "摩洛哥"
+
+msgid "Mozambique"
+msgstr "莫桑比克"
+
+msgid "Myanmar"
+msgstr "缅甸"
+
+msgid "Namibia"
+msgstr "纳米比亚"
+
+msgid "Nauru"
+msgstr "瑙鲁"
+
 msgid "Nearby Networks"
 msgstr "附近网络"
 
@@ -517,6 +952,9 @@ msgstr "Neg-TTLM"
 
 msgid "Neg-TTLM inactive"
 msgstr "Neg-TTLM 未启用"
+
+msgid "Nepal"
+msgstr "尼泊尔"
 
 msgid "Netherlands"
 msgstr "荷兰"
@@ -536,8 +974,23 @@ msgstr "网络名称为必填项。"
 msgid "Networks"
 msgstr "网络"
 
+msgid "New Caledonia"
+msgstr "新喀里多尼亚"
+
 msgid "New Zealand"
 msgstr "新西兰"
+
+msgid "Nicaragua"
+msgstr "尼加拉瓜"
+
+msgid "Niger"
+msgstr "尼日尔"
+
+msgid "Nigeria"
+msgstr "尼日利亚"
+
+msgid "Niue"
+msgstr "纽埃"
 
 msgid "No"
 msgstr "否"
@@ -572,6 +1025,15 @@ msgstr "底噪"
 msgid "Noise floor"
 msgstr "底噪"
 
+msgid "Norfolk Island"
+msgstr "诺福克岛"
+
+msgid "North Macedonia"
+msgstr "北马其顿"
+
+msgid "Northern Mariana Islands"
+msgstr "北马里亚纳群岛"
+
 msgid "Norway"
 msgstr "挪威"
 
@@ -581,11 +1043,32 @@ msgstr "OWE"
 msgid "OWE (open secure)"
 msgstr "OWE（开放加密）"
 
+msgid "Oman"
+msgstr "阿曼"
+
 msgid "Only 1 free radio — MLO requires at least 2. Remove an existing MLO network first."
 msgstr "仅有 1 个空闲射频 — MLO 至少需要 2 个。请先移除现有 MLO 网络。"
 
 msgid "Open"
 msgstr "开放"
+
+msgid "Pakistan"
+msgstr "巴基斯坦"
+
+msgid "Palau"
+msgstr "帕劳"
+
+msgid "Palestine"
+msgstr "巴勒斯坦"
+
+msgid "Panama"
+msgstr "巴拿马"
+
+msgid "Papua New Guinea"
+msgstr "巴布亚新几内亚"
+
+msgid "Paraguay"
+msgstr "巴拉圭"
 
 msgid "Password"
 msgstr "密码"
@@ -602,6 +1085,15 @@ msgstr "各链路（WiFi 7）"
 msgid "Per-link:"
 msgstr "各链路："
 
+msgid "Peru"
+msgstr "秘鲁"
+
+msgid "Philippines"
+msgstr "菲律宾"
+
+msgid "Pitcairn"
+msgstr "皮特凯恩"
+
 msgid "Please wait..."
 msgstr "请稍候…"
 
@@ -614,8 +1106,14 @@ msgstr "葡萄牙"
 msgid "Preamble Puncturing"
 msgstr "前导码打孔"
 
+msgid "Puerto Rico"
+msgstr "波多黎各"
+
 msgid "Punctured (click to restore)"
 msgstr "已打孔（点击恢复）"
+
+msgid "Qatar"
+msgstr "卡塔尔"
 
 msgid "RADIO STATS"
 msgstr "射频统计"
@@ -674,8 +1172,17 @@ msgstr "需要"
 msgid "Restored — wifi reloading…"
 msgstr "已恢复 — 正在重载无线配置…"
 
+msgid "Romania"
+msgstr "罗马尼亚"
+
 msgid "Russia"
 msgstr "俄罗斯"
+
+msgid "Rwanda"
+msgstr "卢旺达"
+
+msgid "Réunion"
+msgstr "留尼汪"
 
 msgid "SDK patch"
 msgstr "SDK 补丁"
@@ -691,6 +1198,39 @@ msgstr "SSID 为必填项"
 
 msgid "STR (simultaneous TX/RX)"
 msgstr "STR（同时收发）"
+
+msgid "Saint Barthélemy"
+msgstr "圣巴泰勒米"
+
+msgid "Saint Helena, Ascension and Tristan da Cunha"
+msgstr "圣赫勒拿、阿森松和特里斯坦-达库尼亚"
+
+msgid "Saint Kitts and Nevis"
+msgstr "圣基茨和尼维斯"
+
+msgid "Saint Lucia"
+msgstr "圣卢西亚"
+
+msgid "Saint Martin (French part)"
+msgstr "法属圣马丁"
+
+msgid "Saint Pierre and Miquelon"
+msgstr "圣皮埃尔和密克隆"
+
+msgid "Saint Vincent and the Grenadines"
+msgstr "圣文森特和格林纳丁斯"
+
+msgid "Samoa"
+msgstr "萨摩亚"
+
+msgid "San Marino"
+msgstr "圣马力诺"
+
+msgid "Sao Tome and Principe"
+msgstr "圣多美和普林西比"
+
+msgid "Saudi Arabia"
+msgstr "沙特阿拉伯"
 
 msgid "Save"
 msgstr "保存"
@@ -731,11 +1271,23 @@ msgstr "所选频段属于 MLO 组 — 请选择其他频段。"
 msgid "Selected radio is at capacity — choose a different radio or remove an existing network first."
 msgstr "所选射频已达容量上限 — 请选择其他射频或先移除现有网络。"
 
+msgid "Senegal"
+msgstr "塞内加尔"
+
+msgid "Serbia"
+msgstr "塞尔维亚"
+
 msgid "Set Up Repeater"
 msgstr "设置中继"
 
+msgid "Seychelles"
+msgstr "塞舌尔"
+
 msgid "Show"
 msgstr "显示"
+
+msgid "Sierra Leone"
+msgstr "塞拉利昂"
 
 msgid "Signal"
 msgstr "信号"
@@ -749,14 +1301,41 @@ msgstr "各链路信号历史"
 msgid "Sim. links"
 msgstr "并发链路"
 
+msgid "Singapore"
+msgstr "新加坡"
+
+msgid "Sint Maarten (Dutch part)"
+msgstr "荷属圣马丁"
+
 msgid "Slovakia"
 msgstr "斯洛伐克"
+
+msgid "Slovenia"
+msgstr "斯洛文尼亚"
+
+msgid "Solomon Islands"
+msgstr "所罗门群岛"
+
+msgid "Somalia"
+msgstr "索马里"
+
+msgid "South Africa"
+msgstr "南非"
+
+msgid "South Georgia and the South Sandwich Islands"
+msgstr "南乔治亚和南桑威奇群岛"
+
+msgid "South Sudan"
+msgstr "南苏丹"
 
 msgid "Spain"
 msgstr "西班牙"
 
 msgid "Spatial reuse"
 msgstr "空间复用"
+
+msgid "Sri Lanka"
+msgstr "斯里兰卡"
 
 msgid "Start"
 msgstr "启动"
@@ -791,11 +1370,23 @@ msgstr "正在停止 WiFi…"
 msgid "Stopping…"
 msgstr "正在停止…"
 
+msgid "Sudan"
+msgstr "苏丹"
+
+msgid "Suriname"
+msgstr "苏里南"
+
+msgid "Svalbard and Jan Mayen"
+msgstr "斯瓦尔巴和扬马延"
+
 msgid "Sweden"
 msgstr "瑞典"
 
 msgid "Switzerland"
 msgstr "瑞士"
+
+msgid "Syria"
+msgstr "叙利亚"
 
 msgid "System Logs"
 msgstr "系统日志"
@@ -815,6 +1406,9 @@ msgstr "发送"
 msgid "TX / RX"
 msgstr "发送 / 接收"
 
+msgid "TX Power Info"
+msgstr "发射功率信息"
+
 msgid "TX Power Info — %s"
 msgstr "发射功率信息 — %s"
 
@@ -830,23 +1424,74 @@ msgstr "发射功率模式"
 msgid "Taiwan"
 msgstr "台湾"
 
+msgid "Tajikistan"
+msgstr "塔吉克斯坦"
+
+msgid "Tanzania"
+msgstr "坦桑尼亚"
+
 msgid "Temp:"
 msgstr "温度："
+
+msgid "Thailand"
+msgstr "泰国"
 
 msgid "This network requires WPA3 encryption."
 msgstr "此网络需要 WPA3 加密。"
 
+msgid "Timor-Leste"
+msgstr "东帝汶"
+
+msgid "Togo"
+msgstr "多哥"
+
+msgid "Tokelau"
+msgstr "托克劳"
+
+msgid "Tonga"
+msgstr "汤加"
+
 msgid "Total: %s"
 msgstr "总计：%s"
 
+msgid "Trinidad and Tobago"
+msgstr "特立尼达和多巴哥"
+
+msgid "Tunisia"
+msgstr "突尼斯"
+
+msgid "Turkey"
+msgstr "土耳其"
+
+msgid "Turkmenistan"
+msgstr "土库曼斯坦"
+
+msgid "Turks and Caicos Islands"
+msgstr "特克斯和凯科斯群岛"
+
+msgid "Tuvalu"
+msgstr "图瓦卢"
+
 msgid "Type"
 msgstr "类型"
+
+msgid "Uganda"
+msgstr "乌干达"
+
+msgid "Ukraine"
+msgstr "乌克兰"
+
+msgid "United Arab Emirates"
+msgstr "阿联酋"
 
 msgid "United Kingdom"
 msgstr "英国"
 
 msgid "United States"
 msgstr "美国"
+
+msgid "United States Minor Outlying Islands"
+msgstr "美国本土外小岛屿"
 
 msgid "Unknown"
 msgstr "未知"
@@ -872,11 +1517,35 @@ msgstr "正在上传…"
 msgid "Upstream password"
 msgstr "上级密码"
 
+msgid "Uruguay"
+msgstr "乌拉圭"
+
 msgid "Util"
 msgstr "利用率"
 
+msgid "Uzbekistan"
+msgstr "乌兹别克斯坦"
+
+msgid "Vanuatu"
+msgstr "瓦努阿图"
+
+msgid "Vatican City"
+msgstr "梵蒂冈"
+
+msgid "Venezuela"
+msgstr "委内瑞拉"
+
 msgid "Video"
 msgstr "视频"
+
+msgid "Vietnam"
+msgstr "越南"
+
+msgid "Virgin Islands, British"
+msgstr "英属维尔京群岛"
+
+msgid "Virgin Islands, U.S."
+msgstr "美属维尔京群岛"
 
 msgid "Voice"
 msgstr "语音"
@@ -920,6 +1589,12 @@ msgstr "WPA3"
 msgid "WPA3 will be used automatically. Select at least 2 bands."
 msgstr "将自动使用 WPA3。请至少选择 2 个频段。"
 
+msgid "Wallis and Futuna"
+msgstr "瓦利斯和富图纳"
+
+msgid "Western Sahara"
+msgstr "西撒哈拉"
+
 msgid "WiFi 4"
 msgstr "WiFi 4"
 
@@ -950,8 +1625,20 @@ msgstr "WiFi 重启耗时超出预期 — 请检查“网络”标签页。如�
 msgid "Width"
 msgstr "带宽"
 
+msgid "World (00)"
+msgstr "全球（00）"
+
+msgid "Yemen"
+msgstr "也门"
+
 msgid "Yes"
 msgstr "是"
+
+msgid "Zambia"
+msgstr "赞比亚"
+
+msgid "Zimbabwe"
+msgstr "津巴布韦"
 
 msgid "advertised  ⚠"
 msgstr "已通告 ⚠"
@@ -991,6 +1678,12 @@ msgstr "空闲"
 
 msgid "maxassoc"
 msgstr "maxassoc"
+
+msgid "min %s · avg %s · max %s dBm"
+msgstr "最小 %s · 平均 %s · 最大 %s dBm"
+
+msgid "min %s · avg %s · max %s%%"
+msgstr "最小 %s · 平均 %s · 最大 %s%%"
 
 msgid "mlo-steerd:"
 msgstr "mlo-steerd："
@@ -1043,6 +1736,12 @@ msgstr "wwan（上行）"
 msgid "·"
 msgstr "·"
 
+msgid "· WiFi 7: %s"
+msgstr "· WiFi 7：%s"
+
+msgid "Åland Islands"
+msgstr "奥兰群岛"
+
 msgid "—"
 msgstr "—"
 
@@ -1070,44 +1769,5 @@ msgstr "↓ 发往客户端"
 msgid "■ Stop"
 msgstr "■ 停止"
 
-msgid "▲"
-msgstr "▲"
-
 msgid "▶ Resume"
 msgstr "▶ 继续"
-
-msgid "▼"
-msgstr "▼"
-
-msgid "Actual"
-msgstr "当前"
-
-msgid "Chipset"
-msgstr "芯片组"
-
-msgid "Configured"
-msgstr "已配置"
-
-msgid "Device"
-msgstr "设备"
-
-msgid "Driver"
-msgstr "驱动"
-
-msgid "Driver-specific per-band TX power tables are not exposed by this hardware."
-msgstr "此硬件未提供按频段区分的驱动发射功率表。"
-
-msgid "Firmware"
-msgstr "固件"
-
-msgid "Hardware ID"
-msgstr "硬件 ID"
-
-msgid "TX Power Info"
-msgstr "发射功率信息"
-
-msgid "min %s · avg %s · max %s dBm"
-msgstr "最小 %s · 平均 %s · 最大 %s dBm"
-
-msgid "min %s · avg %s · max %s%%"
-msgstr "最小 %s · 平均 %s · 最大 %s%%"

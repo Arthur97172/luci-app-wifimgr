@@ -194,6 +194,47 @@ function node(tag, attrs) {
 }
 
 function sp(text, style) { return node('span', style ? { style: style } : {}, text); }
+
+var WM_ICON_PATHS = {
+    chevron: 'M6 9l6 6 6-6',
+    trash: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5'
+};
+
+function iconSvg(name) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'wm-icon');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', WM_ICON_PATHS[name] || WM_ICON_PATHS.chevron);
+    svg.appendChild(path);
+    return svg;
+}
+
+function chevronEl(extraClass) {
+    var el = node('span', { 'class': 'wm-chevron' + (extraClass ? ' ' + extraClass : ''), 'aria-hidden': 'true' });
+    el.appendChild(iconSvg('chevron'));
+    return el;
+}
+
+function iconBtn(iconName, label, onclick, extraClass) {
+    var el = node('button', {
+        type: 'button',
+        'class': 'wm-icon-btn' + (extraClass ? ' ' + extraClass : ''),
+        title: label,
+        'aria-label': label
+    });
+    el.appendChild(iconSvg(iconName));
+    el.onclick = onclick;
+    return el;
+}
+
 function div(style) {
     var el = node('div', style ? { style: style } : {});
     for (var i = 1; i < arguments.length; i++) {
@@ -612,18 +653,32 @@ function successBadge(msg) {
 
 function collapsible(key, headerEl, bodyFn, defaultOpen) {
     var open = colGet(key, defaultOpen);
-    var chevron = sp(open ? '▲' : '▼', 'font-size:10px;color:var(--wm-faint);margin-left:6px');
+    var chevron = chevronEl(open ? 'is-open' : '');
     var body = node('div', { style: 'margin-top:10px' });
     if (open) body.appendChild(bodyFn());
 
-    var hdr = node('div', { style: 'display:flex;align-items:center;cursor:pointer;user-select:none' },
+    var hdr = node('div', {
+        'class': 'wm-collapsible-hdr',
+        role: 'button',
+        tabindex: '0',
+        'aria-expanded': open ? 'true' : 'false',
+        style: 'display:flex;align-items:center;cursor:pointer;user-select:none'
+    },
         typeof headerEl === 'string' ? sp(headerEl, 'color:var(--wm-text);font-weight:bold;font-size:13px') : headerEl,
         chevron);
-    hdr.onclick = function() {
+    function toggle() {
         open = !open; colSet(key, open);
-        chevron.textContent = open ? '▲' : '▼';
+        hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
+        chevron.classList.toggle('is-open', open);
         while (body.firstChild) body.removeChild(body.firstChild);
         if (open) body.appendChild(bodyFn());
+    }
+    hdr.onclick = toggle;
+    hdr.onkeydown = function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+        }
     };
 
     var wrap = node('div', {}, hdr, body);
@@ -1720,14 +1775,23 @@ function renderNetworks(data) {
     ));
 
     var ddWrap = node('div', { style: 'position:relative' });
+    var ddChevron = chevronEl('wm-btn-chevron');
     var ddBtn  = node('button', {
         type: 'button',
-        'class': 'wm-btn wm-btn-primary'
-    }, 'Add network ▾');
+        'class': 'wm-btn wm-btn-primary wm-dropdown-toggle'
+    }, 'Add network', ddChevron);
     var ddMenu = node('div', {
         'class': 'wm-dropdown',
         style: 'display:none;position:absolute;right:0;top:calc(100% + 4px)'
     });
+    function setDd(open) {
+        ddMenu.style.display = open ? 'block' : 'none';
+        ddChevron.classList.toggle('is-open', open);
+    }
+    function closeDd() {
+        setDd(false);
+        document.removeEventListener('click', closeDd);
+    }
     [
         ['Access point',       function() { wizardAP(_onApplied); }],
         ['Access point (MLO)', function() { wizardMLO(_onApplied); }],
@@ -1736,14 +1800,16 @@ function renderNetworks(data) {
         ['Repeater',           function() { wizardRepeater(_onApplied); }]
     ].forEach(function(item) {
         var row = node('div', { 'class': 'wm-dropdown-item' }, item[0]);
-        row.onclick = function(e) { e.stopPropagation(); ddMenu.style.display = 'none'; item[1](); };
+        row.onclick = function(e) { e.stopPropagation(); closeDd(); item[1](); };
         ddMenu.appendChild(row);
     });
     ddBtn.onclick = function(e) {
         e.stopPropagation();
-        ddMenu.style.display = ddMenu.style.display === 'none' ? 'block' : 'none';
+        var willOpen = ddMenu.style.display === 'none';
+        setDd(willOpen);
+        if (willOpen) document.addEventListener('click', closeDd);
+        else document.removeEventListener('click', closeDd);
     };
-    document.addEventListener('click', function() { ddMenu.style.display = 'none'; }, { once: true });
     ddWrap.appendChild(ddBtn);
     ddWrap.appendChild(ddMenu);
     var topBtns = node('div', { 'class': 'wm-actions' },
@@ -1835,7 +1901,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
         expanded = true; editMode = true; refresh();
     });
 
-    var removeBtn = btnDanger('✕', function(e) {
+    var removeBtn = iconBtn('trash', 'Remove', function(e) {
         e.stopPropagation();
         var warn = is_mld
             ? tfmt('Remove "%s"? All clients on all bands will disconnect.', ssid)
@@ -1851,11 +1917,11 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             if (isRepeaterSta) prom = prom.then(function() { return layer2.repeater_fw_remove(); });
             return prom.then(function(r) { return Object.assign({ restartRequired: 'reboot' }, r); });
         }, _onApplied);
-    });
+    }, 'wm-icon-btn-danger wm-net-delete');
     var rowActions = node('div', { 'class': 'wm-net-actions' }, editBtn, removeBtn);
     row.appendChild(rowActions);
 
-    var chevron = sp('▼', 'color:var(--wm-muted);font-size:10px;flex-shrink:0');
+    var chevron = chevronEl(expanded ? 'is-open' : '');
     row.appendChild(chevron);
 
     row.onclick = function() { expanded = !expanded; if (!expanded) editMode = false; refresh(); };
@@ -1866,7 +1932,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
     function refresh() {
         if (expanded) { _netExpandState[sid] = { expanded: true, editMode: editMode }; }
         else          { delete _netExpandState[sid]; }
-        chevron.textContent = expanded ? '▲' : '▼';
+        chevron.classList.toggle('is-open', expanded);
         panel.style.display = expanded ? 'block' : 'none';
         while (panel.firstChild) panel.removeChild(panel.firstChild);
         if (expanded) panel.appendChild(editMode ? buildEditForm() : buildDetail());
@@ -3183,7 +3249,7 @@ return view.extend({
                     sp('v@@PKG_VERSION@@', 'color:var(--wm-faint);font-size:11px'),
                     statusCaption
                 ),
-                node('span', { 'class': 'wm-status-chevron' }, '▾')));
+                chevronEl('wm-status-chevron')));
         statusDetails.appendChild(statusBody);
 
         function updateStatus(d) {
