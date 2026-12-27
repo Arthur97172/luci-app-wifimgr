@@ -973,15 +973,21 @@ function extractClientFlags(staData) {
     const truthy = v => v === true || v === '1' || v === 1 ||
         (v !== undefined && v !== null && v !== false && v !== '0' && v !== 0 && v !== '');
     const sig = String(staData.signature || '').toLowerCase();
+    const rates = [staData['tx bitrate'], staData['rx bitrate'],
+        staData.tx_bitrate, staData.rx_bitrate].filter(Boolean).join(' ').toLowerCase();
     if (truthy(staData.eht_capab) || truthy(staData.eht_capab_info) ||
         staData.eht_supported === '1' || truthy(staData.eht) ||
-        sig.indexOf('eht') >= 0 || sig.indexOf('wifi7') >= 0) flags.push('EHT');
+        sig.indexOf('eht') >= 0 || sig.indexOf('wifi7') >= 0 ||
+        /\beht-mcs\b/.test(rates)) flags.push('EHT');
     if (truthy(staData.he_capab) || staData.he_supported === '1' || truthy(staData.he) ||
-        sig.indexOf('he') >= 0 || sig.indexOf('wifi6') >= 0) flags.push('HE');
+        sig.indexOf('he') >= 0 || sig.indexOf('wifi6') >= 0 ||
+        /\bhe-mcs\b/.test(rates)) flags.push('HE');
     if (truthy(staData.vht_capab) || truthy(staData.vht) ||
-        sig.indexOf('vht') >= 0 || sig.indexOf('wifi5') >= 0) flags.push('VHT');
+        sig.indexOf('vht') >= 0 || sig.indexOf('wifi5') >= 0 ||
+        /\bvht-mcs\b/.test(rates)) flags.push('VHT');
     if (truthy(staData.ht_capab) || truthy(staData.ht) ||
-        sig.indexOf('htcap') >= 0 || sig.indexOf('wifi4') >= 0) flags.push('HT');
+        sig.indexOf('htcap') >= 0 || sig.indexOf('wifi4') >= 0 ||
+        /(^|\s)mcs\s+\d/.test(rates)) flags.push('HT');
     return [...new Set(flags)];
 }
 
