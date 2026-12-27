@@ -49,13 +49,18 @@ function popcount(n) {
 
 // Infer band key from a wifi-device UCI section, with index fallback.
 function inferRadioBand(sec, id) {
-    const raw = String((sec && (sec.band || sec.hwmode)) || '').toLowerCase();
-    if (raw === '2g' || raw === '2.4g' || raw.indexOf('11b') === 0 || raw.indexOf('11g') === 0)
-        return '2g';
-    if (raw === '5g' || raw.indexOf('11a') === 0 || raw.indexOf('11ac') === 0 || raw.indexOf('11ax') === 0)
-        return '5g';
-    if (raw === '6g' || raw.indexOf('11be') === 0)
-        return '6g';
+    const band = String((sec && sec.band) || '').toLowerCase();
+    if (band === '2g') return '2g';
+    if (band === '5g') return '5g';
+    if (band === '6g') return '6g';
+    const hw = String((sec && sec.hwmode) || '').toLowerCase();
+    if (hw.indexOf('11b') === 0 || hw.indexOf('11g') === 0) return '2g';
+    if (hw.indexOf('11a') === 0 || hw.indexOf('11ac') === 0 || hw.indexOf('11ax') === 0) return '5g';
+    if (hw.indexOf('11be') === 0) {
+        // 802.11be exists on 2.4/5/6 GHz — use radio index only as a fallback hint.
+        const idx = parseInt(String(id || '').replace(/\D+/g, '')) || 0;
+        return idx >= 2 ? '6g' : idx === 1 ? '5g' : '2g';
+    }
     const idx = parseInt(String(id || '').replace(/\D+/g, '')) || 0;
     return idx >= 2 ? '6g' : idx === 1 ? '5g' : '2g';
 }
@@ -77,22 +82,75 @@ async function radio_is_6g(radio_id) {
 
 // Parse per-band antenna counts from iw phy info raw text.
 // Returns { '2g': count, '5g': count, '6g': count }.
+function bandKeyFromFreq(freq) {
+    if (!freq) return null;
+    if (freq < 3000) return '2g';
+    if (freq < 5900) return '5g';
+    return '6g';
+}
+
 function parseAntennaCountPerBand(raw) {
     const counts = { '2g': null, '5g': null, '6g': null };
-    const lines = raw.split('\n');
-    for (let i = 0; i < lines.length; i++) {
-        const mm = lines[i].match(/antenna_mask:\s+(0x[\da-f]+)/i);
-        if (!mm) continue;
-        const count = popcount(mm[1]);
-        for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
-            const fm = lines[j].match(/Frequency Range:\s+(\d+)\s+MHz/);
-            if (!fm) continue;
-            const minFreq = parseInt(fm[1]);
-            if (minFreq < 3000)       counts['2g'] = count;
-            else if (minFreq < 5900)  counts['5g'] = count;
-            else                      counts['6g'] = count;
-            break;
+    const lines = String(raw || '').split('\n');
+
+    // Newer kernels split output into "Band N:" blocks (nl80211 band index:
+    // 1=2.4G, 2=5G, 4=6G) and report spatial streams / Max NSS instead of
+    // antenna_mask. Detect the band key from the block's frequencies first.
+    const blocks = [];
+    let cur = null;
+    for (const line of lines) {
+        const bm = line.match(/^\s*Band\s+(\d+):/);
+        if (bm) {
+            if (cur) blocks.push(cur);
+            cur = { idx: parseInt(bm[1]), lines: [] };
+        } else if (cur) {
+            cur.lines.push(line);
         }
+    }
+    if (cur) blocks.push(cur);
+
+    function parseBlock(blines) {
+        let key = null, mask = null, streams = null, nss = null;
+        for (const line of blines) {
+            let m;
+            if (!key && (m = line.match(/Frequency Range:\s+(\d+)\s+MHz/)))
+                key = bandKeyFromFreq(parseInt(m[1]));
+            if (!key && (m = line.match(/^\s*\*?\s*(\d{4,5})(?:\.\d+)?\s+MHz\s+\[/)))
+                key = bandKeyFromFreq(parseInt(m[1]));
+            if ((m = line.match(/antenna_mask:\s+(0x[\da-f]+)/i))) mask = popcount(m[1]);
+            if ((m = line.match(/(?:Rx|Tx)\s+Max\s+NSS[^:]*:\s*(\d+)/i))) {
+                const n = parseInt(m[1]);
+                if (n > 0 && n <= 16) nss = Math.max(nss || 0, n);
+            } else if ((m = line.match(/^\s*(\d+)\s+streams:\s*(.*)$/i))) {
+                const n = parseInt(m[1]);
+                if (!/not supported/i.test(m[2]) && n > 0 && n <= 16)
+                    streams = Math.max(streams || 0, n);
+            }
+        }
+        return { key, count: nss || streams || mask };
+    }
+
+    if (blocks.length) {
+        for (const b of blocks) {
+            const r = parseBlock(b.lines);
+            let key = r.key;
+            if (!key) key = b.idx === 1 ? '2g' : b.idx === 2 ? '5g' : (b.idx >= 3 ? '6g' : null);
+            if (key && r.count != null) counts[key] = r.count;
+        }
+        return counts;
+    }
+
+    // Legacy layout: a single PHY block with antenna_mask + Frequency Range.
+    let i = 0;
+    while (i < lines.length) {
+        const mm = lines[i].match(/antenna_mask:\s+(0x[\da-f]+)/i);
+        if (!mm) { i++; continue; }
+        const count = popcount(mm[1]);
+        for (let j = i + 1; j < Math.min(i + 6, lines.length); j++) {
+            const fm = lines[j].match(/Frequency Range:\s+(\d+)\s+MHz/);
+            if (fm) { counts[bandKeyFromFreq(parseInt(fm[1]))] = count; break; }
+        }
+        i++;
     }
     return counts;
 }
@@ -183,16 +241,38 @@ async function radio_get_all() {
 
         const ri = uciInt(sec.radio) ?? parseInt(id.replace('radio', ''));
 
-        // Find actual legacy AP ifname from ubus (auto-incremented suffix, not always ap0)
-        let legacyIf = null;
+        // Find actual legacy AP ifname from ubus (auto-incremented suffix, not always ap0).
+        // Prefer an AP/backhaul AP, never pick a mesh/sta interface for AP runtime data.
+        let legacyIf = null, fallbackIf = null;
+        const radioIfnames = [];
         for (const entry of ((ubusData[id] && ubusData[id].interfaces) || [])) {
+            if (entry.ifname) radioIfnames.push(entry.ifname);
             if (!entry.ifname || !entry.section) continue;
             const sec2 = wData[entry.section];
-            if (sec2 && !uciBool(sec2.mlo) && sec2.mode !== 'sta') { legacyIf = entry.ifname; break; }
+            if (!sec2 || sec2['.type'] !== 'wifi-iface') continue;
+            if (uciBool(sec2.mlo) || sec2.mode === 'sta') continue;
+            if (!sec2.mode || sec2.mode === 'ap') { legacyIf = entry.ifname; break; }
+            if (!fallbackIf) fallbackIf = entry.ifname;
         }
-        if (!legacyIf) legacyIf = `phy0.${ri}-ap0`;
+        if (!legacyIf) legacyIf = fallbackIf;
+        if (!legacyIf && radioIfnames.length) legacyIf = radioIfnames[0];
+        if (!legacyIf && ri !== null) legacyIf = `phy0.${ri}-ap0`;
 
-        const hRes = await layer1.hostapd_stat(legacyIf, null);
+        // Locate matching runtime iw interface (channel/frequency/txpower fallback)
+        let iwIface = null;
+        if (iwDevRes.ok) {
+            for (const phyData of Object.values(iwDevRes.data.interfaces || {})) {
+                if (legacyIf && phyData.interfaces && phyData.interfaces[legacyIf]) {
+                    iwIface = phyData.interfaces[legacyIf];
+                    break;
+                }
+            }
+        }
+        const iwChanM = iwIface && iwIface.channel && iwIface.channel.match(/(\d+)\s*\((\d+(?:\.\d+)?)\s*MHz\)/);
+        const iwFreq = iwChanM ? Math.round(parseFloat(iwChanM[2]))
+            : (iwIface && iwIface.channel && (iwIface.channel.match(/^(\d+)\s*\((\d+)\s*MHz\)/) ? parseInt(iwIface.channel.match(/^(\d+)\s*\((\d+)\s*MHz\)/)[2]) : null));
+
+        const hRes = legacyIf ? await layer1.hostapd_stat(legacyIf, null) : { ok: false };
         const h    = hRes.ok ? hRes.data : {};
 
         // txpower_actual: manual mode → UCI value (configured cap); otherwise iw dev → hostapd max_txpower fallback
@@ -200,6 +280,11 @@ async function radio_get_all() {
         const txActual = (txMode === 'manual' && sec.txpower !== undefined)
             ? uciInt(sec.txpower)
             : (iwTxpower[legacyIf] ?? (h.max_txpower ? parseInt(h.max_txpower) : null));
+        const freqVal = h.freq ? parseInt(h.freq)
+            : (h.frequency ? parseInt(h.frequency) : (iwFreq || null));
+        const utilRaw = h.chan_util_avg !== undefined ? parseInt(h.chan_util_avg)
+            : (h.airtime && h.airtime.utilization !== undefined ? parseInt(h.airtime.utilization) : null);
+        const chanUtil = (utilRaw !== null && !isNaN(utilRaw) && utilRaw <= 100) ? utilRaw : null;
 
         radios.push({
             id,
@@ -223,9 +308,11 @@ async function radio_get_all() {
             pp_mode:          sec.pp_mode          !== undefined ? uciInt(sec.pp_mode)           : 0,
             pp_bitmap:        sec.pp_bitmap        !== undefined ? uciInt(sec.pp_bitmap)          : 0,
             up:               ubusData[id] ? ubusData[id].up === true : false,
-            freq:             h.freq          ? parseInt(h.freq)            : null,
-            chan_util:        h.chan_util_avg !== undefined ? (parseInt(h.chan_util_avg) <= 100 ? parseInt(h.chan_util_avg) : null) : null,
-            noise:            h.freq ? (noiseByFreq[parseInt(h.freq)] ?? null) : null,
+            primary_ifname:   legacyIf || null,
+            ifnames:          radioIfnames,
+            freq:             freqVal,
+            chan_util:        chanUtil,
+            noise:            freqVal ? (noiseByFreq[freqVal] ?? null) : null,
             sku_active:       skuActive,
             txpower_actual:   txActual,
             antenna_count:    antCounts[inferRadioBand(sec, id)] ?? null
@@ -350,14 +437,20 @@ function annotateDfsState(channels, raw) {
 // --- BLOCK 2: iface ---
 
 async function iface_get_all() {
-    const [uciRes, ubusRes] = await Promise.all([
+    const [uciRes, ubusRes, iwDevRes] = await Promise.all([
         layer1.uci_read('wireless'),
-        layer1.ubus_wireless_status()
+        layer1.ubus_wireless_status(),
+        layer1.iw_dev()
     ]);
     if (!uciRes.ok) return l2err('uci_read failed');
 
     const wData   = uciRes.data.wireless || {};
     const ubusMap = ubusRes.ok ? buildIfnameMap(ubusRes.data) : {};
+    const activeIfaces = new Set();
+    if (iwDevRes.ok) {
+        for (const phyData of Object.values(iwDevRes.data.interfaces || {}))
+            for (const iname of Object.keys(phyData.interfaces || {})) activeIfaces.add(iname);
+    }
     const ifaces  = [];
 
     for (const [sid, sec] of Object.entries(wData)) {
@@ -367,20 +460,27 @@ async function iface_get_all() {
         const mode   = sec.mode || 'ap';
         const ifname = ubusMap[sid] || null;
 
-        // Runtime status from hostapd or wpa_cli
+        // Runtime status from hostapd / wpa_cli, with ubus and kernel-interface fallbacks
         const disabled = sec.disabled === '1';
         let status = disabled ? 'DISABLED' : (!ifname ? 'INIT_FAILED' : 'DISABLED');
         if (ifname && !disabled) {
             if (mode === 'ap') {
                 const hRes = await layer1.hostapd_stat(ifname, null);
-                if (hRes.ok && hRes.data.state) status = hRes.data.state;
+                if (hRes.ok && (hRes.data.state || hRes.data.status))
+                    status = hRes.data.state || hRes.data.status;
+                else if (activeIfaces.has(ifname))
+                    status = 'ENABLED';
             } else if (mode === 'sta') {
                 const wpRes = await layer1.wpa_status(ifname);
                 if (wpRes.ok && wpRes.data.wpa_state)
                     status = wpRes.data.wpa_state === 'COMPLETED' ? 'ENABLED' : wpRes.data.wpa_state;
                 else
                     status = 'DISCONNECTED';
+            } else if (activeIfaces.has(ifname)) {
+                status = 'ENABLED';
             }
+        } else if (!disabled && activeIfaces.has(sid)) {
+            status = 'ENABLED';
         }
 
         ifaces.push({
@@ -793,28 +893,41 @@ async function clients_get_all() {
                 layer1.iw_station_dump(ifname),
                 layer1.hostapd_all_sta(ifname)
             ]);
-            if (!dumpRes.ok || !dumpRes.data.length) continue;
+            const dumpStations = dumpRes.ok ? (dumpRes.data || []) : [];
+            const ubStations   = allStaRes.ok ? (allStaRes.data || []) : [];
+            if (!dumpStations.length && !ubStations.length) continue;
 
-            // Index hostapd flags by MAC
+            // Index hostapd/ubus client metadata by MAC
             const staFlags = {};
-            if (allStaRes.ok) {
-                for (const sta of allStaRes.data)
-                    staFlags[sta.mac.toLowerCase()] = sta;
+            for (const sta of ubStations)
+                if (sta && sta.mac) staFlags[String(sta.mac).toLowerCase()] = sta;
+
+            // Union of iw station dump and hostapd/ubus clients (some drivers omit
+            // clients from station dump; ubus get_clients still reports them).
+            const merged = {};
+            for (const sta of dumpStations) merged[String(sta.mac).toLowerCase()] = Object.assign({}, sta);
+            for (const sta of ubStations) {
+                const mk = String(sta.mac || '').toLowerCase();
+                if (!mk) continue;
+                if (!merged[mk]) merged[mk] = { mac: sta.mac, iface: ifname, links: {}, _ubus: sta };
+                else merged[mk]._ubus = sta;
             }
 
-            for (const sta of dumpRes.data) {
-                const mac = sta.mac.toLowerCase();
+            for (const sta of Object.values(merged)) {
+                const mac = String(sta.mac).toLowerCase();
                 if (seen.has(mac)) continue;
                 seen.add(mac);
 
+                const sf = staFlags[mac] || {};
                 // Per-link signal is in "signal: -47 [-51, -47] dBm" format
                 // Aggregate without brackets is always 0 for MLD — discard it
                 let signal = null;
                 const sigStr = sta['signal'] || '';
-                const perLinkM = sigStr.match(/(-?\d+)\s*\[/);
-                const plainM   = sigStr.match(/^(-?\d+)/);
+                const perLinkM = String(sigStr).match(/(-?\d+)\s*\[/);
+                const plainM   = String(sigStr).match(/^(-?\d+)/);
                 if (perLinkM)     signal = parseInt(perLinkM[1]);
                 else if (plainM)  signal = parseInt(plainM[1]);
+                if (signal == null && typeof sf.signal === 'number') signal = sf.signal;
 
                 // Per-link entries from iw_station_dump links object
                 const links = Object.entries(sta.links || {}).map(([lid, ldata]) => ({
@@ -825,16 +938,25 @@ async function clients_get_all() {
                     rx_bitrate: ldata['rx bitrate'] || null
                 }));
 
-                const sf = staFlags[mac];
+                // Ubus rate is in bit/s (e.g. 7220000); format like iw bitrate strings.
+                function rateToBitrate(v) {
+                    if (!v || isNaN(parseInt(v))) return null;
+                    return (parseInt(v) / 1e6).toFixed(1) + ' MBit/s';
+                }
+                const ubRate = sf.rate || {};
+                const txBitrate = sta['tx bitrate'] || rateToBitrate(ubRate.tx);
+                const rxBitrate = sta['rx bitrate'] || rateToBitrate(ubRate.rx);
+
                 clients.push({
                     mac:            sta.mac,
                     ifname:         sta.iface || ifname,
                     is_mld:         links.length > 0,
-                    flags:          extractClientFlags(sf),
+                    flags:          extractClientFlags(Object.assign({}, sta._ubus || {}, sf, sta)),
                     signal,
-                    tx_bitrate:     sta['tx bitrate']     || null,
-                    rx_bitrate:     sta['rx bitrate']     || null,
-                    connected_time: sta['connected time'] ? parseInt(sta['connected time']) : null,
+                    tx_bitrate:     txBitrate,
+                    rx_bitrate:     rxBitrate,
+                    connected_time: sta['connected time'] ? parseInt(sta['connected time'])
+                        : (sf['connected time'] ? parseInt(sf['connected time']) : null),
                     max_simul_links: sf && sf['max_simul_links'] ? parseInt(sf['max_simul_links']) : null,
                     links
                 });
@@ -848,10 +970,19 @@ async function clients_get_all() {
 function extractClientFlags(staData) {
     if (!staData) return [];
     const flags = [];
-    if (staData.eht_capab || staData.eht_capab_info || staData.eht_supported === '1') flags.push('EHT');
-    if (staData.he_capab  || staData.he_supported  === '1')                           flags.push('HE');
-    if (staData.vht_capab)                                                             flags.push('VHT');
-    return flags;
+    const truthy = v => v === true || v === '1' || v === 1 ||
+        (v !== undefined && v !== null && v !== false && v !== '0' && v !== 0 && v !== '');
+    const sig = String(staData.signature || '').toLowerCase();
+    if (truthy(staData.eht_capab) || truthy(staData.eht_capab_info) ||
+        staData.eht_supported === '1' || truthy(staData.eht) ||
+        sig.indexOf('eht') >= 0 || sig.indexOf('wifi7') >= 0) flags.push('EHT');
+    if (truthy(staData.he_capab) || staData.he_supported === '1' || truthy(staData.he) ||
+        sig.indexOf('he') >= 0 || sig.indexOf('wifi6') >= 0) flags.push('HE');
+    if (truthy(staData.vht_capab) || truthy(staData.vht) ||
+        sig.indexOf('vht') >= 0 || sig.indexOf('wifi5') >= 0) flags.push('VHT');
+    if (truthy(staData.ht_capab) || truthy(staData.ht) ||
+        sig.indexOf('htcap') >= 0 || sig.indexOf('wifi4') >= 0) flags.push('HT');
+    return [...new Set(flags)];
 }
 
 async function clients_get_by_iface(ifname) {
@@ -861,11 +992,8 @@ async function clients_get_by_iface(ifname) {
 }
 
 async function clients_deauth(ifname, mac) {
-    const res = await layer1.system_exec(
-        '/usr/sbin/hostapd_cli', ['-i', ifname, 'deauthenticate', mac]
-    );
-    const ok = res.ok && (res.data.stdout || '').trim() === 'OK';
-    return { ok, data: null, error: ok ? null : 'exec_failed' };
+    const res = await layer1.hostapd_del_client(ifname, mac);
+    return { ok: res.ok, data: res.ok ? res.data : null, error: res.ok ? null : 'exec_failed' };
 }
 
 // --- BLOCK 5: uplink (STA) ---
@@ -1214,14 +1342,101 @@ async function uplink_get_status(ifname) {
 
 // --- BLOCK 6: system ---
 
+// Identify Wi-Fi chipset family from sysfs uevent, driver name and filtered dmesg.
+// Covers MediaTek mt76 (MT7996/MT7995/MT7992/MT7925/MT7927), Qualcomm ath12k
+// (QCN9274/QCN6274/WCN7850/WCN7851) and Intel iwlwifi (BE200 and other BE series).
+function detectWifiHardware(hardware, dmesg) {
+    const hw = Array.isArray(hardware) ? hardware : [];
+    const drivers = [...new Set(hw.map(h => h.driver).filter(Boolean))];
+    const driver = drivers[0] || null;
+    const ids = hw.map(h => h.vendor && h.device ? (h.vendor + ':' + h.device) : null).filter(Boolean);
+    const pciIds = [...new Set(ids)];
+    const dm = String(dmesg || '');
+    const all = (drivers.join(' ') + ' ' + pciIds.join(' ') + ' ' + dm).toLowerCase();
+
+    let family = 'other', chipset = 'Wi-Fi device';
+    const has = re => re.test(all);
+    if (has(/mt7995|mt7995av/)) {
+        family = 'mt7996'; chipset = 'MediaTek MT7995 / MT7995AV';
+    } else if (has(/mt7992|mt7991/)) {
+        family = 'mt7992'; chipset = 'MediaTek MT7992 / MT7991';
+    } else if (has(/mt7996/)) {
+        family = 'mt7996'; chipset = 'MediaTek MT7996 / MT7996AV';
+    } else if (has(/mt7927/)) {
+        family = 'mt7925'; chipset = 'MediaTek MT7927';
+    } else if (has(/mt7925/)) {
+        family = 'mt7925'; chipset = 'MediaTek MT7925';
+    } else if (has(/qcn9274/)) {
+        family = 'ath12k'; chipset = 'Qualcomm QCN9274';
+    } else if (has(/qcn6274/)) {
+        family = 'ath12k'; chipset = 'Qualcomm QCN6274';
+    } else if (has(/wcn7851/)) {
+        family = 'ath12k'; chipset = 'Qualcomm WCN7851';
+    } else if (has(/wcn7850/)) {
+        family = 'ath12k'; chipset = 'Qualcomm WCN7850';
+    } else if (has(/be200/)) {
+        family = 'iwlwifi'; chipset = 'Intel BE200';
+    } else if (has(/ath12k/)) {
+        family = 'ath12k'; chipset = 'Qualcomm QCN9274 / QCN6274 / WCN7850 / WCN7851';
+    } else if (has(/iwlwifi/)) {
+        family = 'iwlwifi'; chipset = 'Intel Wi-Fi 7 (BE series)';
+    } else if (driver && /^mt79(9|2)/i.test(driver)) {
+        family = 'mt76'; chipset = 'MediaTek WiFi 7 (mt76)';
+    } else if (driver && /^mt79/i.test(driver)) {
+        family = 'mt76'; chipset = 'MediaTek WiFi 6/7 (mt76)';
+    } else if (driver && /^ath12k/i.test(driver)) {
+        family = 'ath12k'; chipset = 'Qualcomm ath12k WiFi 7';
+    } else if (driver && /^ath11k/i.test(driver)) {
+        family = 'ath11k'; chipset = 'Qualcomm ath11k WiFi 6E';
+    } else if (driver && /^iwlwifi/i.test(driver)) {
+        family = 'iwlwifi'; chipset = 'Intel iwlwifi';
+    } else if (driver && /^brcm/i.test(driver)) {
+        family = 'brcmfmac'; chipset = 'Broadcom brcmfmac';
+    } else if (driver && /^mt76/i.test(driver)) {
+        family = 'mt76'; chipset = 'MediaTek mt76';
+    } else if (driver) {
+        chipset = driver;
+    }
+
+    // Firmware version fallback from kernel log for drivers without debugfs fw_version.
+    let fwFromLog = null;
+    const wm = dm.match(/WM Firmware Version:\s*([^,\n]+)(?:,\s*Build Time:\s*(\d+))?/i);
+    if (wm) fwFromLog = 'WM ' + wm[1].trim() + (wm[2] ? ' (build ' + wm[2] + ')' : '');
+    else {
+        const line = dm.split('\n').find(l => /firmware/i.test(l) &&
+            /(ath12k|iwlwifi|mt79|wcn|qcn|version|WLAN\.rmi|fw_ver|api)/i.test(l));
+        if (line) {
+            const v = line.match(/(?:firmware|fw(?:\s*version)?)[^:]*:\s*([^\n]+)/i);
+            fwFromLog = v ? v[1].trim() : line.trim();
+            if (fwFromLog.length > 180) fwFromLog = fwFromLog.substring(0, 177) + '...';
+        }
+    }
+
+    return {
+        chipset,
+        driver,
+        drivers,
+        family,
+        pci_ids: pciIds,
+        devices: hw.map(h => ({
+            phy: h.phy, driver: h.driver,
+            vendor: h.vendor, device: h.device,
+            subsys_vendor: h.subsys_vendor, subsys_device: h.subsys_device
+        })),
+        fw_from_log: fwFromLog
+    };
+}
+
 async function system_get_info() {
-    const [fwRes, kernRes, skuRes, thermalRes, wifiTempRes, regRes] = await Promise.all([
+    const [fwRes, kernRes, skuRes, thermalRes, wifiTempRes, regRes, hwRes, dmesgRes] = await Promise.all([
         layer1.sysfs_fw_version(),
         layer1.sysfs_kernel_version(),
         layer1.sysfs_sku_disable(),
         layer1.sysfs_thermal(),
         layer1.sysfs_wifi_temp(),
-        layer1.iw_reg()
+        layer1.iw_reg(),
+        layer1.sysfs_wifi_hardware(),
+        layer1.system_dmesg_wifi()
     ]);
 
     let country = null;
@@ -1230,13 +1445,23 @@ async function system_get_info() {
         if (m) country = m[1];
     }
 
+    const hardware = hwRes.ok ? hwRes.data : [];
+    const dmesg = dmesgRes.ok ? dmesgRes.data : '';
+    const detected = detectWifiHardware(hardware, dmesg);
+
     return l2ok({
-        fw_version:  fwRes.ok      ? fwRes.data      : null,
+        fw_version:  fwRes.ok && fwRes.data ? fwRes.data : detected.fw_from_log,
         kernel:      kernRes.ok    ? kernRes.data     : null,
         sku_active:  toSkuActive(skuRes),
         thermal:     thermalRes.ok ? thermalRes.data  : null,
         wifi_temp:   wifiTempRes.ok ? wifiTempRes.data : null,
-        country
+        country,
+        chipset:     detected.chipset,
+        driver:      detected.driver,
+        drivers:     detected.drivers,
+        family:      detected.family,
+        pci_ids:     detected.pci_ids,
+        hardware:    detected.devices
     });
 }
 

@@ -1079,3 +1079,35 @@ msgstr ""
 msgid "▼"
 msgstr ""
 
+msgid "Actual"
+msgstr ""
+
+msgid "Chipset"
+msgstr ""
+
+msgid "Configured"
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "Driver"
+msgstr ""
+
+msgid "Driver-specific per-band TX power tables are not exposed by this hardware."
+msgstr ""
+
+msgid "Firmware"
+msgstr ""
+
+msgid "Hardware ID"
+msgstr ""
+
+msgid "TX Power Info"
+msgstr ""
+
+msgid "min %s · avg %s · max %s dBm"
+msgstr ""
+
+msgid "min %s · avg %s · max %s%%"
+msgstr ""

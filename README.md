@@ -4,7 +4,9 @@
 
 一个面向 OpenWrt / LuCI 的通用 WiFi 管理插件：集中管理无线网络、客户端、射频参数、多链路（MLO / WiFi 7）配置与诊断信息。前端使用 LuCI JavaScript 编写，后端通过 rpcd 调用 `uci`、`ubus`、`iw`、`hostapd_cli`、`wpa_cli` 等系统工具，不依赖额外运行时，也不绑定特定主板或无线芯片。
 
-插件入口位于 **网络 → WiFi Manager**（`admin/network/wifimgr`），包含「网络」「客户端」「射频」「诊断」「链路策略」五个标签页。
+插件入口位于 **网络 → WiFi Manager**（`admin/network/wifimgr`），包含「网络」「射频」「诊断」「链路策略」四个标签页；已连接客户端显示在「网络」页下方的「Clients」区域。
+
+当前版本：**1.0.1**。
 
 ## 安装
 
@@ -55,12 +57,15 @@ opkg remove luci-app-wifimgr    # OpenWrt 24.10 及更早
 apk del luci-app-wifimgr        # OpenWrt 25.12+
 ```
 
+卸载完成后会自动清理 LuCI 缓存并注销所有已登录的 LuCI 会话（升级时不会触发），已打开的管理页面需要重新登录。
+
 ## 功能
 
 ### 网络
 
 - 列出当前所有无线接口（AP、MLO AP、Station / MLO STA、WDS、relayd、Repeater），显示 SSID、频段、状态、客户端数量等概要信息。
 - 展开接口可查看连接详情、IP 地址、信号历史、各链路（WiFi 7）状态、TX/RX 速率与底噪，并直接编辑或移除。
+- 网络列表下方直接显示已连接客户端区域（原「Clients」标签页内容已并入此处），可展开查看链路详情、Neg-TTLM 并断开客户端。
 - 向导式添加网络：
   - **接入点（Access point）**：选择射频、SSID、密码、加密方式、信道 / 带宽、所属网络、客户端隔离、隐藏 SSID、WDS、最大客户端数。
   - **MLO 接入点（WiFi 7）**：多频段组合、WPA3 自动配置、各链路信道与带宽、禁用 EML。
@@ -70,11 +75,12 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 - 扫描附近网络并查看信号强度、信道、带宽与加密方式。
 - 更改国家 / 地区（写入全部无线射频并重启生效）。
 
-### 客户端
+### 客户端（网络页下方）
 
 - 列出已连接客户端（含 MLO 客户端），显示 MAC、SSID、信号、TX/RX 速率、WiFi 代际、IP 地址与连接状态。
 - 展开查看各链路详情、Neg-TTLM、支持断开指定客户端。
 - 显示总数、WiFi 7 客户端数量与平均信号。
+- 同时使用 `iw station dump` 与 hostapd/ubus `get_clients` 数据，兼容没有 `hostapd_cli` 的新版 OpenWrt 固件。
 
 ### 射频
 
@@ -85,10 +91,10 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 
 ### 诊断
 
-- 固件版本、WiFi 温度、SoC 温度、国家 / 地区、内核版本。
+- 芯片组 / 驱动 / 硬件 ID、固件版本、WiFi 温度、SoC 温度、国家 / 地区、内核版本。
 - 射频统计与近期吞吐量曲线。
-- MLO / WiFi 7 内部信息与各链路状态；在 MT7996 平台上额外显示 MLD 能力详情。
-- 各频段发射功率信息。
+- MLO / WiFi 7 内部信息与各链路状态；在 MT7996 平台显示 MLD 能力详情，其他平台隐藏 MT7996 专用说明。
+- 各频段发射功率信息（mt76 debugfs 可用时显示详细表，其他驱动显示实际 / 配置功率回退信息）。
 - 系统日志查看与下载。
 - 无线配置备份 / 恢复（下载 `.txt` 备份，上传恢复后自动重载 WiFi）。
 
@@ -100,9 +106,18 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 
 ## 设备兼容性
 
-- 不局限于 MT7996 / BPI-R4。后端通过 `/sys/class/ieee80211/phy*`、`iw dev`、`iw phy` 和 UCI 动态发现 PHY、射频与频段，适用于基于 OpenWrt 的通用 WiFi 设备，包括 MediaTek MT7996 / MT7996AV、RTQ7300T 等。
-- 射频 ID 与频段从 `/etc/config/wireless` 读取，不再写死 `radio0/radio1/radio2`；6 GHz 判断依据 `band` / `hwmode`，而不是固定射频编号。
-- hwmon 温度、DFS 状态、mt76 调试信息等都按实际 PHY 自动匹配；MT7996 专用的调试项与开机 TX 功率修正脚本仅在检测到对应硬件时生效，其他设备自动跳过。
+- 不局限于 MT7996 / BPI-R4。后端通过 `/sys/class/ieee80211/phy*`、`iw dev`、`iw phy`、UCI、sysfs 与内核日志动态发现 PHY、射频、频段和硬件信息，适用于基于 OpenWrt 的通用 WiFi 设备。
+- 明确兼容以下无线芯片 / 平台：
+  - **MediaTek mt76 / mt7996 family**：MT7996 / MT7996AV、MT7995 / MT7995AV、MT7992 / MT7991
+  - **MediaTek mt7925**：MT7925 / MT7927
+  - **Qualcomm ath12k**：QCN9274 / QCN6274、WCN7850 / WCN7851
+  - **Intel iwlwifi**：BE200（以及其他 WiFi 7 BE 系列）
+  - 以及其他使用标准 mac80211 / nl80211 / hostapd 的 OpenWrt WiFi 设备（如 RTQ7300T、MT7915、ath11k 等）。
+- 射频 ID 与频段从 `/etc/config/wireless` 读取，不再写死 `radio0/radio1/radio2`；6 GHz 判断依据 `band` / `hwmode`，`11be` 不再被误判为 6 GHz。
+- 天线数量解析同时兼容旧版 `antenna_mask` 与新版按 `Band N:` 输出的 NSS / streams 格式。
+- 没有 `hostapd_cli` / `wpa_cli` 时自动回退到 hostapd ubus `get_status` / `get_clients` / `del_client` 与 `iw dev <if> link`，确保新版 OpenWrt 上状态、客户端与断开操作可用。
+- 固件版本在缺少 mt76 debugfs 时从内核日志提取；非 mt76 驱动自动隐藏 mt76 专用的 SKU / TX 功率模式和高级射频选项，保留通用信道、带宽、功率、国家等设置。
+- hwmon 温度、DFS 状态、mt76 调试信息等都按实际 PHY 自动匹配；MT7996 系列专用的开机 TX 功率修正脚本仅在检测到 mt76 `sku_disable` 调试接口时生效，其他设备自动跳过。
 - 6 GHz 频段自动限制为 WPA3 / OWE 加密，并按实际可用频段提供信道、带宽与加密选项。
 
 ## 界面
@@ -122,7 +137,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 ## 附加组件
 
 - **首次启动默认配置**（`/etc/init.d/wifimgr-defaults`）：首次启动时为所有无线射频设置国家码，并为出厂 SSID（如 `OpenWrt`、`OpenWrt-*`、`MT76_AP_MLD`）设置默认密码与 WPA3 加密。只执行一次，之后的修改不会在升级时被覆盖。
-- **MT7996 开机 TX 功率修正**（`/etc/hotplug.d/net/10-mt7996-txpower-fix`）：仅在检测到 mt76 `sku_disable` 调试接口时生效，修正冷启动后 MT7996 部分频段发射功率异常的问题；其他设备不执行任何操作。
+- **MT7996 系列开机 TX 功率修正**（`/etc/hotplug.d/net/10-mt76-txpower-fix`）：仅在检测到 mt76 `sku_disable` 调试接口时生效，修正冷启动后 MT7996 / MT7995 / MT7992 系列部分频段发射功率异常的问题；其他设备不执行任何操作。
 - **mlo-steerd**：可选的 MLO 链路引导守护进程，不由本插件捆绑；如已安装则插件会自动启用并展示「链路策略」控制。
 
 ## 安全说明
@@ -138,7 +153,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 luci-app-wifimgr/
 ├── Makefile                                  # OpenWrt / LuCI 打包定义
 ├── htdocs/luci-static/resources/
-│   ├── view/wifimgr/index.js                 # 主界面视图（网络 / 客户端 / 射频 / 诊断 / 链路策略）
+│   ├── view/wifimgr/index.js                 # 主界面视图（网络+客户端 / 射频 / 诊断 / 链路策略）
 │   └── wifimgr/
 │       ├── layer1.js                         # 系统访问层（uci / ubus / iw / sysfs / 命令）
 │       ├── layer2.js                         # 无线配置逻辑层
@@ -150,7 +165,7 @@ luci-app-wifimgr/
 │   ├── templates/wifimgr.pot                 # 翻译模板
 │   └── zh_Hans/wifimgr.po                    # 简体中文翻译
 ├── root/
-│   ├── etc/hotplug.d/net/10-mt7996-txpower-fix
+│   ├── etc/hotplug.d/net/10-mt76-txpower-fix
 │   ├── etc/init.d/wifimgr-defaults
 │   └── usr/share/
 │       ├── luci/menu.d/                      # 菜单与隐藏原无线页面的配置

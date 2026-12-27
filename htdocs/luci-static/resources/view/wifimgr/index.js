@@ -61,12 +61,11 @@ var _rssiMloBufs   = {}; // ifname → { link_id: Array<number|null> } — per-l
 var _updateStatus  = null; // updates collapsible status header on poll
 
 // ── STATIC TAB LIST ───────────────────────────────────────────────────────────
-// Networks | Radios | Clients | Diagnostics (always visible)
+// Networks (including connected Clients) | Radios | Diagnostics | Link Policy
 
 var TAB_DEFS = [
     { id: 'networks',    label: 'Networks' },
     { id: 'radios',      label: 'Radios' },
-    { id: 'clients',     label: 'Clients' },
     { id: 'diagnostics', label: 'Diagnostics' },
     { id: 'link-policy', label: 'Link Policy' }
 ];
@@ -1667,8 +1666,10 @@ function renderNetworks(data) {
     var country = radios.length ? (radios[0].country || '—') : '—';
 
     // ── Top bar ──
-    var hdr = node('div', { style: 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px' });
-    hdr.appendChild(sp('Networks', 'color:var(--wm-strong);font-weight:bold;font-size:14px'));
+    var hdr = node('div', { 'class': 'wm-section-head' });
+    hdr.appendChild(node('div', { 'class': 'wm-section-title' },
+        sp(tr('Networks'), 'wm-section-title-text')
+    ));
 
     var ddWrap = node('div', { style: 'position:relative' });
     var ddBtn  = node('button', {
@@ -1719,6 +1720,9 @@ function renderNetworks(data) {
         list.appendChild(netRow(net.type, net.iface, data, cliCount, country, idx === allNets.length - 1));
     });
     el.appendChild(list);
+
+    // ── Clients section (moved from the former Clients tab) ──
+    el.appendChild(renderClients(data));
     return el;
 }
 
@@ -2202,7 +2206,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
 
 function renderClients(data) {
     var clients = data.clients || [];
-    var el      = node('div', {});
+    var el      = node('div', { 'class': 'wm-clients-section' });
 
     var ssidMap = {};
     (data.ifaces || []).forEach(function(f) { if (f.ifname && f.ssid) ssidMap[f.ifname] = f.ssid; });
@@ -2215,12 +2219,21 @@ function renderClients(data) {
     var summary = tfmt('Total: %s', clients.length + (clients.length === 1 ? ' client' : ' clients'));
     if (eht) summary += ' ' + tfmt('· WiFi 7: %s', eht);
     if (avg != null) summary += ' ' + tfmt('· Average signal: %s dBm', avg);
-    el.appendChild(node('div', { style: 'color:var(--wm-muted);font-size:12px;margin-bottom:12px' }, summary));
+
+    var head = node('div', { 'class': 'wm-section-head wm-clients-head' },
+        node('div', { 'class': 'wm-section-title' },
+            sp(tr('Clients'), 'wm-section-title-text'),
+            sp(summary, 'wm-section-sub')
+        )
+    );
+    el.appendChild(head);
 
     if (!clients.length) {
-        el.appendChild(node('div', { style: 'color:var(--wm-faint);padding:20px 0;font-size:14px' }, 'No clients connected.'));
+        el.appendChild(node('div', { 'class': 'wm-empty' }, tr('No clients connected.')));
         return el;
     }
+
+    var cliList = node('div', { 'class': 'wm-client-list' });
 
     clients.forEach(function(c) {
         var mac_key = c.mac.replace(/:/g, '');
@@ -2339,8 +2352,9 @@ function renderClients(data) {
         };
 
         // MLO clients open by default — per-link info is the interesting part
-        el.appendChild(card(collapsible('cli_' + mac_key, hdrEl, bodyFn, c.is_mld)));
+        cliList.appendChild(card(collapsible('cli_' + mac_key, hdrEl, bodyFn, c.is_mld)));
     });
+    el.appendChild(cliList);
 
     return el;
 }
@@ -2349,6 +2363,12 @@ function renderClients(data) {
 
 function renderRadios(data) {
     var radios = data.radios || [];
+    var sysinfo = data.sysinfo || {};
+    var family  = String(sysinfo.family || '').toLowerCase();
+    // Unknown family keeps the legacy mt76 controls; known non-mt76 drivers hide
+    // mt76-only knobs and the mt76 SKU/TX-power-mode selector.
+    var isMt76  = !family || family === 'mt76' || family === 'mt7996' || family === 'mt7992' || family === 'mt7925';
+    var showTxMode = !family || family === 'mt7996' || family === 'mt7992';
     var el     = node('div', {});
 
     // Country + TX power mode card — both system-wide settings
@@ -2398,20 +2418,28 @@ function renderRadios(data) {
         modeHintEl.textContent = tr(modeHints[sel] || '');
         applyTxBtn.textContent = tr('Apply & Reboot');
     };
-    el.appendChild(card(node('div', {},
-        node('div', { style: 'display:flex;align-items:center;justify-content:space-between;margin-bottom:10px' },
+    var topCard = node('div', { 'class': 'wm-radio-top' },
+        node('div', { 'class': 'wm-radio-country-row' },
             node('div', {},
-                sp('Country', 'color:var(--wm-muted);font-size:12px;margin-right:4px'),
-                node('span', { style: 'color:var(--wm-strong);font-size:15px;font-weight:bold' }, country),
-                sp('— reboot required to change', 'color:var(--wm-muted);font-size:11px;margin-left:4px')
+                sp(tr('Country'), 'wm-muted-inline'),
+                node('span', { 'class': 'wm-radio-country' }, country),
+                sp(tr('— reboot required to change'), 'wm-hint-inline')
             ),
-            btn('Change', '#1e2a3a', function() { wizardCountry(_onApplied); })
-        ),
-        formRow('TX power mode', txModeSel),
-        modeHintEl,
-        node('div', { 'class': 'wm-actions' }, applyTxBtn),
-        sysApplyDiv
-    )));
+            btn(tr('Change'), '#1e2a3a', function() { wizardCountry(_onApplied); })
+        )
+    );
+    if (sysinfo.chipset || sysinfo.driver) {
+        topCard.appendChild(node('div', { 'class': 'wm-device-line' },
+            sp(tr('Device'), 'wm-field-label'),
+            sp((sysinfo.chipset || '—') + (sysinfo.driver ? ' · ' + sysinfo.driver : ''), 'wm-device-value')));
+    }
+    if (showTxMode) {
+        topCard.appendChild(formRow('TX power mode', txModeSel));
+        topCard.appendChild(modeHintEl);
+        topCard.appendChild(node('div', { 'class': 'wm-actions' }, applyTxBtn));
+        topCard.appendChild(sysApplyDiv);
+    }
+    el.appendChild(card(topCard));
 
     radios.forEach(function(r) {
         var applyDiv = node('div', {});
@@ -2432,15 +2460,15 @@ function renderRadios(data) {
         // LPI — 6 GHz only
         var lpiPsdIn  = rb === '6g' ? checkbox(r.lpi_psd)         : null;
         var lpiEnhIn  = rb === '6g' ? checkbox(r.lpi_bcn_enhance) : null;
-        var lpiSkuIn  = rb === '6g' ? inputField(r.lpi_sku_idx != null ? String(r.lpi_sku_idx) : '', '0–255') : null;
+        var lpiSkuIn  = (rb === '6g' && isMt76) ? inputField(r.lpi_sku_idx != null ? String(r.lpi_sku_idx) : '', '0–255') : null;
         // Advanced radio params
         var twtIn     = checkbox(r.he_twt_responder);
         var legIn     = rb === '2g' ? checkbox(r.legacy_rates) : null;
-        var srIn      = checkbox(r.sr_enable);
-        var txbfIn    = checkbox(r.etxbfen);
-        // Preamble Puncturing — 5G/6G only
+        var srIn      = isMt76 ? checkbox(r.sr_enable) : null;
+        var txbfIn    = isMt76 ? checkbox(r.etxbfen) : null;
+        // Preamble Puncturing — 5G/6G only (mt76)
         var ppModeIn = null, ppBitmapWrap = null, ppBitButtons = null, ppBitCount = 0;
-        if (rb !== '2g') {
+        if (rb !== '2g' && isMt76) {
             ppModeIn = selectEl([['0','Disabled'],['1','Auto'],['2','Manual']], String(r.pp_mode || 0));
             ppBitCount = rb === '6g' ? 16 : 8;
             ppBitButtons = [];
@@ -2607,7 +2635,7 @@ function renderRadios(data) {
             b.appendChild(formRow('Channel width', htSel));
             var txRow = formRow('TX power (dBm)', txIn);
             txRow.className = 'txpower-manual-row';
-            txRow.style.display = (r.txpower_mode === 'manual' || txModeSel.value === 'manual') ? '' : 'none';
+            txRow.style.display = (!showTxMode || r.txpower_mode === 'manual' || txModeSel.value === 'manual') ? '' : 'none';
             b.appendChild(txRow);
             b.appendChild(formRow('Background radar', bgIn));
             b.appendChild(formRow('No scan', nsIn));
@@ -2619,8 +2647,8 @@ function renderRadios(data) {
                 b.appendChild(formRow('Legacy rates (b/g)', legIn));
                 b.appendChild(sp('Enable only if you have 802.11b/g devices — reduces 2.4GHz performance for all clients.', 'color:var(--wm-muted);font-size:11px;display:block;margin:-4px 0 4px'));
             }
-            b.appendChild(formRow('Spatial reuse', srIn));
-            b.appendChild(formRow('Explicit TxBF', txbfIn));
+            if (srIn) b.appendChild(formRow('Spatial reuse', srIn));
+            if (txbfIn) b.appendChild(formRow('Explicit TxBF', txbfIn));
             if (ppModeIn) {
                 b.appendChild(formRow('Preamble Puncturing', ppModeIn));
                 b.appendChild(ppBitmapWrap);
@@ -2643,8 +2671,8 @@ function renderRadios(data) {
                     if (lpiEnhIn  !== null) p.lpi_bcn_enhance  = lpiEnhIn.checked  ? '1' : '0';
                     if (lpiSkuIn  !== null && lpiSkuIn.value.trim()) p.lpi_sku_idx = lpiSkuIn.value.trim();
                     p.he_twt_responder = twtIn.checked  ? '1' : '0';
-                    p.sr_enable        = srIn.checked   ? '1' : '0';
-                    p.etxbfen          = txbfIn.checked ? '1' : '0';
+                    if (srIn !== null)   p.sr_enable = srIn.checked   ? '1' : '0';
+                    if (txbfIn !== null) p.etxbfen   = txbfIn.checked ? '1' : '0';
                     if (legIn !== null) p.legacy_rates  = legIn.checked  ? '1' : '0';
                     if (ppModeIn !== null) {
                         p.pp_mode = ppModeIn.value;
@@ -2686,10 +2714,12 @@ function renderDiagnostics(diag) {
         return el;
     }
 
-    var sysinfo = diag.sysinfo || {};
+    var sysinfo = diag.sysinfo || (_data && _data.sysinfo) || {};
     var radios  = (_data && _data.radios)  || [];
     var clients = (_data && _data.clients) || [];
-    var isMT7996 = /mt7996/i.test(String(sysinfo.fw_version || '') + ' ' + String(sysinfo.kernel || ''));
+    var family  = String(sysinfo.family || '').toLowerCase();
+    var isMT7996 = family === 'mt7996' ||
+        /mt7996/i.test(String(sysinfo.chipset || '') + ' ' + String(sysinfo.driver || '') + ' ' + String(sysinfo.fw_version || ''));
 
     // Thermal inline — compact, tucked into Firmware card footer
     var wifiTemp = sysinfo.wifi_temp || {};
@@ -2711,11 +2741,23 @@ function renderDiagnostics(diag) {
         tempRow.appendChild(sp('SoC ' + st + '°', 'font-size:11px;color:var(--wm-faint)'));
     }
 
-    // FW version + temp footer
+    // Device / firmware + temperature card
+    var devRows = [];
+    if (sysinfo.chipset) devRows.push([tr('Chipset'), sysinfo.chipset]);
+    if (sysinfo.driver)  devRows.push([tr('Driver'), sysinfo.driver]);
+    if (sysinfo.pci_ids && sysinfo.pci_ids.length)
+        devRows.push([tr('Hardware ID'), sysinfo.pci_ids.join(', ')]);
+    var devInfoEl = node('div', { 'class': 'wm-diag-meta' });
+    devRows.forEach(function(r) {
+        devInfoEl.appendChild(node('div', { 'class': 'wm-diag-meta-row' },
+            sp(r[0], 'wm-diag-meta-label'), sp(r[1], 'wm-diag-meta-value')));
+    });
     el.appendChild(card(
-        sp('FIRMWARE', 'display:block;color:var(--wm-faint);font-size:11px;font-weight:bold;margin-bottom:6px;letter-spacing:0.5px'),
-        node('pre', { style: 'color:var(--wm-text);font-size:12px;font-family:monospace;margin:0;white-space:pre-wrap;word-break:break-all' },
-            sysinfo.fw_version || '—'),
+        sp('DEVICE / FIRMWARE', 'wm-card-title'),
+        devInfoEl,
+        node('div', { 'class': 'wm-diag-fw' },
+            sp(tr('Firmware'), 'wm-diag-meta-label'),
+            node('pre', { 'class': 'wm-pre wm-diag-fw-value' }, sysinfo.fw_version || '—')),
         tempRow
     ));
 
@@ -2726,9 +2768,13 @@ function renderDiagnostics(diag) {
         );
         var activeRadios = radios.filter(function(r) { return r.up; });
         activeRadios.forEach(function(r, ri) {
+            var rIfnames = (r.ifnames || []).slice();
+            if (r.primary_ifname) rIfnames.push(r.primary_ifname);
+            var phyIdx = String(r.id).replace(/^radio/, '');
             var clientCount = clients.filter(function(c) {
-                var phyIdx = String(r.id).replace(/^radio/, '');
-                return c.ifname && (c.ifname.indexOf('.' + phyIdx + '-') >= 0 || c.ifname.indexOf('phy' + phyIdx + '.') === 0);
+                if (!c.ifname) return false;
+                if (rIfnames.indexOf(c.ifname) >= 0) return true;
+                return c.ifname.indexOf('.' + phyIdx + '-') >= 0 || c.ifname.indexOf('phy' + phyIdx + '.') === 0;
             }).length;
             var row = node('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap' +
                 (ri < activeRadios.length - 1 ? ';margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--wm-surface-2)' : '') });
@@ -2924,14 +2970,32 @@ function renderDiagnostics(diag) {
         }, false)));
     }
 
-    // TX power info per band
+    // TX power info per band (mt76 debugfs), with generic fallback for other drivers
     var BAND_NAMES = ['2.4 GHz', '5 GHz', '6 GHz'];
+    var hasTxInfo = false;
     (diag.txpower || []).forEach(function(raw, i) {
         if (!raw) return;
+        hasTxInfo = true;
         el.appendChild(card(collapsible('diag_txp' + i, tfmt('TX Power Info — %s', BAND_NAMES[i]), function() {
             return node('pre', { style: 'color:var(--wm-muted);font-size:11px;margin:6px 0 0;overflow-x:auto;white-space:pre-wrap' }, raw);
         }, false)));
     });
+    if (!hasTxInfo && radios.length) {
+        el.appendChild(card(collapsible('diag_txp_generic', tr('TX Power Info'), function() {
+            var w = node('div', { 'class': 'wm-diag-txp' });
+            radios.forEach(function(r) {
+                var row = node('div', { 'class': 'wm-diag-txp-row' });
+                row.appendChild(bandPill(r.id));
+                row.appendChild(sp(tr('Actual'), 'wm-diag-meta-label'));
+                row.appendChild(sp(r.txpower_actual != null ? r.txpower_actual + ' dBm' : '—', 'wm-diag-meta-value'));
+                row.appendChild(sp(tr('Configured'), 'wm-diag-meta-label'));
+                row.appendChild(sp(r.txpower_uci != null ? r.txpower_uci + ' dBm' : '—', 'wm-diag-meta-value'));
+                w.appendChild(row);
+            });
+            w.appendChild(sp(tr('Driver-specific per-band TX power tables are not exposed by this hardware.'), 'wm-hint'));
+            return w;
+        }, false)));
+    }
 
     // Logs
     if (diag.logs) {
@@ -2970,7 +3034,6 @@ function renderTab(id, data) {
     switch (id) {
         case 'networks':    return renderNetworks(data);
         case 'radios':      return renderRadios(data);
-        case 'clients':     return renderClients(data);
         case 'diagnostics': return renderDiagnostics(_diag);
         case 'link-policy': return linkpolicy.render(_steerdData, data, loadSteerd);
     }
@@ -3056,13 +3119,13 @@ return view.extend({
         var statusCaption = node('span', { 'class': 'wm-muted' });
 
         function makeStatusRow(label, key) {
-            var v = node('span', { 'class': 'wm-status-value' }, '—');
+            var v = node('span', { 'class': 'wm-metric-value' }, '—');
             statusVals[key] = v;
-            return node('div', { 'class': 'wm-status-row' },
-                node('span', { 'class': 'wm-status-label' }, label), v);
+            return node('div', { 'class': 'wm-metric' },
+                node('span', { 'class': 'wm-metric-label' }, tr(label)), v);
         }
 
-        var statusBody = node('div', { 'class': 'wm-status-body' },
+        var statusBody = node('div', { 'class': 'wm-status-body wm-metric-grid' },
             makeStatusRow('Networks', 'networks'),
             makeStatusRow('Clients', 'clients'),
             makeStatusRow('Radios', 'radios'),

@@ -470,11 +470,26 @@ async function hostapd_stat(ifname, link) {
             args.push('-l', String(link));
         args.push('stat');
         const res = await fs.exec('/usr/sbin/hostapd_cli', args);
-        if (res.code !== 0) return mkErr('exec_failed');
-        return ok(parseKv(res.stdout));
-    } catch(e) {
-        return mkErr('exec_failed');
+        if (res.code === 0 && (res.stdout || '').trim()) {
+            const d = parseKv(res.stdout);
+            if (!d.state && d.status) d.state = d.status;
+            if (d.freq && !d.frequency) d.frequency = d.freq;
+            return ok(d);
+        }
+    } catch(e) {}
+    // OpenWrt 25.12+ images often ship hostapd without hostapd_cli; ubus works everywhere.
+    const ub = await hostapd_ubus_stat(ifname);
+    if (!ub.ok) return mkErr('exec_failed');
+    const d = Object.assign({}, ub.data || {});
+    if (!d.state) d.state = d.status || 'ENABLED';
+    if (d.freq && !d.frequency) d.frequency = d.freq;
+    if (d.chan_util_avg === undefined && d.airtime && d.airtime.utilization !== undefined)
+        d.chan_util_avg = d.airtime.utilization;
+    if (d.channel !== undefined && d.freq === undefined) {
+        const ch = parseInt(d.channel);
+        if (!isNaN(ch)) d.freq = ch <= 14 ? 2407 + ch * 5 : (ch === 14 ? 2484 : 5000 + ch * 5);
     }
+    return ok(d);
 }
 
 // Non-hanging alternative: ubusd returns "Not found" immediately if hostapd is down
@@ -488,27 +503,49 @@ async function hostapd_ubus_stat(ifname) {
     }
 }
 
-async function hostapd_all_sta(ifname) {
+async function hostapd_ubus_clients(ifname) {
     try {
-        const res = await fs.exec('/usr/sbin/hostapd_cli', ['-i', ifname, 'all_sta']);
+        const res = await fs.exec('/bin/ubus', ['call', `hostapd.${ifname}`, 'get_clients']);
         if (res.code !== 0) return mkErr('exec_failed');
-        const stations = [];
-        let cur = null;
-        for (const line of res.stdout.split('\n')) {
-            const trimmed = line.trim();
-            if (/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(trimmed)) {
-                if (cur) stations.push(cur);
-                cur = { mac: trimmed };
-            } else if (cur && trimmed.includes('=')) {
-                const eq = trimmed.indexOf('=');
-                cur[trimmed.substring(0, eq)] = trimmed.substring(eq + 1);
-            }
+        const j = JSON.parse(res.stdout || '{}');
+        const clients = j.clients || {};
+        const list = [];
+        for (const [mac, info] of Object.entries(clients)) {
+            const sta = Object.assign({ mac: mac.toLowerCase() }, info || {});
+            // Normalise ubus capability flags so generic EHT/HE/VHT detection works
+            if (sta.eht && (sta.eht === true || typeof sta.eht === 'object')) sta.eht_capab = '1';
+            if (sta.he  && (sta.he  === true || typeof sta.he  === 'object')) sta.he_capab  = '1';
+            if (sta.vht && (sta.vht === true || typeof sta.vht === 'object')) sta.vht_capab = '1';
+            if (sta.ht  && (sta.ht  === true || typeof sta.ht  === 'object')) sta.ht_capab  = '1';
+            list.push(sta);
         }
-        if (cur) stations.push(cur);
-        return ok(stations);
+        return ok(list);
     } catch(e) {
         return mkErr('exec_failed');
     }
+}
+
+async function hostapd_all_sta(ifname) {
+    try {
+        const res = await fs.exec('/usr/sbin/hostapd_cli', ['-i', ifname, 'all_sta']);
+        if (res.code === 0 && (res.stdout || '').trim()) {
+            const stations = [];
+            let cur = null;
+            for (const line of res.stdout.split('\n')) {
+                const trimmed = line.trim();
+                if (/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(trimmed)) {
+                    if (cur) stations.push(cur);
+                    cur = { mac: trimmed };
+                } else if (cur && trimmed.includes('=')) {
+                    const eq = trimmed.indexOf('=');
+                    cur[trimmed.substring(0, eq)] = trimmed.substring(eq + 1);
+                }
+            }
+            if (cur) stations.push(cur);
+            if (stations.length) return ok(stations);
+        }
+    } catch(e) {}
+    return hostapd_ubus_clients(ifname);
 }
 
 async function hostapd_sta(ifname, link, mac) {
@@ -518,8 +555,28 @@ async function hostapd_sta(ifname, link, mac) {
             args.push('-l', String(link));
         args.push('sta', mac);
         const res = await fs.exec('/usr/sbin/hostapd_cli', args);
+        if (res.code === 0 && (res.stdout || '').trim()) return ok(parseKv(res.stdout));
+    } catch(e) {}
+    const all = await hostapd_ubus_clients(ifname);
+    if (all.ok) {
+        const found = all.data.find(x => String(x.mac).toLowerCase() === String(mac).toLowerCase());
+        if (found) return ok(found);
+    }
+    return mkErr('exec_failed');
+}
+
+async function hostapd_del_client(ifname, mac) {
+    try {
+        const res = await fs.exec('/usr/sbin/hostapd_cli', ['-i', ifname, 'deauthenticate', mac]);
+        if (res.code === 0 && /^OK\b/m.test(res.stdout || '')) return ok({ method: 'hostapd_cli' });
+    } catch(e) {}
+    try {
+        const payload = JSON.stringify({ addr: mac, reason: 5, deauth: true, ban_time: 0 });
+        const res = await fs.exec('/bin/ubus', ['call', `hostapd.${ifname}`, 'del_client', payload]);
         if (res.code !== 0) return mkErr('exec_failed');
-        return ok(parseKv(res.stdout));
+        const out = (res.stdout || '').trim();
+        if (out && out !== '{}' && /Not found|Invalid/i.test(out)) return mkErr('exec_failed');
+        return ok({ method: 'ubus' });
     } catch(e) {
         return mkErr('exec_failed');
     }
@@ -722,8 +779,29 @@ async function iw_reg() {
 async function wpa_status(ifname) {
     try {
         const res = await fs.exec('/usr/sbin/wpa_cli', ['-i', ifname, 'status']);
+        if (res.code === 0 && (res.stdout || '').trim()) return ok(parseKv(res.stdout));
+    } catch(e) {}
+    // Fallback: derive station state from `iw dev <if> link` (works without wpa_cli).
+    try {
+        const res = await fs.exec('/usr/sbin/iw', ['dev', ifname, 'link']);
         if (res.code !== 0) return mkErr('exec_failed');
-        return ok(parseKv(res.stdout));
+        const raw = res.stdout || '';
+        if (!/Connected to\s+([0-9a-f:]{17})/i.test(raw)) return ok({ wpa_state: 'DISCONNECTED' });
+        const bssid = raw.match(/Connected to\s+([0-9a-f:]{17})/i)[1];
+        const ssid  = (raw.match(/SSID:\s*(.*)/) || [])[1] || null;
+        const sig   = raw.match(/signal:\s*(-?\d+)/);
+        const freq  = raw.match(/freq:\s*(\d+)/);
+        const tx    = raw.match(/tx bitrate:\s*([^\n]+)/);
+        const rx    = raw.match(/rx bitrate:\s*([^\n]+)/);
+        return ok({
+            wpa_state: 'COMPLETED',
+            ssid,
+            bssid,
+            signal: sig ? sig[1] : null,
+            freq: freq ? freq[1] : null,
+            tx_bitrate: tx ? tx[1].trim() : null,
+            rx_bitrate: rx ? rx[1].trim() : null
+        });
     } catch(e) {
         return mkErr('exec_failed');
     }
@@ -945,6 +1023,61 @@ async function sysfs_kernel_version() {
     }
 }
 
+// Generic Wi-Fi hardware discovery: PHY, driver, PCI/USB/SDIO IDs and device model.
+async function sysfs_wifi_hardware() {
+    try {
+        const res = await fs.exec('/bin/sh', ['-c',
+            'for p in /sys/class/ieee80211/phy*; do' +
+            '  [ -e "$p" ] || continue;' +
+            '  phy=$(basename "$p");' +
+            '  drv=$(basename "$(readlink -f "$p/device/driver" 2>/dev/null)" 2>/dev/null);' +
+            '  uevent=$(cat "$p/device/uevent" 2>/dev/null | tr "\n" ";");' +
+            '  modalias=$(cat "$p/device/modalias" 2>/dev/null);' +
+            '  echo "$phy|$drv|$modalias|$uevent";' +
+            'done'
+        ]);
+        if (res.code !== 0) return mkErr('exec_failed');
+        const list = [];
+        for (const line of (res.stdout || '').trim().split('\n')) {
+            if (!line) continue;
+            const [phy, driver, modalias, uevent] = line.split('|');
+            const kv = {};
+            for (const part of String(uevent || '').split(';')) {
+                const eq = part.indexOf('=');
+                if (eq > 0) kv[part.substring(0, eq)] = part.substring(eq + 1);
+            }
+            list.push({
+                phy: phy || null,
+                driver: driver || kv.DRIVER || null,
+                modalias: modalias || null,
+                vendor: kv.PCI_ID ? kv.PCI_ID.split(':')[0] : (kv.VENDOR || null),
+                device: kv.PCI_ID ? kv.PCI_ID.split(':')[1] : (kv.PRODUCT || null),
+                subsys_vendor: kv.PCI_SUBSYS_ID ? kv.PCI_SUBSYS_ID.split(':')[0] : null,
+                subsys_device: kv.PCI_SUBSYS_ID ? kv.PCI_SUBSYS_ID.split(':')[1] : null,
+                name: kv.PCI_CLASS || kv.DRIVER || null,
+                uevent: kv
+            });
+        }
+        return ok(list);
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
+// Filtered kernel log used for generic firmware / chipset identification when
+// driver debugfs interfaces are absent (ath12k, iwlwifi, newer mt76, ...).
+async function system_dmesg_wifi() {
+    try {
+        const res = await fs.exec('/bin/sh', ['-c',
+            'dmesg 2>/dev/null | grep -iE "firmware|mt79|mt76|ath12k|ath11k|qcn|wcn|iwlwifi|be200|ieee80211" | tail -n 160'
+        ]);
+        if (res.code !== 0) return mkErr('exec_failed');
+        return ok(res.stdout || '');
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
 // --- GROUP 7: system functions ---
 
 async function system_wifi_restart() {
@@ -1154,8 +1287,10 @@ const Layer1 = {
     // GROUP 3: hostapd_cli
     hostapd_stat,
     hostapd_ubus_stat,
+    hostapd_ubus_clients,
     hostapd_all_sta,
     hostapd_sta,
+    hostapd_del_client,
     // GROUP 4: iw
     list_phys,
     phy_for_radio,
@@ -1185,6 +1320,8 @@ const Layer1 = {
     sysfs_link_txpower,
     sysfs_mt76_links_info,
     sysfs_kernel_version,
+    sysfs_wifi_hardware,
+    system_dmesg_wifi,
     // GROUP 7: system
     system_wifi_restart,
     system_wifi_reload,

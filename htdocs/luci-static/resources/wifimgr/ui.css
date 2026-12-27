@@ -1108,3 +1108,338 @@
 .wm-linkpolicy-name {
 	margin-right: 0.25rem;
 }
+
+/* ------------------------------------------------------------------ */
+/* UI refresh — compact metric overview, clear sections, softer cards  */
+/* ------------------------------------------------------------------ */
+
+.wm-status-details {
+	border-radius: 12px;
+}
+
+.wm-status-body.wm-metric-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0.55rem;
+	padding: 0.7rem 0.85rem 0.85rem;
+}
+
+.wm-metric {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	padding: 0.6rem 0.7rem;
+	min-width: 0;
+	background: var(--wm-surface-2);
+	border: 1px solid var(--wm-border);
+	border-radius: 10px;
+}
+
+.wm-metric-label {
+	color: var(--wm-muted);
+	font-size: 0.7rem;
+	line-height: 1.2;
+}
+
+.wm-metric-value {
+	color: var(--wm-strong);
+	font-size: 1.15rem;
+	font-weight: 600;
+	line-height: 1.25;
+	word-break: break-word;
+}
+
+.wm-tabs {
+	gap: 0.15rem;
+	border-bottom-color: var(--wm-border);
+	margin-bottom: 1.1rem;
+}
+
+.wm-tab {
+	padding: 0.65rem 0.85rem;
+	border-radius: 8px 8px 0 0;
+	transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.wm-tab:hover {
+	background: var(--wm-hover);
+}
+
+.wm-tab.wm-tab-active {
+	background: var(--wm-accent-soft);
+	border-bottom-color: var(--wm-accent);
+}
+
+.wm-card {
+	border-radius: 12px;
+	padding: 0.85rem 1rem;
+	margin-bottom: 0.75rem;
+	box-shadow: 0 1px 2px rgba(12, 18, 28, 0.04), 0 4px 14px rgba(12, 18, 28, 0.05);
+}
+
+.wm-net-list {
+	border-radius: 12px;
+	box-shadow: 0 1px 2px rgba(12, 18, 28, 0.04), 0 4px 14px rgba(12, 18, 28, 0.05);
+}
+
+.wm-net-row {
+	padding: 0.75rem 0.95rem;
+	transition: background-color 0.15s ease;
+}
+
+.wm-section-head {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-bottom: 0.75rem;
+}
+
+.wm-section-title {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 0.4rem 0.65rem;
+	min-width: 0;
+}
+
+.wm-section-title-text {
+	color: var(--wm-strong);
+	font-size: 1rem;
+	font-weight: 700;
+	letter-spacing: 0.01em;
+	line-height: 1.3;
+}
+
+.wm-section-title-text::before {
+	content: "";
+	display: inline-block;
+	width: 3px;
+	height: 0.9em;
+	margin-right: 0.45rem;
+	vertical-align: -0.08em;
+	border-radius: 2px;
+	background: var(--wm-accent);
+}
+
+.wm-section-sub {
+	color: var(--wm-muted);
+	font-size: 0.72rem;
+	font-weight: 400;
+}
+
+.wm-clients-section {
+	margin-top: 1.4rem;
+	padding-top: 0.2rem;
+}
+
+.wm-clients-head {
+	margin-bottom: 0.65rem;
+}
+
+.wm-client-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+.wm-client-list .wm-card {
+	margin-bottom: 0;
+	padding: 0.7rem 0.9rem;
+}
+
+.wm-client-list .wm-net-row:hover,
+.wm-client-list .wm-card:hover {
+	border-color: var(--wm-border-strong);
+}
+
+.wm-empty {
+	color: var(--wm-faint);
+	font-size: 0.85rem;
+	text-align: center;
+	padding: 1.25rem 0.75rem;
+	background: var(--wm-surface-2);
+	border: 1px dashed var(--wm-border-strong);
+	border-radius: 10px;
+}
+
+.wm-card-title {
+	display: block;
+	color: var(--wm-muted);
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	margin-bottom: 0.55rem;
+}
+
+.wm-diag-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	margin-bottom: 0.6rem;
+}
+
+.wm-diag-meta-row {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 0.35rem 0.65rem;
+}
+
+.wm-diag-meta-label {
+	color: var(--wm-muted);
+	font-size: 0.72rem;
+	min-width: 5.5rem;
+	flex-shrink: 0;
+}
+
+.wm-diag-meta-value {
+	color: var(--wm-strong);
+	font-size: 0.82rem;
+	font-weight: 600;
+	word-break: break-word;
+}
+
+.wm-diag-fw {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 0.35rem 0.65rem;
+	padding-top: 0.55rem;
+	border-top: 1px solid var(--wm-border);
+}
+
+.wm-diag-fw-value {
+	margin: 0;
+	flex: 1;
+	min-width: 0;
+	background: var(--wm-surface-2);
+	border-radius: 6px;
+	padding: 0.4rem 0.55rem;
+}
+
+.wm-diag-txp {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	margin-top: 0.5rem;
+}
+
+.wm-diag-txp-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.35rem 0.55rem;
+	padding: 0.4rem 0.5rem;
+	background: var(--wm-surface-2);
+	border-radius: 8px;
+}
+
+.wm-radio-top {
+	display: flex;
+	flex-direction: column;
+	gap: 0.55rem;
+}
+
+.wm-radio-country-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.55rem;
+}
+
+.wm-radio-country {
+	color: var(--wm-strong);
+	font-size: 1.05rem;
+	font-weight: 700;
+	margin: 0 0.3rem;
+}
+
+.wm-muted-inline {
+	color: var(--wm-muted);
+	font-size: 0.75rem;
+}
+
+.wm-hint-inline {
+	color: var(--wm-muted);
+	font-size: 0.7rem;
+	margin-left: 0.3rem;
+}
+
+.wm-device-line {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 0.35rem 0.65rem;
+	padding: 0.5rem 0.6rem;
+	background: var(--wm-surface-2);
+	border: 1px solid var(--wm-border);
+	border-radius: 8px;
+}
+
+.wm-field-label {
+	color: var(--wm-muted);
+	font-size: 0.72rem;
+	min-width: 4.5rem;
+	flex-shrink: 0;
+}
+
+.wm-device-value {
+	color: var(--wm-text);
+	font-size: 0.8rem;
+	word-break: break-word;
+}
+
+.wm-input,
+.wm-select {
+	border-radius: 7px;
+}
+
+.wm-btn {
+	border-radius: 8px;
+	font-weight: 500;
+	transition: filter 0.15s ease, background-color 0.15s ease;
+}
+
+.wm-btn-secondary {
+	background: var(--wm-surface);
+}
+
+.wm-btn-secondary:hover {
+	background: var(--wm-hover);
+	filter: none;
+}
+
+.wm-form-row {
+	padding: 0.15rem 0;
+}
+
+.wm-detail {
+	line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+	.wm-status-body.wm-metric-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.45rem;
+	}
+
+	.wm-metric {
+		padding: 0.5rem 0.6rem;
+	}
+
+	.wm-metric-value {
+		font-size: 1rem;
+	}
+
+	.wm-card {
+		border-radius: 10px;
+		padding: 0.7rem 0.8rem;
+	}
+
+	.wm-section-title-text {
+		font-size: 0.95rem;
+	}
+}

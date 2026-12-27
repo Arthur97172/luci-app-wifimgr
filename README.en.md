@@ -4,7 +4,9 @@
 
 A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless networks, clients, radio parameters, multi-link (MLO / WiFi 7) configuration and diagnostics in one place. The frontend is written in LuCI JavaScript; the backend uses rpcd to call `uci`, `ubus`, `iw`, `hostapd_cli`, `wpa_cli` and other system tools. No extra runtime is required and it is not tied to a specific board or wireless chip.
 
-The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has five tabs: **Networks**, **Clients**, **Radios**, **Diagnostics** and **Link Policy**.
+The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Networks**, **Radios**, **Diagnostics** and **Link Policy**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
+
+Current version: **1.0.1**.
 
 ## Installation
 
@@ -55,12 +57,15 @@ opkg remove luci-app-wifimgr    # OpenWrt 24.10 and earlier
 apk del luci-app-wifimgr        # OpenWrt 25.12+
 ```
 
+When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI login sessions are signed out; open admin pages must log in again.
+
 ## Features
 
 ### Networks
 
 - Lists every wireless interface (AP, MLO AP, Station / MLO STA, WDS, relayd, Repeater) with SSID, band, state and client count.
 - Expanding an interface shows connection details, IP address, signal history, per-link (WiFi 7) status, TX/RX rates and noise floor, with quick Edit and Remove actions.
+- The connected **Clients** section is shown directly below the network list (the former Clients tab has been merged here); expand a client for per-link details, Neg-TTLM and disconnect.
 - Wizard-based creation:
   - **Access point**: radio, SSID, password, encryption, channel / width, network, client isolation, hidden SSID, WDS and max clients.
   - **MLO access point (WiFi 7)**: multi-band link selection, automatic WPA3, per-link channel and width, disable EML.
@@ -70,11 +75,12 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 - Scan nearby networks and inspect signal, channel, width and encryption.
 - Change country / regulatory domain on all radios (reboot required).
 
-### Clients
+### Clients (below Networks)
 
 - Lists connected clients (including MLO clients) with MAC, SSID, signal, TX/RX rates, WiFi generation, IP address and connection state.
 - Expanding a client shows per-link details and Neg-TTLM, and allows disconnecting that client.
 - Shows total clients, WiFi 7 client count and average signal.
+- Combines `iw station dump` with hostapd/ubus `get_clients`, so it works on newer OpenWrt images without `hostapd_cli`.
 
 ### Radios
 
@@ -85,10 +91,10 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 
 ### Diagnostics
 
-- Firmware version, WiFi temperature, SoC temperature, country / regulatory domain and kernel version.
+- Chipset / driver / hardware ID, firmware version, WiFi temperature, SoC temperature, country / regulatory domain and kernel version.
 - Radio statistics and recent throughput sparklines.
-- MLO / WiFi 7 internals and per-link state; on MT7996 platforms an additional MLD capabilities breakdown is shown.
-- Per-band TX power information.
+- MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
+- Per-band TX power information (detailed mt76 debugfs tables where available, otherwise actual / configured TX power fallback).
 - System log viewer and download.
 - Wireless config backup / restore (download a `.txt` backup, upload to restore and reload WiFi automatically).
 
@@ -100,9 +106,18 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 
 ## Device compatibility
 
-- Not limited to MT7996 / BPI-R4. The backend discovers PHYs, radios and bands dynamically from `/sys/class/ieee80211/phy*`, `iw dev`, `iw phy` and UCI, so it works with generic OpenWrt WiFi devices, including MediaTek MT7996 / MT7996AV, RTQ7300T and others.
-- Radio IDs and bands are read from `/etc/config/wireless` instead of hardcoding `radio0/radio1/radio2`; 6 GHz detection uses `band` / `hwmode` rather than a fixed radio index.
-- hwmon temperatures, DFS state and mt76 debug data are matched to the actual PHY automatically; MT7996-specific diagnostic details and the boot-time TX power fix only run when matching hardware is detected and are skipped on other devices.
+- Not limited to MT7996 / BPI-R4. The backend discovers PHYs, radios, bands and hardware dynamically from `/sys/class/ieee80211/phy*`, `iw dev`, `iw phy`, UCI, sysfs and the kernel log, so it works with generic OpenWrt WiFi devices.
+- Explicitly supported wireless chipsets / platforms:
+  - **MediaTek mt76 / mt7996 family**: MT7996 / MT7996AV, MT7995 / MT7995AV, MT7992 / MT7991
+  - **MediaTek mt7925**: MT7925 / MT7927
+  - **Qualcomm ath12k**: QCN9274 / QCN6274, WCN7850 / WCN7851
+  - **Intel iwlwifi**: BE200 (and other WiFi 7 BE series)
+  - Plus other standard mac80211 / nl80211 / hostapd OpenWrt WiFi devices (RTQ7300T, MT7915, ath11k, ...).
+- Radio IDs and bands are read from `/etc/config/wireless` instead of hardcoding `radio0/radio1/radio2`; 6 GHz detection uses `band` / `hwmode`, and `11be` is no longer misclassified as 6 GHz.
+- Antenna counting supports both legacy `antenna_mask` and newer `Band N:` NSS / streams output.
+- When `hostapd_cli` / `wpa_cli` are missing, the plugin falls back to hostapd ubus `get_status` / `get_clients` / `del_client` and `iw dev <if> link`, so status, client lists and disconnect work on newer OpenWrt builds.
+- Firmware version falls back to the kernel log when mt76 debugfs is absent; non-mt76 drivers hide mt76-only SKU / TX-power-mode and advanced radio knobs while keeping generic channel, width, power and country settings.
+- hwmon temperatures, DFS state and mt76 debug data are matched to the actual PHY automatically; the MT7996-family boot-time TX power fix only runs when the mt76 `sku_disable` debugfs entry exists and is skipped on other devices.
 - The 6 GHz band is automatically restricted to WPA3 / OWE encryption, and channel, width and encryption options follow the bands actually available.
 
 ## Interface
@@ -122,7 +137,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 ## Bundled helpers
 
 - **First-boot defaults** (`/etc/init.d/wifimgr-defaults`): on first boot sets a country code on all radios and applies a default password and WPA3 encryption to factory SSIDs (`OpenWrt`, `OpenWrt-*`, `MT76_AP_MLD`). It runs once, so later user changes survive upgrades.
-- **MT7996 boot-time TX power fix** (`/etc/hotplug.d/net/10-mt7996-txpower-fix`): only acts when the mt76 `sku_disable` debugfs entry is present, fixing low TX power on some radios after cold boot on MT7996; it does nothing on other devices.
+- **MT7996-family boot-time TX power fix** (`/etc/hotplug.d/net/10-mt76-txpower-fix`): only acts when the mt76 `sku_disable` debugfs entry is present, fixing low TX power on some radios after cold boot on MT7996 / MT7995 / MT7992 family devices; it does nothing on other devices.
 - **mlo-steerd**: optional MLO link steering daemon, not bundled with this plugin; if installed, the plugin enables it and exposes controls in the Link Policy tab.
 
 ## Security notes
@@ -138,7 +153,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 luci-app-wifimgr/
 ├── Makefile                                  # OpenWrt / LuCI packaging
 ├── htdocs/luci-static/resources/
-│   ├── view/wifimgr/index.js                 # Main view (Networks / Clients / Radios / Diagnostics / Link Policy)
+│   ├── view/wifimgr/index.js                 # Main view (Networks + Clients / Radios / Diagnostics / Link Policy)
 │   └── wifimgr/
 │       ├── layer1.js                         # System access layer (uci / ubus / iw / sysfs / commands)
 │       ├── layer2.js                         # Wireless configuration logic
@@ -150,7 +165,7 @@ luci-app-wifimgr/
 │   ├── templates/wifimgr.pot                 # Translation template
 │   └── zh_Hans/wifimgr.po                    # Simplified Chinese translation
 ├── root/
-│   ├── etc/hotplug.d/net/10-mt7996-txpower-fix
+│   ├── etc/hotplug.d/net/10-mt76-txpower-fix
 │   ├── etc/init.d/wifimgr-defaults
 │   └── usr/share/
 │       ├── luci/menu.d/                      # Menu and hide-original-wireless config

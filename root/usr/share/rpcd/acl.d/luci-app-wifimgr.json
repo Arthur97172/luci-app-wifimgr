@@ -59,6 +59,9 @@
                 ],
                 "/usr/sbin/logread": [
                     "exec"
+                ],
+                "/bin/dmesg": [
+                    "exec"
                 ]
             },
             "ubus": {
@@ -112,6 +115,9 @@
                     "commit",
                     "add",
                     "delete"
+                ],
+                "hostapd.*": [
+                    "del_client"
                 ]
             },
             "uci": [

@@ -1079,3 +1079,35 @@ msgstr "▶ 继续"
 msgid "▼"
 msgstr "▼"
 
+msgid "Actual"
+msgstr "当前"
+
+msgid "Chipset"
+msgstr "芯片组"
+
+msgid "Configured"
+msgstr "已配置"
+
+msgid "Device"
+msgstr "设备"
+
+msgid "Driver"
+msgstr "驱动"
+
+msgid "Driver-specific per-band TX power tables are not exposed by this hardware."
+msgstr "此硬件未提供按频段区分的驱动发射功率表。"
+
+msgid "Firmware"
+msgstr "固件"
+
+msgid "Hardware ID"
+msgstr "硬件 ID"
+
+msgid "TX Power Info"
+msgstr "发射功率信息"
+
+msgid "min %s · avg %s · max %s dBm"
+msgstr "最小 %s · 平均 %s · 最大 %s dBm"
+
+msgid "min %s · avg %s · max %s%%"
+msgstr "最小 %s · 平均 %s · 最大 %s%%"

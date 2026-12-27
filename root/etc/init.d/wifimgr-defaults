@@ -1,5 +1,6 @@
 #!/bin/sh /etc/rc.common
-# WiFi Manager first-boot defaults: country + factory SSID password/encryption.
+# WiFi Manager first-boot defaults for any OpenWrt Wi-Fi radio (mt76, ath12k, iwlwifi, ...):
+# country + factory SSID password/encryption.
 #
 # Why an init.d and not /etc/uci-defaults:
 # uci-defaults run very early, BEFORE config_generate has created
