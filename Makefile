@@ -22,8 +22,6 @@ LUCI_DEPENDS:=+luci-base
 LUCI_PKGARCH:=all
 PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)
 
-include $(TOPDIR)/feeds/luci/luci.mk
-
 define Package/luci-app-wifimgr/postinst
 #!/bin/sh
 # Stamp the package version into the WebUI top-bar label.
@@ -58,5 +56,7 @@ if [ -x /etc/init.d/rpcd ]; then
 fi
 exit 0
 endef
+
+include $(TOPDIR)/feeds/luci/luci.mk
 
 # call BuildPackage - OpenWrt buildroot signature
