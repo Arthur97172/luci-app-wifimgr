@@ -1,0 +1,1081 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-wifimgr\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-27 00:00+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+msgid "· Average signal: %s dBm"
+msgstr ""
+
+msgid "· WiFi 7: %s"
+msgstr ""
+
+msgid "%s networks · %s clients · %s radios up"
+msgstr ""
+
+msgid "(hidden)"
+msgstr ""
+
+msgid "(no SSID)"
+msgstr ""
+
+msgid "1–30 dBm"
+msgstr ""
+
+msgid "2.4 GHz"
+msgstr ""
+
+msgid "2.4G"
+msgstr ""
+
+msgid "5 GHz"
+msgstr ""
+
+msgid "5G"
+msgstr ""
+
+msgid "5G only"
+msgstr ""
+
+msgid "6 GHz"
+msgstr ""
+
+msgid "6G"
+msgstr ""
+
+msgid "AC"
+msgstr ""
+
+msgid "Access point"
+msgstr ""
+
+msgid "Access point (MLO)"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Active (click to puncture)"
+msgstr ""
+
+msgid "Active / Total links"
+msgstr ""
+
+msgid "Active links"
+msgstr ""
+
+msgid "Add Access Point"
+msgstr ""
+
+msgid "Add Network"
+msgstr ""
+
+msgid "Add Station"
+msgstr ""
+
+msgid "Add WDS / Bridge"
+msgstr ""
+
+msgid "Add WiFi 7 Network"
+msgstr ""
+
+msgid "Add network ▾"
+msgstr ""
+
+msgid "Advanced parameters"
+msgstr ""
+
+msgid "Aligned TWT"
+msgstr ""
+
+msgid "All bands always active"
+msgstr ""
+
+msgid "All links ON"
+msgstr ""
+
+msgid "All radios are already part of an MLO group (AP or STA). Remove the existing MLO network first."
+msgstr ""
+
+msgid "All radios are at capacity — each MLO radio already has a network. Remove an existing network first."
+msgstr ""
+
+msgid "Allowed links"
+msgstr ""
+
+msgid "Already part of an MLO group — remove existing MLO first"
+msgstr ""
+
+msgid "An error occurred."
+msgstr ""
+
+msgid "Apply"
+msgstr ""
+
+msgid "Apply & Reboot"
+msgstr ""
+
+msgid "Applying changes..."
+msgstr ""
+
+msgid "Assoc band"
+msgstr ""
+
+msgid "Australia"
+msgstr ""
+
+msgid "Austria"
+msgstr ""
+
+msgid "Auto"
+msgstr ""
+
+msgid "Auto-refresh every 8s ·"
+msgstr ""
+
+msgid "Available Networks"
+msgstr ""
+
+msgid "BSSID lock"
+msgstr ""
+
+msgid "BW"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Background"
+msgstr ""
+
+msgid "Background radar"
+msgstr ""
+
+msgid "Band"
+msgstr ""
+
+msgid "Before sysupgrade: download backup. After sysupgrade: upload & restore."
+msgstr ""
+
+msgid "Belgium"
+msgstr ""
+
+msgid "Best Effort"
+msgstr ""
+
+msgid "Best:"
+msgstr ""
+
+msgid "Blocks direct traffic between connected clients — useful for guest networks."
+msgstr ""
+
+msgid "Brazil"
+msgstr ""
+
+msgid "Bridge type"
+msgstr ""
+
+msgid "CAC"
+msgstr ""
+
+msgid "Canada"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Cannot add MLO STA — a local MLO AP is active on the same radios. Remove it first (Networks tab)."
+msgstr ""
+
+msgid "Cannot add a second MLO STA — one is already active. Remove it first (Networks tab)."
+msgstr ""
+
+msgid "Ch"
+msgstr ""
+
+msgid "Change"
+msgstr ""
+
+msgid "Change Country / Regulatory"
+msgstr ""
+
+msgid "Channel"
+msgstr ""
+
+msgid "Channel width"
+msgstr ""
+
+msgid "China"
+msgstr ""
+
+msgid "Choose an upstream network"
+msgstr ""
+
+msgid "Client isolation"
+msgstr ""
+
+msgid "Clients"
+msgstr ""
+
+msgid "Clients get this router's LAN IP address."
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Config error"
+msgstr ""
+
+msgid "Configuration lost — this network is no longer active. Remove it and set it up again using the wizard."
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Connecting..."
+msgstr ""
+
+msgid "Connection"
+msgstr ""
+
+msgid "Country"
+msgstr ""
+
+msgid "Country and regulatory index must be changed together."
+msgstr ""
+
+msgid "Create WiFi 7 Network"
+msgstr ""
+
+msgid "Czech Republic"
+msgstr ""
+
+msgid "DFS"
+msgstr ""
+
+msgid "DFS (CAC ~60s): 52–144"
+msgstr ""
+
+msgid "DFS channels (52+) require ~60 s CAC scan — network appears after restart"
+msgstr ""
+
+msgid "DFS channels (CAC ~60s): 52–144"
+msgstr ""
+
+msgid "DHCP"
+msgstr ""
+
+msgid "Daemon log"
+msgstr ""
+
+msgid "Denmark"
+msgstr ""
+
+msgid "Diagnostics"
+msgstr ""
+
+msgid "Disable EML"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Disconnect %s?"
+msgstr ""
+
+msgid "Disconnect client"
+msgstr ""
+
+msgid "Disconnected"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "Down"
+msgstr ""
+
+msgid "Downlink"
+msgstr ""
+
+msgid "Download .txt"
+msgstr ""
+
+msgid "Download backup"
+msgstr ""
+
+msgid "Downloaded — %s"
+msgstr ""
+
+msgid "EML disabled"
+msgstr ""
+
+msgid "EMLSR"
+msgstr ""
+
+msgid "EMLSR  (Enhanced Multi-Link Single Radio)"
+msgstr ""
+
+msgid "EMLSR on one link"
+msgstr ""
+
+msgid "EMLSR support"
+msgstr ""
+
+msgid "Each box = one 20 MHz subchannel. Green = active, red = punctured."
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Enable only if you have 802.11b/g devices — reduces 2.4GHz performance for all clients."
+msgstr ""
+
+msgid "Enabling WiFi 7..."
+msgstr ""
+
+msgid "Encryption"
+msgstr ""
+
+msgid "Error: %s"
+msgstr ""
+
+msgid "Error: read failed"
+msgstr ""
+
+msgid "Explicit TxBF"
+msgstr ""
+
+msgid "Extended MLD Cap in beacon"
+msgstr ""
+
+msgid "FIRMWARE"
+msgstr ""
+
+msgid "Failed"
+msgstr ""
+
+msgid "Failed to save settings."
+msgstr ""
+
+msgid "Finland"
+msgstr ""
+
+msgid "Force 5 GHz link"
+msgstr ""
+
+msgid "France"
+msgstr ""
+
+msgid "Freq"
+msgstr ""
+
+msgid "Germany"
+msgstr ""
+
+msgid "Hidden SSID"
+msgstr ""
+
+msgid "Hide"
+msgstr ""
+
+msgid "Hungary"
+msgstr ""
+
+msgid "IP address"
+msgstr ""
+
+msgid "IP mode"
+msgstr ""
+
+msgid "Initiating reboot..."
+msgstr ""
+
+msgid "Interface"
+msgstr ""
+
+msgid "Ireland"
+msgstr ""
+
+msgid "Isolate clients"
+msgstr ""
+
+msgid "Italy"
+msgstr ""
+
+msgid "Japan"
+msgstr ""
+
+msgid "Kernel"
+msgstr ""
+
+msgid "Korea"
+msgstr ""
+
+msgid "L3 / NAT — connects to upstream WiFi on one radio (STA), re-broadcasts on a different radio (AP)."
+msgstr ""
+
+msgid "LPI PSD"
+msgstr ""
+
+msgid "LPI SKU index"
+msgstr ""
+
+msgid "LPI beacon enhance"
+msgstr ""
+
+msgid "Legacy"
+msgstr ""
+
+msgid "Legacy rates (b/g)"
+msgstr ""
+
+msgid "Link"
+msgstr ""
+
+msgid "Link Policy"
+msgstr ""
+
+msgid "Link Reconfiguration"
+msgstr ""
+
+msgid "Link Status"
+msgstr ""
+
+msgid "Links"
+msgstr ""
+
+msgid "Loading diagnostics..."
+msgstr ""
+
+msgid "Loading…"
+msgstr ""
+
+msgid "Local AP radio"
+msgstr ""
+
+msgid "Local AP radio is at capacity — MLO radio already has a network. Choose the other radio."
+msgstr ""
+
+msgid "Local SSID is required"
+msgstr ""
+
+msgid "Local password"
+msgstr ""
+
+msgid "MAC"
+msgstr ""
+
+msgid "MLD Capabilities detail  (IEEE 802.11be)"
+msgstr ""
+
+msgid "MLD address"
+msgstr ""
+
+msgid "MLO / WiFi 7"
+msgstr ""
+
+msgid "MLO AP"
+msgstr ""
+
+msgid "MLO Clients"
+msgstr ""
+
+msgid "MLO STA"
+msgstr ""
+
+msgid "Manual"
+msgstr ""
+
+msgid "Manual (per-radio dBm)"
+msgstr ""
+
+msgid "Manual: enter dBm limits in the radio cards below, then click Apply here — mode and limits are saved in one step."
+msgstr ""
+
+msgid "Max clients"
+msgstr ""
+
+msgid "Max simultaneous links"
+msgstr ""
+
+msgid "Max stations"
+msgstr ""
+
+msgid "Nearby Networks"
+msgstr ""
+
+msgid "Neg-TTLM"
+msgstr ""
+
+msgid "Neg-TTLM inactive"
+msgstr ""
+
+msgid "Netherlands"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Network (L3)"
+msgstr ""
+
+msgid "Network name (SSID)"
+msgstr ""
+
+msgid "Network name is required."
+msgstr ""
+
+msgid "Networks"
+msgstr ""
+
+msgid "New Zealand"
+msgstr ""
+
+msgid "No"
+msgstr ""
+
+msgid "No MLO clients connected."
+msgstr ""
+
+msgid "No clients connected."
+msgstr ""
+
+msgid "No log — start the daemon or check /tmp/steerd.log on the router."
+msgstr ""
+
+msgid "No networks configured."
+msgstr ""
+
+msgid "No networks found"
+msgstr ""
+
+msgid "No networks found — try again"
+msgstr ""
+
+msgid "No networks found."
+msgstr ""
+
+msgid "No scan"
+msgstr ""
+
+msgid "Noise"
+msgstr ""
+
+msgid "Noise floor"
+msgstr ""
+
+msgid "Norway"
+msgstr ""
+
+msgid "OWE"
+msgstr ""
+
+msgid "OWE (open secure)"
+msgstr ""
+
+msgid "Only 1 free radio — MLO requires at least 2. Remove an existing MLO network first."
+msgstr ""
+
+msgid "Open"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Password (min 8 chars)"
+msgstr ""
+
+msgid "Per-link"
+msgstr ""
+
+msgid "Per-link (WiFi 7)"
+msgstr ""
+
+msgid "Per-link:"
+msgstr ""
+
+msgid "Please wait..."
+msgstr ""
+
+msgid "Poland"
+msgstr ""
+
+msgid "Portugal"
+msgstr ""
+
+msgid "Preamble Puncturing"
+msgstr ""
+
+msgid "Punctured (click to restore)"
+msgstr ""
+
+msgid "RADIO STATS"
+msgstr ""
+
+msgid "RX"
+msgstr ""
+
+msgid "Radio"
+msgstr ""
+
+msgid "Radio set failed"
+msgstr ""
+
+msgid "Radio settings failed"
+msgstr ""
+
+msgid "Radios"
+msgstr ""
+
+msgid "Reading…"
+msgstr ""
+
+msgid "Rebooting — reconnect in ~60s"
+msgstr ""
+
+msgid "Regulatory (country regdb)"
+msgstr ""
+
+msgid "Regulatory: country SKU table enforced — stays within legal limits."
+msgstr ""
+
+msgid "Remote AP MAC"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Remove \"%s\" and open wizard to reconfigure?"
+msgstr ""
+
+msgid "Remove \"%s\"?"
+msgstr ""
+
+msgid "Remove \"%s\"? All clients on all bands will disconnect."
+msgstr ""
+
+msgid "Remove and reconfigure"
+msgstr ""
+
+msgid "Repeater"
+msgstr ""
+
+msgid "Requires the"
+msgstr ""
+
+msgid "Restored — wifi reloading…"
+msgstr ""
+
+msgid "Russia"
+msgstr ""
+
+msgid "SDK patch"
+msgstr ""
+
+msgid "SNR-weighted algorithm"
+msgstr ""
+
+msgid "SSID"
+msgstr ""
+
+msgid "SSID is required"
+msgstr ""
+
+msgid "STR (simultaneous TX/RX)"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Saved"
+msgstr ""
+
+msgid "Scan"
+msgstr ""
+
+msgid "Scan channels"
+msgstr ""
+
+msgid "Scan failed — try again"
+msgstr ""
+
+msgid "Scan failed."
+msgstr ""
+
+msgid "Scan nearby"
+msgstr ""
+
+msgid "Scanning..."
+msgstr ""
+
+msgid "Scanning…"
+msgstr ""
+
+msgid "Security"
+msgstr ""
+
+msgid "Select at least 2 bands"
+msgstr ""
+
+msgid "Selected band is part of an MLO group — choose a different band."
+msgstr ""
+
+msgid "Selected radio is at capacity — choose a different radio or remove an existing network first."
+msgstr ""
+
+msgid "Set Up Repeater"
+msgstr ""
+
+msgid "Show"
+msgstr ""
+
+msgid "Signal"
+msgstr ""
+
+msgid "Signal history"
+msgstr ""
+
+msgid "Signal history per link"
+msgstr ""
+
+msgid "Sim. links"
+msgstr ""
+
+msgid "Slovakia"
+msgstr ""
+
+msgid "Spain"
+msgstr ""
+
+msgid "Spatial reuse"
+msgstr ""
+
+msgid "Start"
+msgstr ""
+
+msgid "Starting interfaces, please wait..."
+msgstr ""
+
+msgid "Starting interfaces..."
+msgstr ""
+
+msgid "Starting…"
+msgstr ""
+
+msgid "State"
+msgstr ""
+
+msgid "Static"
+msgstr ""
+
+msgid "Station"
+msgstr ""
+
+msgid "Steering mode:"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Stopping WiFi..."
+msgstr ""
+
+msgid "Stopping…"
+msgstr ""
+
+msgid "Sweden"
+msgstr ""
+
+msgid "Switzerland"
+msgstr ""
+
+msgid "System Logs"
+msgstr ""
+
+msgid "TID-to-Link All-to-All"
+msgstr ""
+
+msgid "TID-to-Link negotiation"
+msgstr ""
+
+msgid "TWT responder"
+msgstr ""
+
+msgid "TX"
+msgstr ""
+
+msgid "TX / RX"
+msgstr ""
+
+msgid "TX Power Info — %s"
+msgstr ""
+
+msgid "TX power"
+msgstr ""
+
+msgid "TX power (dBm)"
+msgstr ""
+
+msgid "TX power mode"
+msgstr ""
+
+msgid "Taiwan"
+msgstr ""
+
+msgid "Temp:"
+msgstr ""
+
+msgid "This network requires WPA3 encryption."
+msgstr ""
+
+msgid "Total: %s"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "United Kingdom"
+msgstr ""
+
+msgid "United States"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Up"
+msgstr ""
+
+msgid "Uplink"
+msgstr ""
+
+msgid "Uplink and local AP must use different radios"
+msgstr ""
+
+msgid "Uplink band"
+msgstr ""
+
+msgid "Upload & Restore"
+msgstr ""
+
+msgid "Uploading…"
+msgstr ""
+
+msgid "Upstream password"
+msgstr ""
+
+msgid "Util"
+msgstr ""
+
+msgid "Video"
+msgstr ""
+
+msgid "Voice"
+msgstr ""
+
+msgid "WARNING: Disabling this radio changes the WiFi 7 topology. Re-enabling requires a power cycle. Continue?"
+msgstr ""
+
+msgid "WDS"
+msgstr ""
+
+msgid "WDS / Bridge"
+msgstr ""
+
+msgid "WDS bridge"
+msgstr ""
+
+msgid "WDS mode"
+msgstr ""
+
+msgid "WDS: L2 bridge, clients share upstream subnet — upstream AP must also have WDS/4-address mode enabled. relayd: ARP proxy, similar result, no AP-side config needed."
+msgstr ""
+
+msgid "WIRELESS CONFIG"
+msgstr ""
+
+msgid "WPA"
+msgstr ""
+
+msgid "WPA/WPA2"
+msgstr ""
+
+msgid "WPA2"
+msgstr ""
+
+msgid "WPA2/WPA3"
+msgstr ""
+
+msgid "WPA3"
+msgstr ""
+
+msgid "WPA3 will be used automatically. Select at least 2 bands."
+msgstr ""
+
+msgid "WiFi 4"
+msgstr ""
+
+msgid "WiFi 5"
+msgstr ""
+
+msgid "WiFi 6"
+msgstr ""
+
+msgid "WiFi 7"
+msgstr ""
+
+msgid "WiFi 7 multi-band connection — requires an active MLO AP on the other router."
+msgstr ""
+
+msgid "WiFi 7 setup requires at least 2 radios."
+msgstr ""
+
+msgid "WiFi Manager"
+msgstr ""
+
+msgid "WiFi gen."
+msgstr ""
+
+msgid "WiFi restart is taking longer than expected — check Networks tab. If nothing appeared, reboot."
+msgstr ""
+
+msgid "Width"
+msgstr ""
+
+msgid "Yes"
+msgstr ""
+
+msgid "advertised  ⚠"
+msgstr ""
+
+msgid "advertised in beacon"
+msgstr ""
+
+msgid "auto or channel number"
+msgstr ""
+
+msgid "auto or number"
+msgstr ""
+
+msgid "custom…"
+msgstr ""
+
+msgid "disabled  (default)"
+msgstr ""
+
+msgid "eFuse max (hardware maximum)"
+msgstr ""
+
+msgid "eFuse max: hardware maximum, ignores country limits. Use only if you know what you're doing."
+msgstr ""
+
+msgid "enter network name"
+msgstr ""
+
+msgid "failed"
+msgstr ""
+
+msgid "hidden"
+msgstr ""
+
+msgid "idle"
+msgstr ""
+
+msgid "maxassoc"
+msgstr ""
+
+msgid "mlo-steerd:"
+msgstr ""
+
+msgid "n/a"
+msgstr ""
+
+msgid "nearby"
+msgstr ""
+
+msgid "not installed on this device"
+msgstr ""
+
+msgid "not present"
+msgstr ""
+
+msgid "not supported"
+msgstr ""
+
+msgid "open"
+msgstr ""
+
+msgid "package on this router (apk add relayd)."
+msgstr ""
+
+msgid "psk"
+msgstr ""
+
+msgid "relayd"
+msgstr ""
+
+msgid "repeater AP"
+msgstr ""
+
+msgid "repeater uplink"
+msgstr ""
+
+msgid "running — PID %s"
+msgstr ""
+
+msgid "stopped"
+msgstr ""
+
+msgid "suppressed"
+msgstr ""
+
+msgid "wwan (uplink)"
+msgstr ""
+
+msgid "·"
+msgstr ""
+
+msgid "—"
+msgstr ""
+
+msgid "— deploy /root/mlo-steerd.sh on the AP router"
+msgstr ""
+
+msgid "— dynamic MLO link steering + Neg-TTLM"
+msgstr ""
+
+msgid "— reboot required to change"
+msgstr ""
+
+msgid "↑ Upload"
+msgstr ""
+
+msgid "↑ from clients"
+msgstr ""
+
+msgid "↓ Download"
+msgstr ""
+
+msgid "↓ to clients"
+msgstr ""
+
+msgid "■ Stop"
+msgstr ""
+
+msgid "▲"
+msgstr ""
+
+msgid "▶ Resume"
+msgstr ""
+
+msgid "▼"
+msgstr ""
+

@@ -1,0 +1,1081 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-wifimgr\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-27 00:00+0000\n"
+"PO-Revision-Date: 2026-12-27 00:00+0000\n"
+"Last-Translator: Arthur97172 <Arthur97172@users.noreply.github.com>\n"
+"Language-Team: Chinese (Simplified)\n"
+"Language: zh_Hans\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+msgid "· Average signal: %s dBm"
+msgstr "· 平均信号：%s dBm"
+
+msgid "· WiFi 7: %s"
+msgstr "· WiFi 7：%s"
+
+msgid "%s networks · %s clients · %s radios up"
+msgstr "%s 个网络 · %s 个客户端 · %s 个射频已启用"
+
+msgid "(hidden)"
+msgstr "(隐藏)"
+
+msgid "(no SSID)"
+msgstr "(无 SSID)"
+
+msgid "1–30 dBm"
+msgstr "1–30 dBm"
+
+msgid "2.4 GHz"
+msgstr "2.4 GHz"
+
+msgid "2.4G"
+msgstr "2.4G"
+
+msgid "5 GHz"
+msgstr "5 GHz"
+
+msgid "5G"
+msgstr "5G"
+
+msgid "5G only"
+msgstr "仅 5G"
+
+msgid "6 GHz"
+msgstr "6 GHz"
+
+msgid "6G"
+msgstr "6G"
+
+msgid "AC"
+msgstr "AC"
+
+msgid "Access point"
+msgstr "接入点"
+
+msgid "Access point (MLO)"
+msgstr "接入点 (MLO)"
+
+msgid "Active"
+msgstr "启用"
+
+msgid "Active (click to puncture)"
+msgstr "启用（点击打孔）"
+
+msgid "Active / Total links"
+msgstr "活动 / 总链路"
+
+msgid "Active links"
+msgstr "活动链路"
+
+msgid "Add Access Point"
+msgstr "添加接入点"
+
+msgid "Add Network"
+msgstr "添加网络"
+
+msgid "Add Station"
+msgstr "添加站点"
+
+msgid "Add WDS / Bridge"
+msgstr "添加 WDS / 桥接"
+
+msgid "Add WiFi 7 Network"
+msgstr "添加 WiFi 7 网络"
+
+msgid "Add network ▾"
+msgstr "添加网络 ▾"
+
+msgid "Advanced parameters"
+msgstr "高级参数"
+
+msgid "Aligned TWT"
+msgstr "对齐 TWT"
+
+msgid "All bands always active"
+msgstr "所有频段始终启用"
+
+msgid "All links ON"
+msgstr "启用所有链路"
+
+msgid "All radios are already part of an MLO group (AP or STA). Remove the existing MLO network first."
+msgstr "所有射频已属于 MLO 组（AP 或 STA）。请先移除现有 MLO 网络。"
+
+msgid "All radios are at capacity — each MLO radio already has a network. Remove an existing network first."
+msgstr "所有射频已达容量上限 — 每个 MLO 射频都已存在网络。请先移除一个现有网络。"
+
+msgid "Allowed links"
+msgstr "允许链路"
+
+msgid "Already part of an MLO group — remove existing MLO first"
+msgstr "已属于 MLO 组 — 请先移除现有 MLO"
+
+msgid "An error occurred."
+msgstr "发生错误。"
+
+msgid "Apply"
+msgstr "应用"
+
+msgid "Apply & Reboot"
+msgstr "应用并重启"
+
+msgid "Applying changes..."
+msgstr "正在应用更改…"
+
+msgid "Assoc band"
+msgstr "关联频段"
+
+msgid "Australia"
+msgstr "澳大利亚"
+
+msgid "Austria"
+msgstr "奥地利"
+
+msgid "Auto"
+msgstr "自动"
+
+msgid "Auto-refresh every 8s ·"
+msgstr "每 8 秒自动刷新 ·"
+
+msgid "Available Networks"
+msgstr "可用网络"
+
+msgid "BSSID lock"
+msgstr "BSSID 锁定"
+
+msgid "BW"
+msgstr "带宽"
+
+msgid "Back"
+msgstr "返回"
+
+msgid "Background"
+msgstr "背景"
+
+msgid "Background radar"
+msgstr "背景雷达"
+
+msgid "Band"
+msgstr "频段"
+
+msgid "Before sysupgrade: download backup. After sysupgrade: upload & restore."
+msgstr "系统升级前：下载备份。系统升级后：上传并恢复。"
+
+msgid "Belgium"
+msgstr "比利时"
+
+msgid "Best Effort"
+msgstr "尽力而为"
+
+msgid "Best:"
+msgstr "最佳："
+
+msgid "Blocks direct traffic between connected clients — useful for guest networks."
+msgstr "阻止已连接客户端之间直接通信 — 适用于访客网络。"
+
+msgid "Brazil"
+msgstr "巴西"
+
+msgid "Bridge type"
+msgstr "桥接类型"
+
+msgid "CAC"
+msgstr "CAC"
+
+msgid "Canada"
+msgstr "加拿大"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Cannot add MLO STA — a local MLO AP is active on the same radios. Remove it first (Networks tab)."
+msgstr "无法添加 MLO STA — 相同射频上已有本地 MLO AP 运行。请先移除它（“网络”标签页）。"
+
+msgid "Cannot add a second MLO STA — one is already active. Remove it first (Networks tab)."
+msgstr "无法添加第二个 MLO STA — 已有一个正在运行。请先移除它（“网络”标签页）。"
+
+msgid "Ch"
+msgstr "信道"
+
+msgid "Change"
+msgstr "更改"
+
+msgid "Change Country / Regulatory"
+msgstr "更改国家/地区"
+
+msgid "Channel"
+msgstr "信道"
+
+msgid "Channel width"
+msgstr "信道宽度"
+
+msgid "China"
+msgstr "中国"
+
+msgid "Choose an upstream network"
+msgstr "选择上级网络"
+
+msgid "Client isolation"
+msgstr "客户端隔离"
+
+msgid "Clients"
+msgstr "客户端"
+
+msgid "Clients get this router's LAN IP address."
+msgstr "客户端将获得此路由器的 LAN IP 地址。"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "Config error"
+msgstr "配置错误"
+
+msgid "Configuration lost — this network is no longer active. Remove it and set it up again using the wizard."
+msgstr "配置已丢失 — 此网络不再生效。请将其移除并使用向导重新设置。"
+
+msgid "Connected"
+msgstr "已连接"
+
+msgid "Connecting..."
+msgstr "连接中…"
+
+msgid "Connection"
+msgstr "连接"
+
+msgid "Country"
+msgstr "国家/地区"
+
+msgid "Country and regulatory index must be changed together."
+msgstr "国家和法规索引必须一起更改。"
+
+msgid "Create WiFi 7 Network"
+msgstr "创建 WiFi 7 网络"
+
+msgid "Czech Republic"
+msgstr "捷克"
+
+msgid "DFS"
+msgstr "DFS"
+
+msgid "DFS (CAC ~60s): 52–144"
+msgstr "DFS（CAC 约 60 秒）：52–144"
+
+msgid "DFS channels (52+) require ~60 s CAC scan — network appears after restart"
+msgstr "DFS 信道（52+）需要约 60 秒 CAC 扫描 — 网络将在重启后出现"
+
+msgid "DFS channels (CAC ~60s): 52–144"
+msgstr "DFS 信道（CAC 约 60 秒）：52–144"
+
+msgid "DHCP"
+msgstr "DHCP"
+
+msgid "Daemon log"
+msgstr "守护进程日志"
+
+msgid "Denmark"
+msgstr "丹麦"
+
+msgid "Diagnostics"
+msgstr "诊断"
+
+msgid "Disable EML"
+msgstr "禁用 EML"
+
+msgid "Disabled"
+msgstr "已禁用"
+
+msgid "Disconnect %s?"
+msgstr "断开 %s？"
+
+msgid "Disconnect client"
+msgstr "断开客户端"
+
+msgid "Disconnected"
+msgstr "已断开"
+
+msgid "Done"
+msgstr "完成"
+
+msgid "Down"
+msgstr "已关闭"
+
+msgid "Downlink"
+msgstr "下行"
+
+msgid "Download .txt"
+msgstr "下载 .txt"
+
+msgid "Download backup"
+msgstr "下载备份"
+
+msgid "Downloaded — %s"
+msgstr "已下载 — %s"
+
+msgid "EML disabled"
+msgstr "EML 已禁用"
+
+msgid "EMLSR"
+msgstr "EMLSR"
+
+msgid "EMLSR  (Enhanced Multi-Link Single Radio)"
+msgstr "EMLSR（增强型多链路单射频）"
+
+msgid "EMLSR on one link"
+msgstr "单链路 EMLSR"
+
+msgid "EMLSR support"
+msgstr "EMLSR 支持"
+
+msgid "Each box = one 20 MHz subchannel. Green = active, red = punctured."
+msgstr "每个方块代表一个 20 MHz 子信道。绿色 = 启用，红色 = 打孔。"
+
+msgid "Edit"
+msgstr "编辑"
+
+msgid "Enable only if you have 802.11b/g devices — reduces 2.4GHz performance for all clients."
+msgstr "仅在拥有 802.11b/g 设备时启用 — 会降低所有客户端的 2.4GHz 性能。"
+
+msgid "Enabling WiFi 7..."
+msgstr "正在启用 WiFi 7…"
+
+msgid "Encryption"
+msgstr "加密方式"
+
+msgid "Error: %s"
+msgstr "错误：%s"
+
+msgid "Error: read failed"
+msgstr "错误：读取失败"
+
+msgid "Explicit TxBF"
+msgstr "显式 TxBF"
+
+msgid "Extended MLD Cap in beacon"
+msgstr "信标中的扩展 MLD 能力"
+
+msgid "FIRMWARE"
+msgstr "固件"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Failed to save settings."
+msgstr "保存设置失败。"
+
+msgid "Finland"
+msgstr "芬兰"
+
+msgid "Force 5 GHz link"
+msgstr "强制使用 5 GHz 链路"
+
+msgid "France"
+msgstr "法国"
+
+msgid "Freq"
+msgstr "频率"
+
+msgid "Germany"
+msgstr "德国"
+
+msgid "Hidden SSID"
+msgstr "隐藏 SSID"
+
+msgid "Hide"
+msgstr "隐藏"
+
+msgid "Hungary"
+msgstr "匈牙利"
+
+msgid "IP address"
+msgstr "IP 地址"
+
+msgid "IP mode"
+msgstr "IP 模式"
+
+msgid "Initiating reboot..."
+msgstr "正在重启…"
+
+msgid "Interface"
+msgstr "接口"
+
+msgid "Ireland"
+msgstr "爱尔兰"
+
+msgid "Isolate clients"
+msgstr "客户端隔离"
+
+msgid "Italy"
+msgstr "意大利"
+
+msgid "Japan"
+msgstr "日本"
+
+msgid "Kernel"
+msgstr "内核"
+
+msgid "Korea"
+msgstr "韩国"
+
+msgid "L3 / NAT — connects to upstream WiFi on one radio (STA), re-broadcasts on a different radio (AP)."
+msgstr "三层 / NAT — 在一个射频上连接上级 WiFi（STA），并在另一个射频上重新广播（AP）。"
+
+msgid "LPI PSD"
+msgstr "LPI PSD"
+
+msgid "LPI SKU index"
+msgstr "LPI SKU 索引"
+
+msgid "LPI beacon enhance"
+msgstr "LPI 信标增强"
+
+msgid "Legacy"
+msgstr "传统"
+
+msgid "Legacy rates (b/g)"
+msgstr "传统速率 (b/g)"
+
+msgid "Link"
+msgstr "链路"
+
+msgid "Link Policy"
+msgstr "链路策略"
+
+msgid "Link Reconfiguration"
+msgstr "链路重配置"
+
+msgid "Link Status"
+msgstr "链路状态"
+
+msgid "Links"
+msgstr "链路"
+
+msgid "Loading diagnostics..."
+msgstr "正在加载诊断信息…"
+
+msgid "Loading…"
+msgstr "加载中…"
+
+msgid "Local AP radio"
+msgstr "本地 AP 射频"
+
+msgid "Local AP radio is at capacity — MLO radio already has a network. Choose the other radio."
+msgstr "本地 AP 射频已达容量上限 — MLO 射频已有网络。请选择其他射频。"
+
+msgid "Local SSID is required"
+msgstr "本地 SSID 为必填项"
+
+msgid "Local password"
+msgstr "本地密码"
+
+msgid "MAC"
+msgstr "MAC"
+
+msgid "MLD Capabilities detail  (IEEE 802.11be)"
+msgstr "MLD 能力详情（IEEE 802.11be）"
+
+msgid "MLD address"
+msgstr "MLD 地址"
+
+msgid "MLO / WiFi 7"
+msgstr "MLO / WiFi 7"
+
+msgid "MLO AP"
+msgstr "MLO AP"
+
+msgid "MLO Clients"
+msgstr "MLO 客户端"
+
+msgid "MLO STA"
+msgstr "MLO STA"
+
+msgid "Manual"
+msgstr "手动"
+
+msgid "Manual (per-radio dBm)"
+msgstr "手动（按射频设置 dBm）"
+
+msgid "Manual: enter dBm limits in the radio cards below, then click Apply here — mode and limits are saved in one step."
+msgstr "手动：在下方射频卡片中输入 dBm 限制，然后点击此处的应用 — 模式和限制会一起保存。"
+
+msgid "Max clients"
+msgstr "最大客户端数"
+
+msgid "Max simultaneous links"
+msgstr "最大并发链路数"
+
+msgid "Max stations"
+msgstr "最大站点数"
+
+msgid "Nearby Networks"
+msgstr "附近网络"
+
+msgid "Neg-TTLM"
+msgstr "Neg-TTLM"
+
+msgid "Neg-TTLM inactive"
+msgstr "Neg-TTLM 未启用"
+
+msgid "Netherlands"
+msgstr "荷兰"
+
+msgid "Network"
+msgstr "网络"
+
+msgid "Network (L3)"
+msgstr "网络 (三层)"
+
+msgid "Network name (SSID)"
+msgstr "网络名称 (SSID)"
+
+msgid "Network name is required."
+msgstr "网络名称为必填项。"
+
+msgid "Networks"
+msgstr "网络"
+
+msgid "New Zealand"
+msgstr "新西兰"
+
+msgid "No"
+msgstr "否"
+
+msgid "No MLO clients connected."
+msgstr "暂无已连接的 MLO 客户端。"
+
+msgid "No clients connected."
+msgstr "暂无已连接客户端。"
+
+msgid "No log — start the daemon or check /tmp/steerd.log on the router."
+msgstr "无日志 — 请启动守护进程或检查路由器上的 /tmp/steerd.log。"
+
+msgid "No networks configured."
+msgstr "尚未配置任何网络。"
+
+msgid "No networks found"
+msgstr "未发现网络"
+
+msgid "No networks found — try again"
+msgstr "未发现网络 — 请重试"
+
+msgid "No networks found."
+msgstr "未发现网络。"
+
+msgid "No scan"
+msgstr "禁止扫描"
+
+msgid "Noise"
+msgstr "底噪"
+
+msgid "Noise floor"
+msgstr "底噪"
+
+msgid "Norway"
+msgstr "挪威"
+
+msgid "OWE"
+msgstr "OWE"
+
+msgid "OWE (open secure)"
+msgstr "OWE（开放加密）"
+
+msgid "Only 1 free radio — MLO requires at least 2. Remove an existing MLO network first."
+msgstr "仅有 1 个空闲射频 — MLO 至少需要 2 个。请先移除现有 MLO 网络。"
+
+msgid "Open"
+msgstr "开放"
+
+msgid "Password"
+msgstr "密码"
+
+msgid "Password (min 8 chars)"
+msgstr "密码（至少 8 个字符）"
+
+msgid "Per-link"
+msgstr "各链路"
+
+msgid "Per-link (WiFi 7)"
+msgstr "各链路（WiFi 7）"
+
+msgid "Per-link:"
+msgstr "各链路："
+
+msgid "Please wait..."
+msgstr "请稍候…"
+
+msgid "Poland"
+msgstr "波兰"
+
+msgid "Portugal"
+msgstr "葡萄牙"
+
+msgid "Preamble Puncturing"
+msgstr "前导码打孔"
+
+msgid "Punctured (click to restore)"
+msgstr "已打孔（点击恢复）"
+
+msgid "RADIO STATS"
+msgstr "射频统计"
+
+msgid "RX"
+msgstr "接收"
+
+msgid "Radio"
+msgstr "射频"
+
+msgid "Radio set failed"
+msgstr "射频设置失败"
+
+msgid "Radio settings failed"
+msgstr "射频设置失败"
+
+msgid "Radios"
+msgstr "射频"
+
+msgid "Reading…"
+msgstr "读取中…"
+
+msgid "Rebooting — reconnect in ~60s"
+msgstr "正在重启 — 约 60 秒后重新连接"
+
+msgid "Regulatory (country regdb)"
+msgstr "法规限制（国家 regdb）"
+
+msgid "Regulatory: country SKU table enforced — stays within legal limits."
+msgstr "法规限制：强制执行国家 SKU 表 — 保持在合法范围内。"
+
+msgid "Remote AP MAC"
+msgstr "远端 AP MAC"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Remove \"%s\" and open wizard to reconfigure?"
+msgstr "移除“%s”并打开向导重新配置？"
+
+msgid "Remove \"%s\"?"
+msgstr "移除“%s”？"
+
+msgid "Remove \"%s\"? All clients on all bands will disconnect."
+msgstr "移除“%s”？所有频段的客户端都将断开连接。"
+
+msgid "Remove and reconfigure"
+msgstr "移除并重新配置"
+
+msgid "Repeater"
+msgstr "中继"
+
+msgid "Requires the"
+msgstr "需要"
+
+msgid "Restored — wifi reloading…"
+msgstr "已恢复 — 正在重载无线配置…"
+
+msgid "Russia"
+msgstr "俄罗斯"
+
+msgid "SDK patch"
+msgstr "SDK 补丁"
+
+msgid "SNR-weighted algorithm"
+msgstr "SNR 加权算法"
+
+msgid "SSID"
+msgstr "SSID"
+
+msgid "SSID is required"
+msgstr "SSID 为必填项"
+
+msgid "STR (simultaneous TX/RX)"
+msgstr "STR（同时收发）"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Saved"
+msgstr "已保存"
+
+msgid "Scan"
+msgstr "扫描"
+
+msgid "Scan channels"
+msgstr "扫描信道"
+
+msgid "Scan failed — try again"
+msgstr "扫描失败 — 请重试"
+
+msgid "Scan failed."
+msgstr "扫描失败。"
+
+msgid "Scan nearby"
+msgstr "扫描附近网络"
+
+msgid "Scanning..."
+msgstr "扫描中…"
+
+msgid "Scanning…"
+msgstr "扫描中…"
+
+msgid "Security"
+msgstr "加密方式"
+
+msgid "Select at least 2 bands"
+msgstr "请至少选择 2 个频段"
+
+msgid "Selected band is part of an MLO group — choose a different band."
+msgstr "所选频段属于 MLO 组 — 请选择其他频段。"
+
+msgid "Selected radio is at capacity — choose a different radio or remove an existing network first."
+msgstr "所选射频已达容量上限 — 请选择其他射频或先移除现有网络。"
+
+msgid "Set Up Repeater"
+msgstr "设置中继"
+
+msgid "Show"
+msgstr "显示"
+
+msgid "Signal"
+msgstr "信号"
+
+msgid "Signal history"
+msgstr "信号历史"
+
+msgid "Signal history per link"
+msgstr "各链路信号历史"
+
+msgid "Sim. links"
+msgstr "并发链路"
+
+msgid "Slovakia"
+msgstr "斯洛伐克"
+
+msgid "Spain"
+msgstr "西班牙"
+
+msgid "Spatial reuse"
+msgstr "空间复用"
+
+msgid "Start"
+msgstr "启动"
+
+msgid "Starting interfaces, please wait..."
+msgstr "正在启动接口，请稍候…"
+
+msgid "Starting interfaces..."
+msgstr "正在启动接口…"
+
+msgid "Starting…"
+msgstr "正在启动…"
+
+msgid "State"
+msgstr "状态"
+
+msgid "Static"
+msgstr "静态"
+
+msgid "Station"
+msgstr "站点"
+
+msgid "Steering mode:"
+msgstr "引导模式："
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Stopping WiFi..."
+msgstr "正在停止 WiFi…"
+
+msgid "Stopping…"
+msgstr "正在停止…"
+
+msgid "Sweden"
+msgstr "瑞典"
+
+msgid "Switzerland"
+msgstr "瑞士"
+
+msgid "System Logs"
+msgstr "系统日志"
+
+msgid "TID-to-Link All-to-All"
+msgstr "TID 到链路全对全"
+
+msgid "TID-to-Link negotiation"
+msgstr "TID 到链路协商"
+
+msgid "TWT responder"
+msgstr "TWT 响应器"
+
+msgid "TX"
+msgstr "发送"
+
+msgid "TX / RX"
+msgstr "发送 / 接收"
+
+msgid "TX Power Info — %s"
+msgstr "发射功率信息 — %s"
+
+msgid "TX power"
+msgstr "发射功率"
+
+msgid "TX power (dBm)"
+msgstr "发射功率 (dBm)"
+
+msgid "TX power mode"
+msgstr "发射功率模式"
+
+msgid "Taiwan"
+msgstr "台湾"
+
+msgid "Temp:"
+msgstr "温度："
+
+msgid "This network requires WPA3 encryption."
+msgstr "此网络需要 WPA3 加密。"
+
+msgid "Total: %s"
+msgstr "总计：%s"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "United Kingdom"
+msgstr "英国"
+
+msgid "United States"
+msgstr "美国"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "Up"
+msgstr "运行中"
+
+msgid "Uplink"
+msgstr "上行"
+
+msgid "Uplink and local AP must use different radios"
+msgstr "上行与本地 AP 必须使用不同的射频"
+
+msgid "Uplink band"
+msgstr "上行频段"
+
+msgid "Upload & Restore"
+msgstr "上传并恢复"
+
+msgid "Uploading…"
+msgstr "正在上传…"
+
+msgid "Upstream password"
+msgstr "上级密码"
+
+msgid "Util"
+msgstr "利用率"
+
+msgid "Video"
+msgstr "视频"
+
+msgid "Voice"
+msgstr "语音"
+
+msgid "WARNING: Disabling this radio changes the WiFi 7 topology. Re-enabling requires a power cycle. Continue?"
+msgstr "警告：禁用此射频会改变 WiFi 7 拓扑结构。重新启用需要断电重启。是否继续？"
+
+msgid "WDS"
+msgstr "WDS"
+
+msgid "WDS / Bridge"
+msgstr "WDS / 桥接"
+
+msgid "WDS bridge"
+msgstr "WDS 桥接"
+
+msgid "WDS mode"
+msgstr "WDS 模式"
+
+msgid "WDS: L2 bridge, clients share upstream subnet — upstream AP must also have WDS/4-address mode enabled. relayd: ARP proxy, similar result, no AP-side config needed."
+msgstr "WDS：二层桥接，客户端共享上级子网 — 上级 AP 也必须启用 WDS/四地址模式。relayd：ARP 代理，效果类似，无需配置上级 AP。"
+
+msgid "WIRELESS CONFIG"
+msgstr "无线配置"
+
+msgid "WPA"
+msgstr "WPA"
+
+msgid "WPA/WPA2"
+msgstr "WPA/WPA2"
+
+msgid "WPA2"
+msgstr "WPA2"
+
+msgid "WPA2/WPA3"
+msgstr "WPA2/WPA3"
+
+msgid "WPA3"
+msgstr "WPA3"
+
+msgid "WPA3 will be used automatically. Select at least 2 bands."
+msgstr "将自动使用 WPA3。请至少选择 2 个频段。"
+
+msgid "WiFi 4"
+msgstr "WiFi 4"
+
+msgid "WiFi 5"
+msgstr "WiFi 5"
+
+msgid "WiFi 6"
+msgstr "WiFi 6"
+
+msgid "WiFi 7"
+msgstr "WiFi 7"
+
+msgid "WiFi 7 multi-band connection — requires an active MLO AP on the other router."
+msgstr "WiFi 7 多频段连接 — 需要另一台路由器上启用了 MLO AP。"
+
+msgid "WiFi 7 setup requires at least 2 radios."
+msgstr "WiFi 7 设置至少需要 2 个射频。"
+
+msgid "WiFi Manager"
+msgstr "WiFi 管理器"
+
+msgid "WiFi gen."
+msgstr "WiFi 代际"
+
+msgid "WiFi restart is taking longer than expected — check Networks tab. If nothing appeared, reboot."
+msgstr "WiFi 重启耗时超出预期 — 请检查“网络”标签页。如果没有任何网络出现，请重启设备。"
+
+msgid "Width"
+msgstr "带宽"
+
+msgid "Yes"
+msgstr "是"
+
+msgid "advertised  ⚠"
+msgstr "已通告 ⚠"
+
+msgid "advertised in beacon"
+msgstr "在信标中通告"
+
+msgid "auto or channel number"
+msgstr "auto 或信道号"
+
+msgid "auto or number"
+msgstr "auto 或数字"
+
+msgid "custom…"
+msgstr "自定义…"
+
+msgid "disabled  (default)"
+msgstr "已禁用（默认）"
+
+msgid "eFuse max (hardware maximum)"
+msgstr "eFuse 最大（硬件上限）"
+
+msgid "eFuse max: hardware maximum, ignores country limits. Use only if you know what you're doing."
+msgstr "eFuse 最大：硬件上限，忽略国家限制。请仅在了解风险时使用。"
+
+msgid "enter network name"
+msgstr "输入网络名称"
+
+msgid "failed"
+msgstr "失败"
+
+msgid "hidden"
+msgstr "hidden"
+
+msgid "idle"
+msgstr "空闲"
+
+msgid "maxassoc"
+msgstr "maxassoc"
+
+msgid "mlo-steerd:"
+msgstr "mlo-steerd："
+
+msgid "n/a"
+msgstr "不适用"
+
+msgid "nearby"
+msgstr "附近"
+
+msgid "not installed on this device"
+msgstr "此设备未安装"
+
+msgid "not present"
+msgstr "不存在"
+
+msgid "not supported"
+msgstr "不支持"
+
+msgid "open"
+msgstr "开放"
+
+msgid "package on this router (apk add relayd)."
+msgstr "软件包（apk add relayd）。"
+
+msgid "psk"
+msgstr "psk"
+
+msgid "relayd"
+msgstr "relayd"
+
+msgid "repeater AP"
+msgstr "中继 AP"
+
+msgid "repeater uplink"
+msgstr "中继上行"
+
+msgid "running — PID %s"
+msgstr "运行中 — PID %s"
+
+msgid "stopped"
+msgstr "已停止"
+
+msgid "suppressed"
+msgstr "已抑制"
+
+msgid "wwan (uplink)"
+msgstr "wwan（上行）"
+
+msgid "·"
+msgstr "·"
+
+msgid "—"
+msgstr "—"
+
+msgid "— deploy /root/mlo-steerd.sh on the AP router"
+msgstr "— 请在 AP 路由器上部署 /root/mlo-steerd.sh"
+
+msgid "— dynamic MLO link steering + Neg-TTLM"
+msgstr "— 动态 MLO 链路引导 + Neg-TTLM"
+
+msgid "— reboot required to change"
+msgstr "— 更改后需要重启"
+
+msgid "↑ Upload"
+msgstr "↑ 上传"
+
+msgid "↑ from clients"
+msgstr "↑ 来自客户端"
+
+msgid "↓ Download"
+msgstr "↓ 下载"
+
+msgid "↓ to clients"
+msgstr "↓ 发往客户端"
+
+msgid "■ Stop"
+msgstr "■ 停止"
+
+msgid "▲"
+msgstr "▲"
+
+msgid "▶ Resume"
+msgstr "▶ 继续"
+
+msgid "▼"
+msgstr "▼"
+

@@ -1,0 +1,163 @@
+# WiFi Manager（luci-app-wifimgr）
+
+简体中文 | [English](README.en.md)
+
+一个面向 OpenWrt / LuCI 的通用 WiFi 管理插件：集中管理无线网络、客户端、射频参数、多链路（MLO / WiFi 7）配置与诊断信息。前端使用 LuCI JavaScript 编写，后端通过 rpcd 调用 `uci`、`ubus`、`iw`、`hostapd_cli`、`wpa_cli` 等系统工具，不依赖额外运行时，也不绑定特定主板或无线芯片。
+
+插件入口位于 **网络 → WiFi Manager**（`admin/network/wifimgr`），包含「网络」「客户端」「射频」「诊断」「链路策略」五个标签页。
+
+## 安装
+
+### 从 Releases 安装
+
+1. 打开 [Releases](https://github.com/Arthur97172/luci-app-wifimgr/releases) 页面，下载对应安装包。
+2. 把安装包上传到设备（例如 `/tmp`），然后安装：
+
+   **OpenWrt 24.10 及更早（opkg）**
+
+   ```sh
+   opkg install /tmp/luci-app-wifimgr_*.ipk
+
+   # 可选，安装简体中文语言包：
+   opkg install /tmp/luci-i18n-wifimgr-zh-cn_*.ipk
+   ```
+
+   **OpenWrt 25.12+（apk）**
+
+   ```sh
+   apk add --allow-untrusted /tmp/luci-app-wifimgr-*.apk
+
+   # 可选，安装简体中文语言包：
+   apk add --allow-untrusted /tmp/luci-i18n-wifimgr-zh-cn-*.apk
+   ```
+
+3. 刷新 LuCI，入口出现在「网络 → WiFi Manager」。
+
+> 未安装语言包时界面显示英文。界面语言跟随 LuCI 的当前语言：LuCI 为简体中文时显示中文，为英文时显示英文。安装包架构为 `all`，ARM / x86 / MIPS 等平台通用。
+
+### 从源码编译
+
+```sh
+cd openwrt
+./scripts/feeds update -a
+./scripts/feeds install -a
+git clone https://github.com/Arthur97172/luci-app-wifimgr.git package/luci-app-wifimgr
+make menuconfig     # LuCI → Applications → luci-app-wifimgr
+make package/luci-app-wifimgr/compile V=s
+```
+
+编译产物位于 `bin/packages/<架构>/base/` 目录下，同时会生成 `luci-i18n-wifimgr-zh-cn` 语言包。
+
+### 卸载
+
+```sh
+opkg remove luci-app-wifimgr    # OpenWrt 24.10 及更早
+apk del luci-app-wifimgr        # OpenWrt 25.12+
+```
+
+## 功能
+
+### 网络
+
+- 列出当前所有无线接口（AP、MLO AP、Station / MLO STA、WDS、relayd、Repeater），显示 SSID、频段、状态、客户端数量等概要信息。
+- 展开接口可查看连接详情、IP 地址、信号历史、各链路（WiFi 7）状态、TX/RX 速率与底噪，并直接编辑或移除。
+- 向导式添加网络：
+  - **接入点（Access point）**：选择射频、SSID、密码、加密方式、信道 / 带宽、所属网络、客户端隔离、隐藏 SSID、WDS、最大客户端数。
+  - **MLO 接入点（WiFi 7）**：多频段组合、WPA3 自动配置、各链路信道与带宽、禁用 EML。
+  - **站点（Station）**：支持普通与 MLO 上行连接，可扫描附近网络、设置 IP 模式、BSSID 锁定、加密方式与 WDS。
+  - **WDS / 桥接**：支持 WDS 四地址模式与 relayd ARP 代理。
+  - **中继（Repeater）**：一个射频作为上级 STA、另一个射频作为本地 AP，自动配置 NAT 转发。
+- 扫描附近网络并查看信号强度、信道、带宽与加密方式。
+- 更改国家 / 地区（写入全部无线射频并重启生效）。
+
+### 客户端
+
+- 列出已连接客户端（含 MLO 客户端），显示 MAC、SSID、信号、TX/RX 速率、WiFi 代际、IP 地址与连接状态。
+- 展开查看各链路详情、Neg-TTLM、支持断开指定客户端。
+- 显示总数、WiFi 7 客户端数量与平均信号。
+
+### 射频
+
+- 按射频展示频段、信道、带宽、发射功率与实际状态。
+- 编辑信道、信道带宽、发射功率、DFS / 背景雷达、扫描选项、LPI、TWT、传统速率、空间复用、显式 TxBF、前导码打孔（Preamble Puncturing）等。
+- 切换全局发射功率模式：法规限制（regdb）、eFuse 最大、手动（按射频设置 dBm）。
+- 扫描信道并给出推荐信道与附近网络数量。
+
+### 诊断
+
+- 固件版本、WiFi 温度、SoC 温度、国家 / 地区、内核版本。
+- 射频统计与近期吞吐量曲线。
+- MLO / WiFi 7 内部信息与各链路状态；在 MT7996 平台上额外显示 MLD 能力详情。
+- 各频段发射功率信息。
+- 系统日志查看与下载。
+- 无线配置备份 / 恢复（下载 `.txt` 备份，上传恢复后自动重载 WiFi）。
+
+### 链路策略
+
+- 控制 `mlo-steerd` 动态 MLO 链路引导守护进程（如设备已安装 `/root/mlo-steerd.sh` 或 `mlo-steerd` 服务）。
+- 切换引导模式：自动（SNR 加权）、全部链路启用、仅 5 GHz。
+- 显示各频段底噪、MLO 客户端链路与 Neg-TTLM 协商结果、守护进程日志。
+
+## 设备兼容性
+
+- 不局限于 MT7996 / BPI-R4。后端通过 `/sys/class/ieee80211/phy*`、`iw dev`、`iw phy` 和 UCI 动态发现 PHY、射频与频段，适用于基于 OpenWrt 的通用 WiFi 设备，包括 MediaTek MT7996 / MT7996AV、RTQ7300T 等。
+- 射频 ID 与频段从 `/etc/config/wireless` 读取，不再写死 `radio0/radio1/radio2`；6 GHz 判断依据 `band` / `hwmode`，而不是固定射频编号。
+- hwmon 温度、DFS 状态、mt76 调试信息等都按实际 PHY 自动匹配；MT7996 专用的调试项与开机 TX 功率修正脚本仅在检测到对应硬件时生效，其他设备自动跳过。
+- 6 GHz 频段自动限制为 WPA3 / OWE 加密，并按实际可用频段提供信道、带宽与加密选项。
+
+## 界面
+
+- 自动跟随 LuCI 亮色 / 暗色主题，不需要手动切换。
+- 适配 `luci-theme-bootstrap`（OpenWrt 24.10 / 25.12 默认主题）与 `luci-theme-argon` 2.x / 3.x。
+- 手机优先布局：窄屏下状态头部折叠、对话框变为底部抽屉、按钮与表单改为单列并适配安全区域（刘海屏）。
+- 语言跟随 LuCI 设置：英文环境显示英文，简体中文环境显示简体中文。
+
+## 主题与兼容性
+
+- 颜色优先取自主题暴露的 CSS 变量（Bootstrap 的 `--background-color-*`、`--text-color-*`，Argon 的 `--surface-*`、`--text-*`），没有变量时使用内置的亮色 / 暗色调色板。
+- 暗色模式通过 `data-darkmode`、`data-argon-mode` 等主题标记判断；Argon 2 没有标记时，按页面背景亮度自动判断。
+- 主题切换（包括跟随系统深色模式）会在页面打开期间自动生效，不需要刷新。
+- 在窄屏（手机）下：状态头部默认折叠为摘要行，弹窗以底部抽屉形式出现并带滑入动画，表单标签与控件纵向排列，按钮占满行宽，页面适配 `safe-area-inset-*`。
+
+## 附加组件
+
+- **首次启动默认配置**（`/etc/init.d/wifimgr-defaults`）：首次启动时为所有无线射频设置国家码，并为出厂 SSID（如 `OpenWrt`、`OpenWrt-*`、`MT76_AP_MLD`）设置默认密码与 WPA3 加密。只执行一次，之后的修改不会在升级时被覆盖。
+- **MT7996 开机 TX 功率修正**（`/etc/hotplug.d/net/10-mt7996-txpower-fix`）：仅在检测到 mt76 `sku_disable` 调试接口时生效，修正冷启动后 MT7996 部分频段发射功率异常的问题；其他设备不执行任何操作。
+- **mlo-steerd**：可选的 MLO 链路引导守护进程，不由本插件捆绑；如已安装则插件会自动启用并展示「链路策略」控制。
+
+## 安全说明
+
+- 本插件的权限等同于 root：可以修改无线配置、重启 WiFi / 设备、执行系统命令。请只在受信任的局域网内使用 LuCI，不要把管理页面暴露到公网。
+- 所有接口都要求 LuCI 会话与 CSRF token；权限通过 rpcd ACL 限制为所需的 `uci`、`ubus`、`iw`、`hostapd_cli`、`wpa_cli` 与调试文件路径。
+- 密码等输入框默认隐藏显示；危险操作（移除网络、断开客户端、禁用射频、切换国家等）都会先确认。
+- 无线配置备份仅在浏览器本地下载，恢复内容直接通过 UCI 写入，不经过第三方服务。
+
+## 项目结构
+
+```text
+luci-app-wifimgr/
+├── Makefile                                  # OpenWrt / LuCI 打包定义
+├── htdocs/luci-static/resources/
+│   ├── view/wifimgr/index.js                 # 主界面视图（网络 / 客户端 / 射频 / 诊断 / 链路策略）
+│   └── wifimgr/
+│       ├── layer1.js                         # 系统访问层（uci / ubus / iw / sysfs / 命令）
+│       ├── layer2.js                         # 无线配置逻辑层
+│       ├── layer3.js                         # 业务与向导层
+│       ├── linkpolicy.js                     # 链路策略标签页
+│       ├── theme.js                          # LuCI 亮 / 暗主题桥接
+│       └── ui.css                            # 主题变量驱动的样式与移动端适配
+├── po/
+│   ├── templates/wifimgr.pot                 # 翻译模板
+│   └── zh_Hans/wifimgr.po                    # 简体中文翻译
+├── root/
+│   ├── etc/hotplug.d/net/10-mt7996-txpower-fix
+│   ├── etc/init.d/wifimgr-defaults
+│   └── usr/share/
+│       ├── luci/menu.d/                      # 菜单与隐藏原无线页面的配置
+│       └── rpcd/acl.d/                       # rpcd 权限定义
+└── .github/workflows/build.yml               # 自动编译 ipk / apk 并发布 Release
+```
+
+## 许可证
+
+[GPL-3.0-only](LICENSE)
