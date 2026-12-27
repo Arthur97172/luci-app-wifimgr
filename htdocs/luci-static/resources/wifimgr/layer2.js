@@ -1357,12 +1357,33 @@ function detectWifiHardware(hardware, dmesg) {
     const driver = drivers[0] || null;
     const ids = hw.map(h => h.vendor && h.device ? (h.vendor + ':' + h.device) : null).filter(Boolean);
     const pciIds = [...new Set(ids)];
+    const idSet = new Set(pciIds.map(x => x.toUpperCase()));
+    const hasId = (...want) => want.some(x => idSet.has(x));
     const dm = String(dmesg || '');
     const all = (drivers.join(' ') + ' ' + pciIds.join(' ') + ' ' + dm).toLowerCase();
 
     let family = 'other', chipset = 'Wi-Fi device';
     const has = re => re.test(all);
-    if (has(/mt7995|mt7995av/)) {
+    // PCI IDs are authoritative (dmesg often mentions sibling firmware files).
+    if (hasId('14C3:7995')) {
+        family = 'mt7996'; chipset = 'MediaTek MT7995 / MT7995AV';
+    } else if (hasId('14C3:7992', '14C3:799A')) {
+        family = 'mt7992'; chipset = 'MediaTek MT7992 / MT7991';
+    } else if (hasId('14C3:7990', '14C3:7991', '14C3:7996')) {
+        family = 'mt7996'; chipset = 'MediaTek MT7996 / MT7996AV';
+    } else if (hasId('14C3:7993', '14C3:799B')) {
+        family = 'mt7992'; chipset = 'MediaTek MT7990';
+    } else if (hasId('14C3:7927', '14C3:6639', '14C3:0738', '14C3:7935')) {
+        family = 'mt7925'; chipset = 'MediaTek MT7927';
+    } else if (hasId('14C3:7925', '14C3:0717')) {
+        family = 'mt7925'; chipset = 'MediaTek MT7925';
+    } else if (hasId('17CB:1109')) {
+        family = 'ath12k'; chipset = 'Qualcomm QCN9274 / QCN6274';
+    } else if (hasId('17CB:1107')) {
+        family = 'ath12k'; chipset = 'Qualcomm WCN7850 / WCN7851';
+    } else if (hasId('8086:272B')) {
+        family = 'iwlwifi'; chipset = 'Intel BE200';
+    } else if (has(/mt7995|mt7995av/)) {
         family = 'mt7996'; chipset = 'MediaTek MT7995 / MT7995AV';
     } else if (has(/mt7992|mt7991/)) {
         family = 'mt7992'; chipset = 'MediaTek MT7992 / MT7991';
