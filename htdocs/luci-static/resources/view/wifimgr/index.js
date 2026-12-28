@@ -801,18 +801,23 @@ function networkSel(currentVal, forSTA) {
     var inList = OPTS.some(function(o) { return o[0] === val; });
     var sel     = selectEl(OPTS, inList ? val : 'custom');
     var customIn = inputField(inList ? '' : val, 'enter network name');
-    customIn.style.display   = (sel.value === 'custom') ? '' : 'none';
-    customIn.style.marginTop = '4px';
+    customIn.classList.add('wm-input-short');
+    var customField = node('div', { 'class': 'wm-network-custom' },
+        node('label', { 'class': 'wm-network-custom-label' }, 'Network name'),
+        customIn);
+    customField.style.display = (sel.value === 'custom') ? '' : 'none';
     sel.addEventListener('change', function() {
-        customIn.style.display = sel.value === 'custom' ? '' : 'none';
+        customField.style.display = sel.value === 'custom' ? '' : 'none';
     });
-    var wrap = node('div', { style: 'width:100%' }, sel, customIn);
+    var wrap = node('div', { 'class': 'wm-network-wrap', style: 'width:100%' }, sel, customField);
     wrap._getValue = function() { return sel.value === 'custom' ? customIn.value.trim() : sel.value; };
     return wrap;
 }
 
 function formRow(lbl_text, inp) {
     var el = node('div', { 'class': 'wm-form-row' });
+    if (inp && inp.classList && inp.classList.contains('wm-network-wrap'))
+        el.classList.add('wm-form-row-network');
     el.appendChild(node('label', { 'class': 'wm-form-label' }, lbl_text));
     el.appendChild(node('div', { 'class': 'wm-form-control' }, inp));
     return el;

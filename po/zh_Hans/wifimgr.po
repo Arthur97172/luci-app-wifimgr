@@ -968,6 +968,9 @@ msgstr "网络"
 msgid "Network (L3)"
 msgstr "网络 (三层)"
 
+msgid "Network name"
+msgstr "网络名称"
+
 msgid "Network name (SSID)"
 msgstr "网络名称 (SSID)"
 

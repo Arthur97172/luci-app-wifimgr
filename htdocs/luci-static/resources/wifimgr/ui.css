@@ -674,6 +674,30 @@
 	min-width: 0;
 }
 
+.wm-form-row.wm-form-row-network {
+	align-items: flex-start;
+}
+
+.wm-form-row.wm-form-row-network > .wm-form-label {
+	padding-top: 0.35rem;
+	line-height: 1.3;
+}
+
+.wm-network-wrap {
+	width: 100%;
+}
+
+.wm-network-custom {
+	margin-top: 4px;
+}
+
+.wm-network-custom-label {
+	display: block;
+	color: var(--wm-muted);
+	font-size: 0.78rem;
+	margin-bottom: 0.2rem;
+}
+
 .wm-input.wm-input-short {
 	width: 33.333%;
 	max-width: 33.333%;
@@ -870,6 +894,10 @@
 	.wm-form-label {
 		min-width: 0;
 		width: 100%;
+	}
+
+	.wm-form-row.wm-form-row-network > .wm-form-label {
+		padding-top: 0;
 	}
 
 	.wm-form-control {
