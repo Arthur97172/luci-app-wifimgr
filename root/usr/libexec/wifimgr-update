@@ -30,8 +30,8 @@ ACTION="${1:-}"
 CURRENT=""
 ALLOW_DOWNGRADE=0
 TAG=""
-URLS=""
-DIGESTS=""
+RELEASE_JSON=""
+ASSET_COUNT=0
 PM=""
 I18N_INSTALLED=0
 MAIN_NAME=""
@@ -130,31 +130,33 @@ detect_pm() {
 }
 
 fetch_release() {
-	_json=$(curl -fsSL --connect-timeout 8 --max-time 20 \
+	RELEASE_JSON=$(curl -fsSL --connect-timeout 8 --max-time 20 \
 		-H 'Accept: application/vnd.github+json' \
 		-H 'User-Agent: luci-app-wifimgr-update' \
 		"$API_URL" 2>/dev/null) || fail network
-	[ -n "$_json" ] || fail network
-	TAG=$(printf '%s' "$_json" | jsonfilter -e '@.tag_name' 2>/dev/null | sed -n '1p')
+	[ -n "$RELEASE_JSON" ] || fail network
+	TAG=$(printf '%s' "$RELEASE_JSON" | jsonfilter -e '@.tag_name' 2>/dev/null | sed -n '1p')
 	validate_version "$TAG" || fail invalid_release
-	URLS=$(printf '%s' "$_json" | jsonfilter -e '@.assets[*].browser_download_url' 2>/dev/null) || fail invalid_release
-	DIGESTS=$(printf '%s' "$_json" | jsonfilter -e '@.assets[*].digest' 2>/dev/null) || true
-	[ -n "$URLS" ] || fail invalid_release
+	_urls=$(printf '%s' "$RELEASE_JSON" | jsonfilter -e '@.assets[*].browser_download_url' 2>/dev/null) || fail invalid_release
+	[ -n "$_urls" ] || fail invalid_release
+	ASSET_COUNT=$(printf '%s\n' "$_urls" | grep -c .)
+	[ "$ASSET_COUNT" -gt 0 ] || fail invalid_release
 }
 
 pick_asset() {
 	_want="$1"
-	_idx=0
-	printf '%s\n' "$URLS" | {
-		while IFS= read -r _line; do
-			_idx=$((_idx + 1))
-			if [ "${_line##*/}" = "$_want" ]; then
-				_digest=$(printf '%s\n' "$DIGESTS" | sed -n "${_idx}p")
-				printf '%s|%s\n' "$_line" "$_digest"
-				break
-			fi
-		done
-	}
+	_i=0
+	while [ "$_i" -lt "$ASSET_COUNT" ]; do
+		_name=$(printf '%s' "$RELEASE_JSON" | jsonfilter -e "@.assets[$_i].name" 2>/dev/null)
+		if [ "$_name" = "$_want" ]; then
+			_url=$(printf '%s' "$RELEASE_JSON" | jsonfilter -e "@.assets[$_i].browser_download_url" 2>/dev/null)
+			_digest=$(printf '%s' "$RELEASE_JSON" | jsonfilter -e "@.assets[$_i].digest" 2>/dev/null)
+			printf '%s|%s\n' "$_url" "$_digest"
+			return 0
+		fi
+		_i=$((_i + 1))
+	done
+	return 0
 }
 
 prepare_assets() {
@@ -193,13 +195,12 @@ download_asset() {
 	_hex=""
 	case "$_digest" in
 		sha256:*) _hex=${_digest#sha256:} ;;
-		*)        _hex="$_digest" ;;
+		*)        _hex="" ;;
 	esac
-	if printf '%s\n' "$_hex" | grep -Eq '^[0-9A-Fa-f]{64}$'; then
-		_expected=$(printf '%s' "$_hex" | tr 'A-F' 'a-f')
-		_actual=$(sha256sum "$_dest" 2>/dev/null | awk '{print $1}')
-		[ "$_actual" = "$_expected" ] || fail checksum_failed "$_name"
-	fi
+	printf '%s\n' "$_hex" | grep -Eq '^[0-9A-Fa-f]{64}$' || fail checksum_failed "$_name"
+	_expected=$(printf '%s' "$_hex" | tr 'A-F' 'a-f')
+	_actual=$(sha256sum "$_dest" 2>/dev/null | awk '{print $1}')
+	[ -n "$_actual" ] && [ "$_actual" = "$_expected" ] || fail checksum_failed "$_name"
 }
 
 install_packages() {
@@ -276,9 +277,8 @@ if [ "$ACTION" = "check" ]; then
 	exit 0
 fi
 
-TMPDIR="/tmp/wifimgr-update.$$"
-rm -rf "$TMPDIR" 2>/dev/null
-mkdir "$TMPDIR" 2>/dev/null || fail tmp_failed
+TMPDIR=$(mktemp -d /tmp/wifimgr-update.XXXXXX 2>/dev/null) || fail tmp_failed
+[ -d "$TMPDIR" ] || fail tmp_failed
 chmod 700 "$TMPDIR" 2>/dev/null || true
 
 _main_file="$TMPDIR/$MAIN_NAME"

@@ -82,11 +82,10 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: artifacts/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   release:
     needs: build
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
 
     steps:
@@ -104,23 +103,24 @@ jobs:
 
       - name: Download ipk artifact
         uses: actions/download-artifact@v4
-        continue-on-error: true
         with:
           name: ipk
           path: artifacts
 
       - name: Download apk artifact
         uses: actions/download-artifact@v4
-        continue-on-error: true
         with:
           name: apk
           path: artifacts
 
       - name: Verify artifacts
         run: |
-          mkdir -p artifacts
-          if ! ls artifacts/* 1>/dev/null 2>&1; then
-            echo "没有编译产物，终止构建"
+          if ! compgen -G 'artifacts/*.ipk' >/dev/null; then
+            echo "缺少 .ipk 编译产物，终止发布"
+            exit 1
+          fi
+          if ! compgen -G 'artifacts/*.apk' >/dev/null; then
+            echo "缺少 .apk 编译产物，终止发布"
             exit 1
           fi
           ls -lh artifacts/

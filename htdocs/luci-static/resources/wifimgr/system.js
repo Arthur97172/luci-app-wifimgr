@@ -49,31 +49,55 @@ function parseKv(text) {
     return obj;
 }
 
+// Parse shell-quoted UCI output values ('a' 'b', 'it'\''s', "a b").
+// Handles single/double quotes and backslash escapes without executing a shell.
+function parseShellWords(text) {
+    const words = [];
+    let cur = '', inWord = false;
+    let i = 0;
+    while (i < text.length) {
+        const c = text[i];
+        if (c === "'") {
+            inWord = true; i++;
+            while (i < text.length && text[i] !== "'") cur += text[i++];
+            if (i < text.length) i++;
+        } else if (c === '"') {
+            inWord = true; i++;
+            while (i < text.length && text[i] !== '"') {
+                if (text[i] === '\\' && i + 1 < text.length && /["\\$`]/.test(text[i + 1])) {
+                    cur += text[i + 1]; i += 2;
+                } else {
+                    cur += text[i++];
+                }
+            }
+            if (i < text.length) i++;
+        } else if (c === '\\' && i + 1 < text.length) {
+            inWord = true; cur += text[i + 1]; i += 2;
+        } else if (/\s/.test(c)) {
+            if (inWord) { words.push(cur); cur = ''; inWord = false; }
+            i++;
+        } else {
+            inWord = true; cur += c; i++;
+        }
+    }
+    if (inWord) words.push(cur);
+    return words;
+}
+
 // Parse UCI show output (-X flag gives machine-readable format)
 // Lines: config.section=type  or  config.section.key='value'
 // Section type is stored as '.type' to avoid collision with option named 'type'
 function parseUciOutput(text) {
     const result = {};
-    for (const line of text.trim().split('\n')) {
+    for (const line of String(text || '').split('\n')) {
         if (!line) continue;
         const eq = line.indexOf('=');
         if (eq < 0) continue;
         const path = line.substring(0, eq);
-        let val = line.substring(eq + 1);
-        // Multi-value list: 'v1' 'v2' ... contains "' '" between items
-        if (val.includes("' '") || val.includes("' \"") || val.includes("\" '")) {
-            const items = [];
-            const re = /'([^']*)'|"([^"]*)"/g;
-            let rm;
-            while ((rm = re.exec(val)) !== null)
-                items.push(rm[1] !== undefined ? rm[1] : rm[2]);
-            val = items;
-        } else if (val.startsWith("'") && val.endsWith("'")) {
-            val = val.slice(1, -1);
-        } else if (val.startsWith('"') && val.endsWith('"')) {
-            val = val.slice(1, -1);
-        }
+        const words = parseShellWords(line.substring(eq + 1));
+        const val = words.length > 1 ? words : (words.length ? words[0] : '');
         const parts = path.split('.');
+        if (parts.length < 2) continue;
         let node = result;
         for (let i = 0; i < parts.length - 1; i++) {
             if (node[parts[i]] === undefined || typeof node[parts[i]] !== 'object')
@@ -83,7 +107,7 @@ function parseUciOutput(text) {
         const key = parts[parts.length - 1];
         // config.section=type line (2 parts): store section type as '.type'
         if (parts.length === 2) {
-            if (typeof node[key] !== 'object') node[key] = {};
+            if (typeof node[key] !== 'object' || node[key] === null) node[key] = {};
             node[key]['.type'] = val;
         } else {
             node[key] = val;
@@ -158,8 +182,72 @@ function parseIwDev(text) {
 
 // --- GROUP 1: UCI functions ---
 
+const UCI_ID_RE = /^[A-Za-z0-9_-]+$/;
+const IFACE_NAME_RE = /^[A-Za-z0-9_]+$/;
+
+function validUciId(v) {
+    return typeof v === 'string' && UCI_ID_RE.test(v);
+}
+
+function uciValueMatches(actual, expected) {
+    if (expected === null) return actual === undefined;
+    if (Array.isArray(expected)) {
+        const arr = Array.isArray(actual) ? actual : (actual === undefined ? [] : [actual]);
+        return arr.length === expected.length &&
+            arr.every((v, i) => String(v) === String(expected[i]));
+    }
+    if (Array.isArray(actual))
+        return actual.length === 1 && String(actual[0]) === String(expected);
+    return actual === String(expected);
+}
+
+async function uciReadSectionParsed(config, section) {
+    try {
+        const res = await fs.exec('/sbin/uci', ['-X', 'show', `${config}.${section}`]);
+        if (res.code !== 0) return null;
+        const parsed = parseUciOutput(res.stdout);
+        return parsed && parsed[config] && parsed[config][section] || null;
+    } catch(e) {
+        return null;
+    }
+}
+
+async function uciApplyValues(config, section, values) {
+    for (const [k, raw] of Object.entries(values)) {
+        if (k === '.type' || raw === undefined) continue;
+        const path = `${config}.${section}.${k}`;
+        if (raw === null) {
+            const dr = await fs.exec('/sbin/uci', ['-q', 'delete', path]);
+            // Deleting a missing option is harmless; other delete errors are not.
+            if (dr.code !== 0 && (dr.stderr || '').trim() !== '') return false;
+            continue;
+        }
+        if (Array.isArray(raw)) {
+            await fs.exec('/sbin/uci', ['-q', 'delete', path]);
+            for (const item of raw) {
+                const ar = await fs.exec('/sbin/uci', ['add_list', `${path}=${String(item)}`]);
+                if (ar.code !== 0) return false;
+            }
+            continue;
+        }
+        const sr = await fs.exec('/sbin/uci', ['set', `${path}=${String(raw)}`]);
+        if (sr.code !== 0) return false;
+    }
+    const cr = await fs.exec('/sbin/uci', ['commit', config]);
+    return cr.code === 0;
+}
+
+async function uciRestoreValues(config, section, touchedKeys, snapshot) {
+    const restore = {};
+    for (const k of touchedKeys)
+        restore[k] = (snapshot && Object.prototype.hasOwnProperty.call(snapshot, k))
+            ? snapshot[k] : null;
+    try { await uciApplyValues(config, section, restore); } catch(e) {}
+}
+
 async function uci_read(config) {
     try {
+        if (!validUciId(config)) return mkErr('invalid_args');
         // -X: use internal section names (cfg…) matching ubus wireless status keys.
         // Without -X, anonymous sections appear as @type[N] which don't match ubus.
         const res = await fs.exec('/sbin/uci', ['-X', 'show', config]);
@@ -171,29 +259,41 @@ async function uci_read(config) {
 }
 
 async function uci_write(config, section, values) {
+    if (!validUciId(config) || !validUciId(section) || !values || typeof values !== 'object')
+        return mkErr('invalid_args');
+    for (const k of Object.keys(values)) {
+        if (!validUciId(k)) return mkErr('invalid_args');
+        const v = values[k];
+        if (v !== null && v !== undefined && typeof v !== 'string' && typeof v !== 'number' &&
+            !Array.isArray(v))
+            return mkErr('invalid_args');
+    }
     if (hwBusy) return busy();
     hwBusy = true;
     try {
-        const parts = [];
-        for (const [k, v] of Object.entries(values)) {
-            if (v === null)
-                parts.push(`{ /sbin/uci -q delete '${config}.${section}.${k}' 2>/dev/null || true; }`);
-            else if (v !== undefined)
-                parts.push(`/sbin/uci set '${config}.${section}.${k}=${v}'`);
+        const touched = Object.keys(values).filter(k => values[k] !== undefined);
+        const snapshot = await uciReadSectionParsed(config, section);
+        const applied = await uciApplyValues(config, section, values);
+        if (!applied) {
+            await uciRestoreValues(config, section, touched, snapshot);
+            hwBusy = false;
+            return mkErr('exec_failed');
         }
-        parts.push(`/sbin/uci commit '${config}'`);
-        const res = await fs.exec('/bin/sh', ['-c', parts.join(' && ')]);
-        if (res.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
-        // Verify by reading back
-        const verify = await fs.exec('/sbin/uci', ['show', `${config}.${section}`]);
-        let allMatch = true;
-        for (const [k, v] of Object.entries(values)) {
-            if (v === undefined) continue;
-            const present = verify.stdout.includes(`${config}.${section}.${k}=`);
-            if (v === null ? present : !present) { allMatch = false; break; }
+        // Verify exact values by reading back (not just presence).
+        const current = await uciReadSectionParsed(config, section);
+        let allMatch = !!current;
+        if (allMatch) {
+            for (const k of touched) {
+                const actual = current ? current[k] : undefined;
+                if (!uciValueMatches(actual, values[k])) { allMatch = false; break; }
+            }
+        }
+        if (!allMatch) {
+            await uciRestoreValues(config, section, touched, snapshot);
+            hwBusy = false;
+            return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
         }
         hwBusy = false;
-        if (!allMatch) return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
         return ok(null);
     } catch(e) {
         hwBusy = false;
@@ -202,18 +302,25 @@ async function uci_write(config, section, values) {
 }
 
 async function uci_add(config, type) {
+    if (!validUciId(config) || !validUciId(type)) return mkErr('invalid_args');
     if (hwBusy) return busy();
     hwBusy = true;
     try {
-        // Must run as shell: rpcd uci add doesn't work for wifi-iface
-        const res = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci add '${config}' '${type}' && /sbin/uci commit '${config}'`
-        ]);
+        const res = await fs.exec('/sbin/uci', ['add', config, type]);
         if (res.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
-        const sectionId = res.stdout.trim();
-        // Verify the new section exists
-        const verify = await fs.exec('/sbin/uci', ['show', `${config}.${sectionId}`]);
-        if (verify.code !== 0 || !verify.stdout.includes(sectionId)) {
+        const sectionId = (res.stdout || '').trim();
+        if (!validUciId(sectionId)) { hwBusy = false; return mkErr('exec_failed'); }
+        const cr = await fs.exec('/sbin/uci', ['commit', config]);
+        if (cr.code !== 0) {
+            await fs.exec('/sbin/uci', ['-q', 'delete', `${config}.${sectionId}`]);
+            await fs.exec('/sbin/uci', ['commit', config]);
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        const verify = await uciReadSectionParsed(config, sectionId);
+        if (!verify) {
+            await fs.exec('/sbin/uci', ['-q', 'delete', `${config}.${sectionId}`]);
+            await fs.exec('/sbin/uci', ['commit', config]);
             hwBusy = false;
             return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
         }
@@ -225,26 +332,53 @@ async function uci_add(config, type) {
     }
 }
 
+async function relayd_rollback_network(sid, netSnap) {
+    if (netSnap) {
+        await uciRestoreValues('network', sid, ['proto', 'network', 'forward_bcast', 'forward_dhcp'], netSnap);
+    } else {
+        await fs.exec('/sbin/uci', ['-q', 'delete', `network.${sid}`]);
+        await fs.exec('/sbin/uci', ['commit', 'network']);
+    }
+}
+
 async function relayd_setup(uplink_net, local_net) {
+    if (!IFACE_NAME_RE.test(String(uplink_net || '')) || !IFACE_NAME_RE.test(String(local_net || '')))
+        return mkErr('invalid_args');
     if (hwBusy) return busy();
     hwBusy = true;
     try {
         const sid = 'relay_bridge';
-        const res = await fs.exec('/bin/sh', ['-c', [
-            `/sbin/uci set 'network.${sid}=interface'`,
-            `/sbin/uci set 'network.${sid}.proto=relay'`,
-            `/sbin/uci -q delete 'network.${sid}.network' 2>/dev/null || true`,
-            `/sbin/uci add_list 'network.${sid}.network=${uplink_net}'`,
-            `/sbin/uci add_list 'network.${sid}.network=${local_net}'`,
-            `/sbin/uci set 'network.${sid}.forward_bcast=1'`,
-            `/sbin/uci set 'network.${sid}.forward_dhcp=1'`,
-            `/sbin/uci commit network`,
-            `/sbin/uci set 'dhcp.lan.ignore=1'`,
-            `/sbin/uci commit dhcp`,
-            `/etc/init.d/dnsmasq restart`
-        ].join(' && ')]);
+        const netSnap = await uciReadSectionParsed('network', sid);
+        const dhcpSnap = await uciReadSectionParsed('dhcp', 'lan');
+        const typeRes = await fs.exec('/sbin/uci', ['set', `network.${sid}=interface`]);
+        if (typeRes.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
+        const okNet = await uciApplyValues('network', sid, {
+            proto: 'relay',
+            network: [String(uplink_net), String(local_net)],
+            forward_bcast: '1',
+            forward_dhcp: '1'
+        });
+        if (!okNet) {
+            await relayd_rollback_network(sid, netSnap);
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        const okDhcp = await uciApplyValues('dhcp', 'lan', { ignore: '1' });
+        if (!okDhcp) {
+            await relayd_rollback_network(sid, netSnap);
+            await uciRestoreValues('dhcp', 'lan', ['ignore'], dhcpSnap);
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        const rr = await fs.exec('/bin/sh', ['-c', '/etc/init.d/dnsmasq restart >/dev/null 2>&1']);
+        if (rr.code !== 0) {
+            await relayd_rollback_network(sid, netSnap);
+            await uciRestoreValues('dhcp', 'lan', ['ignore'], dhcpSnap);
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
         hwBusy = false;
-        return res.code === 0 ? ok(null) : mkErr('exec_failed');
+        return ok(null);
     } catch(e) {
         hwBusy = false;
         return mkErr('exec_failed');
@@ -255,16 +389,19 @@ async function relayd_remove() {
     if (hwBusy) return busy();
     hwBusy = true;
     try {
-        const res = await fs.exec('/bin/sh', ['-c', [
-            `/sbin/uci -q delete 'network.relay_bridge'`,
-            `/sbin/uci -q delete 'network.relayd_up'`,
-            `/sbin/uci commit network`,
-            `/sbin/uci -q delete 'dhcp.lan.ignore'`,
-            `/sbin/uci commit dhcp`,
-            `/etc/init.d/dnsmasq restart`
-        ].join('; ')]);
+        for (const p of ['network.relay_bridge', 'network.relayd_up']) {
+            const r = await fs.exec('/sbin/uci', ['-q', 'delete', p]);
+            if (r.code !== 0 && (r.stderr || '').trim() !== '') { hwBusy = false; return mkErr('exec_failed'); }
+        }
+        let r = await fs.exec('/sbin/uci', ['commit', 'network']);
+        if (r.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
+        r = await fs.exec('/sbin/uci', ['-q', 'delete', 'dhcp.lan.ignore']);
+        if (r.code !== 0 && (r.stderr || '').trim() !== '') { hwBusy = false; return mkErr('exec_failed'); }
+        r = await fs.exec('/sbin/uci', ['commit', 'dhcp']);
+        if (r.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
+        await fs.exec('/bin/sh', ['-c', '/etc/init.d/dnsmasq restart >/dev/null 2>&1']);
         hwBusy = false;
-        return res.code === 0 ? ok(null) : mkErr('exec_failed');
+        return ok(null);
     } catch(e) {
         hwBusy = false;
         return mkErr('exec_failed');
@@ -274,85 +411,31 @@ async function relayd_remove() {
 // Ensure a named interface section exists in /etc/config/network with proto=dhcp.
 // Called when adding a STA wifi-iface to guarantee netifd runs a DHCP client.
 async function uci_ensure_network_iface(name) {
+    if (!IFACE_NAME_RE.test(String(name || ''))) return mkErr('invalid_args');
     if (hwBusy) return busy();
     hwBusy = true;
     try {
-        const check = await fs.exec('/sbin/uci', ['-q', 'get', `network.${name}`]);
-        if (check.code === 0) { hwBusy = false; return ok(null); }
-        const res = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci set 'network.${name}=interface' && ` +
-            `/sbin/uci set 'network.${name}.proto=dhcp' && ` +
-            `/sbin/uci commit network`
-        ]);
-        hwBusy = false;
-        return res.code === 0 ? ok(null) : mkErr('exec_failed');
-    } catch(e) {
-        hwBusy = false;
-        return mkErr('exec_failed');
-    }
-}
-
-async function fw_wan_add_network(name) {
-    if (hwBusy) return busy();
-    hwBusy = true;
-    try {
-        const zone = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci show firewall | grep -m1 "\\.name='wan'" | sed "s/\\.name.*//"`
-        ]);
-        const z = zone.stdout && zone.stdout.trim();
-        if (!z) { hwBusy = false; return mkErr('fw_wan_zone_not_found'); }
-        const res = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci add_list '${z}.network=${name}' && /sbin/uci commit firewall && /etc/init.d/firewall reload`
-        ]);
-        hwBusy = false;
-        return res.code === 0 ? ok(null) : mkErr('exec_failed');
-    } catch(e) { hwBusy = false; return mkErr('exec_failed'); }
-}
-
-async function fw_wan_remove_network(name) {
-    if (hwBusy) return busy();
-    hwBusy = true;
-    try {
-        const zone = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci show firewall | grep -m1 "\\.name='wan'" | sed "s/\\.name.*//"`
-        ]);
-        const z = zone.stdout && zone.stdout.trim();
-        if (!z) { hwBusy = false; return ok(null); }
-        const res = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci -q del_list '${z}.network=${name}'; /sbin/uci commit firewall && /etc/init.d/firewall reload`
-        ]);
-        hwBusy = false;
-        return res.code === 0 ? ok(null) : mkErr('exec_failed');
-    } catch(e) { hwBusy = false; return mkErr('exec_failed'); }
-}
-
-async function uci_reorder(config, section, position) {
-    if (hwBusy) return busy();
-    hwBusy = true;
-    try {
-        const res = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci reorder '${config}.${section}=${position}' && /sbin/uci commit '${config}'`
-        ]);
-        hwBusy = false;
-        if (res.code !== 0) return mkErr('exec_failed');
-        return ok(null);
-    } catch(e) {
-        hwBusy = false;
-        return mkErr('exec_failed');
-    }
-}
-
-async function uci_delete(config, section) {
-    if (hwBusy) return busy();
-    hwBusy = true;
-    try {
-        const res = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci delete '${config}.${section}' && /sbin/uci commit '${config}'`
-        ]);
-        if (res.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
-        // Verify deleted: uci show should return nothing / error
-        const verify = await fs.exec('/sbin/uci', ['show', `${config}.${section}`]);
-        if (verify.stdout && verify.stdout.trim() !== '') {
+        const existing = await uciReadSectionParsed('network', name);
+        if (existing) {
+            if (existing['.type'] && existing['.type'] !== 'interface') {
+                hwBusy = false;
+                return mkErr('Network section is not an interface');
+            }
+            hwBusy = false; return ok(null);
+        }
+        const r1 = await fs.exec('/sbin/uci', ['set', `network.${name}=interface`]);
+        const r2 = r1.code === 0 ? await fs.exec('/sbin/uci', ['set', `network.${name}.proto=dhcp`]) : null;
+        const r3 = (r2 && r2.code === 0) ? await fs.exec('/sbin/uci', ['commit', 'network']) : null;
+        if (!r3 || r3.code !== 0) {
+            await fs.exec('/sbin/uci', ['-q', 'delete', `network.${name}`]);
+            await fs.exec('/sbin/uci', ['commit', 'network']);
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        const verify = await uciReadSectionParsed('network', name);
+        if (!verify || verify.proto !== 'dhcp') {
+            await fs.exec('/sbin/uci', ['-q', 'delete', `network.${name}`]);
+            await fs.exec('/sbin/uci', ['commit', 'network']);
             hwBusy = false;
             return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
         }
@@ -364,16 +447,233 @@ async function uci_delete(config, section) {
     }
 }
 
-async function uci_list_add(config, section, key, value) {
+function isValidIPv4(v) {
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(String(v || ''))) return false;
+    return String(v).split('.').every(p => { const n = parseInt(p, 10); return n >= 0 && n <= 255; });
+}
+
+function isValidNetmask(v) {
+    if (!isValidIPv4(v)) return false;
+    const num = String(v).split('.').reduce((a, p) => (a * 256) + parseInt(p, 10), 0) >>> 0;
+    const inv = (~num) >>> 0;
+    if (inv === 0xffffffff) return false; // 0.0.0.0
+    return (inv & (inv + 1)) === 0;
+}
+
+// Configure an existing or newly created network interface for a STA uplink.
+// opts: { mode: 'dhcp'|'static', ipaddr, netmask, gateway, dns }
+async function uci_configure_network_iface(name, opts) {
+    if (!IFACE_NAME_RE.test(String(name || ''))) return mkErr('Invalid network name');
+    opts = opts || {};
+    const mode = opts.mode || 'dhcp';
+    if (mode !== 'static' && mode !== 'dhcp') return mkErr('Invalid IP mode');
+
+    let values;
+    if (mode === 'static') {
+        const ipaddr  = String(opts.ipaddr || '').trim();
+        const netmask = String(opts.netmask || '255.255.255.0').trim() || '255.255.255.0';
+        const gateway = String(opts.gateway || '').trim();
+        if (!isValidIPv4(ipaddr)) return mkErr('IP address must be a valid IPv4 address');
+        if (!isValidNetmask(netmask)) return mkErr('Netmask must be a valid subnet mask');
+        if (gateway && !isValidIPv4(gateway)) return mkErr('Gateway must be a valid IPv4 address');
+        let dns = opts.dns;
+        if (typeof dns === 'string') dns = dns.split(/[\s,]+/).filter(Boolean);
+        if (dns == null) dns = [];
+        if (!Array.isArray(dns)) return mkErr('Invalid DNS server');
+        dns = dns.map(x => String(x).trim()).filter(Boolean);
+        if (dns.length > 3) return mkErr('At most 3 DNS servers are allowed');
+        for (const d of dns) if (!isValidIPv4(d)) return mkErr('Invalid DNS server: ' + d);
+        values = {
+            proto: 'static',
+            ipaddr,
+            netmask,
+            gateway: gateway || null,
+            dns: dns.length ? dns : null
+        };
+    } else {
+        values = { proto: 'dhcp', ipaddr: null, netmask: null, gateway: null, dns: null };
+    }
+
+    if (hwBusy) return busy();
+    hwBusy = true;
+    let created = false;
+    try {
+        const existing = await uciReadSectionParsed('network', name);
+        if (existing && existing['.type'] && existing['.type'] !== 'interface') {
+            hwBusy = false;
+            return mkErr('Network section is not an interface');
+        }
+        if (!existing) {
+            const c1 = await fs.exec('/sbin/uci', ['set', `network.${name}=interface`]);
+            if (c1.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
+            created = true;
+        }
+        const applied = await uciApplyValues('network', name, values);
+        if (!applied) {
+            if (created) {
+                await fs.exec('/sbin/uci', ['-q', 'delete', `network.${name}`]);
+                await fs.exec('/sbin/uci', ['commit', 'network']);
+            } else {
+                await uciRestoreValues('network', name, Object.keys(values), existing);
+            }
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        const cur = await uciReadSectionParsed('network', name);
+        let match = !!cur && cur['.type'] === 'interface';
+        if (match) {
+            for (const k of Object.keys(values)) {
+                if (!uciValueMatches(cur[k], values[k])) { match = false; break; }
+            }
+        }
+        if (!match) {
+            if (created) {
+                await fs.exec('/sbin/uci', ['-q', 'delete', `network.${name}`]);
+                await fs.exec('/sbin/uci', ['commit', 'network']);
+            } else {
+                await uciRestoreValues('network', name, Object.keys(values), existing);
+            }
+            hwBusy = false;
+            return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
+        }
+        hwBusy = false;
+        return ok(null);
+    } catch(e) {
+        hwBusy = false;
+        return mkErr('exec_failed');
+    }
+}
+
+async function fwFindWanZone() {
+    try {
+        const res = await fs.exec('/sbin/uci', ['-X', 'show', 'firewall']);
+        if (res.code !== 0) return null;
+        const fw = parseUciOutput(res.stdout).firewall || {};
+        for (const [sid, sec] of Object.entries(fw)) {
+            if (sec && typeof sec === 'object' && sec['.type'] === 'zone' &&
+                sec.name === 'wan')
+                return { section: sid, data: sec };
+        }
+    } catch(e) {}
+    return null;
+}
+
+async function fw_wan_add_network(name) {
+    if (!IFACE_NAME_RE.test(String(name || ''))) return mkErr('invalid_args');
     if (hwBusy) return busy();
     hwBusy = true;
     try {
-        const res = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci add_list '${config}.${section}.${key}=${value}' && /sbin/uci commit '${config}'`
-        ]);
+        const zone = await fwFindWanZone();
+        if (!zone) { hwBusy = false; return mkErr('fw_wan_zone_not_found'); }
+        const cur = zone.data.network;
+        const list = Array.isArray(cur) ? cur.slice() : (cur === undefined ? [] : [cur]);
+        if (list.includes(String(name))) { hwBusy = false; return ok(null); }
+        list.push(String(name));
+        const ok = await uciApplyValues('firewall', zone.section, { network: list });
+        if (!ok) {
+            await uciApplyValues('firewall', zone.section, { network: cur === undefined ? null : cur });
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        const rr = await fs.exec('/bin/sh', ['-c', '/etc/init.d/firewall reload >/dev/null 2>&1']);
+        if (rr.code !== 0) {
+            const prev = cur === undefined ? null : cur;
+            await uciApplyValues('firewall', zone.section, { network: prev });
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        hwBusy = false;
+        return ok(null);
+    } catch(e) { hwBusy = false; return mkErr('exec_failed'); }
+}
+
+async function fw_wan_remove_network(name) {
+    if (!IFACE_NAME_RE.test(String(name || ''))) return mkErr('invalid_args');
+    if (hwBusy) return busy();
+    hwBusy = true;
+    try {
+        const zone = await fwFindWanZone();
+        if (!zone) { hwBusy = false; return ok(null); }
+        const cur = zone.data.network;
+        const list = Array.isArray(cur) ? cur.slice() : (cur === undefined ? [] : [cur]);
+        const idx = list.indexOf(String(name));
+        if (idx < 0) { hwBusy = false; return ok(null); }
+        list.splice(idx, 1);
+        const ok = await uciApplyValues('firewall', zone.section, { network: list.length ? list : null });
+        if (!ok) { hwBusy = false; return mkErr('exec_failed'); }
+        const rr = await fs.exec('/bin/sh', ['-c', '/etc/init.d/firewall reload >/dev/null 2>&1']);
+        if (rr.code !== 0) {
+            await uciApplyValues('firewall', zone.section, { network: cur === undefined ? null : cur });
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        hwBusy = false;
+        return ok(null);
+    } catch(e) { hwBusy = false; return mkErr('exec_failed'); }
+}
+
+async function uci_reorder(config, section, position) {
+    if (!validUciId(config) || !validUciId(section) || !/^\d+$/.test(String(position)))
+        return mkErr('invalid_args');
+    if (hwBusy) return busy();
+    hwBusy = true;
+    try {
+        const res = await fs.exec('/sbin/uci', ['reorder', `${config}.${section}=${position}`]);
         if (res.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
-        const verify = await fs.exec('/sbin/uci', ['show', `${config}.${section}.${key}`]);
-        if (!verify.stdout.includes(value)) {
+        const cr = await fs.exec('/sbin/uci', ['commit', config]);
+        hwBusy = false;
+        if (cr.code !== 0) return mkErr('exec_failed');
+        return ok(null);
+    } catch(e) {
+        hwBusy = false;
+        return mkErr('exec_failed');
+    }
+}
+
+async function uci_delete(config, section) {
+    if (!validUciId(config) || !validUciId(section)) return mkErr('invalid_args');
+    if (hwBusy) return busy();
+    hwBusy = true;
+    try {
+        const res = await fs.exec('/sbin/uci', ['delete', `${config}.${section}`]);
+        if (res.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
+        const cr = await fs.exec('/sbin/uci', ['commit', config]);
+        if (cr.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
+        const verify = await uciReadSectionParsed(config, section);
+        hwBusy = false;
+        if (verify) return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
+        return ok(null);
+    } catch(e) {
+        hwBusy = false;
+        return mkErr('exec_failed');
+    }
+}
+
+async function uci_list_add(config, section, key, value) {
+    if (!validUciId(config) || !validUciId(section) || !validUciId(key) ||
+        value === null || value === undefined)
+        return mkErr('invalid_args');
+    if (hwBusy) return busy();
+    hwBusy = true;
+    try {
+        const sid = String(value);
+        const before = await uciReadSectionParsed(config, section);
+        if (!before) { hwBusy = false; return mkErr('exec_failed'); }
+        const oldVal = before[key];
+        const oldList = Array.isArray(oldVal) ? oldVal.slice() : (oldVal === undefined ? [] : [oldVal]);
+        if (oldList.includes(sid)) { hwBusy = false; return ok(null); }
+        const res = await fs.exec('/sbin/uci', ['add_list', `${config}.${section}.${key}=${sid}`]);
+        if (res.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
+        const cr = await fs.exec('/sbin/uci', ['commit', config]);
+        if (cr.code !== 0) {
+            await uciRestoreValues(config, section, [key], before);
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        const after = await uciReadSectionParsed(config, section);
+        const afterList = after ? (Array.isArray(after[key]) ? after[key] : (after[key] === undefined ? [] : [after[key]])) : [];
+        if (!afterList.includes(sid)) {
+            await uciRestoreValues(config, section, [key], before);
             hwBusy = false;
             return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
         }
@@ -386,15 +686,30 @@ async function uci_list_add(config, section, key, value) {
 }
 
 async function uci_list_del(config, section, key, value) {
+    if (!validUciId(config) || !validUciId(section) || !validUciId(key) ||
+        value === null || value === undefined)
+        return mkErr('invalid_args');
     if (hwBusy) return busy();
     hwBusy = true;
     try {
-        const res = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci del_list '${config}.${section}.${key}=${value}' && /sbin/uci commit '${config}'`
-        ]);
+        const sid = String(value);
+        const before = await uciReadSectionParsed(config, section);
+        if (!before) { hwBusy = false; return ok(null); }
+        const oldVal = before[key];
+        const oldList = Array.isArray(oldVal) ? oldVal.slice() : (oldVal === undefined ? [] : [oldVal]);
+        if (!oldList.includes(sid)) { hwBusy = false; return ok(null); }
+        const res = await fs.exec('/sbin/uci', ['del_list', `${config}.${section}.${key}=${sid}`]);
         if (res.code !== 0) { hwBusy = false; return mkErr('exec_failed'); }
-        const verify = await fs.exec('/sbin/uci', ['get', `${config}.${section}.${key}`]);
-        if (verify.stdout.includes(value)) {
+        const cr = await fs.exec('/sbin/uci', ['commit', config]);
+        if (cr.code !== 0) {
+            await uciRestoreValues(config, section, [key], before);
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        const after = await uciReadSectionParsed(config, section);
+        const afterList = after ? (Array.isArray(after[key]) ? after[key] : (after[key] === undefined ? [] : [after[key]])) : [];
+        if (afterList.includes(sid)) {
+            await uciRestoreValues(config, section, [key], before);
             hwBusy = false;
             return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
         }
@@ -598,9 +913,40 @@ async function list_phys() {
     return ['phy0'];
 }
 
+// Resolve UCI wifi-device section -> Linux phy name.
+// Primary match: UCI device `path` (PCI/platform device path) against sysfs
+// /sys/class/ieee80211/phy*/device. Fallback: section order among wifi-device
+// sections (never parses digits out of custom section names).
 async function phy_for_radio(radio_id) {
     const phys = await list_phys();
-    const m = String(radio_id || '').match(/(\d+)/);
+    try {
+        const [uciRes, linkRes] = await Promise.all([
+            fs.exec('/sbin/uci', ['-X', 'show', 'wireless']),
+            fs.exec('/bin/sh', ['-c',
+                'for p in /sys/class/ieee80211/phy*; do ' +
+                '[ -e "$p" ] || continue; ' +
+                'echo "$(basename "$p")|$(readlink -f "$p/device" 2>/dev/null)"; done'
+            ])
+        ]);
+        if (uciRes.code === 0 && linkRes.code === 0) {
+            const w = parseUciOutput(uciRes.stdout).wireless || {};
+            const devs = Object.keys(w).filter(id => w[id] && w[id]['.type'] === 'wifi-device');
+            const idx = devs.indexOf(String(radio_id || ''));
+            const path = idx >= 0 ? String(w[radio_id].path || '').replace(/^\/+|\/+$/g, '') : '';
+            if (path) {
+                for (const line of (linkRes.stdout || '').split('\n')) {
+                    const bar = line.indexOf('|');
+                    if (bar <= 0) continue;
+                    const phy = line.slice(0, bar).trim();
+                    const real = line.slice(bar + 1).trim();
+                    if (real && (real === path || real.endsWith('/' + path)))
+                        return phy;
+                }
+            }
+            if (idx >= 0 && phys[idx]) return phys[idx];
+        }
+    } catch(e) {}
+    const m = String(radio_id || '').match(/(\d+)$/);
     const n = m ? parseInt(m[1]) : 0;
     return phys[n] || phys[0] || 'phy0';
 }
@@ -654,26 +1000,26 @@ async function iw_survey_noise() {
         candidates = candidates.concat(ifaces.map(x => x.ifname));
         if (!candidates.length) candidates = ['phy0.0-ap0', 'phy0.1-ap0', 'phy0.2-ap0'];
         candidates = [...new Set(candidates)];
-        let stdout = null;
-        for (const iface of candidates) {
-            const res = await fs.exec('/usr/sbin/iw', ['dev', iface, 'survey', 'dump']);
-            if (res.code === 0 && (res.stdout || '').includes('[in use]')) {
-                stdout = res.stdout;
-                break;
-            }
-        }
-        if (!stdout) return mkErr('exec_failed');
         const result = {};
-        let curFreq = null;
-        for (const line of stdout.split('\n')) {
-            const fm = line.match(/frequency:\s*(\d+)\s*MHz.*\[in use\]/);
-            if (fm) { curFreq = parseInt(fm[1]); continue; }
-            if (curFreq) {
-                const nm = line.match(/noise:\s*([-\d]+)\s*dBm/);
-                if (nm) { result[curFreq] = parseInt(nm[1]); curFreq = null; }
-                else if (line.trim().startsWith('frequency:')) curFreq = null;
+        let found = false;
+        for (const iface of candidates) {
+            let res;
+            try { res = await fs.exec('/usr/sbin/iw', ['dev', iface, 'survey', 'dump']); }
+            catch(e) { continue; }
+            if (res.code !== 0 || !(res.stdout || '').includes('[in use]')) continue;
+            found = true;
+            let curFreq = null;
+            for (const line of (res.stdout || '').split('\n')) {
+                const fm = line.match(/frequency:\s*(\d+)\s*MHz.*\[in use\]/);
+                if (fm) { curFreq = parseInt(fm[1]); continue; }
+                if (curFreq) {
+                    const nm = line.match(/noise:\s*([-\d]+)\s*dBm/);
+                    if (nm) { result[curFreq] = parseInt(nm[1]); curFreq = null; }
+                    else if (line.trim().startsWith('frequency:')) curFreq = null;
+                }
             }
         }
+        if (!found) return mkErr('exec_failed');
         return ok(result);
     } catch(e) {
         return mkErr('exec_failed');
@@ -1105,7 +1451,7 @@ async function system_wifi_reload() {
         let verified = false;
         while (Date.now() < deadline) {
             const iw = await fs.exec('/usr/sbin/iw', ['dev']);
-            if (iw.code === 0 && iw.stdout.includes('type AP')) {
+            if (iw.code === 0 && /^\s+Interface\s+\S+/m.test(iw.stdout || '')) {
                 verified = true; break;
             }
             await sleep(500);
@@ -1124,7 +1470,8 @@ async function system_reboot() {
     if (hwBusy) return busy();
     // Fire and forget — SSH session will be lost; no verification possible
     try {
-        fs.exec('/sbin/reboot', []);
+        // Fire and forget; attach catch so a lost rpcd connection is not unhandled.
+        Promise.resolve(fs.exec('/sbin/reboot', [])).catch(() => {});
         return { ok: true, status: 'PENDING_REBOOT', verified: false, data: null, error: null };
     } catch(e) {
         return mkErr('exec_failed');
@@ -1177,15 +1524,35 @@ async function wireless_backup() {
 }
 
 async function wireless_restore(content) {
+    if (typeof content !== 'string' || !content.trim())
+        return mkErr('invalid_config');
+    if (content.length > 524288 || content.indexOf('\0') >= 0)
+        return mkErr('invalid_config');
+    if (!/^\s*config\s+\S+/m.test(content))
+        return mkErr('invalid_config');
     if (hwBusy) return busy();
     hwBusy = true;
+    let oldContent = null;
     try {
+        const oldRes = await fs.exec('/bin/cat', ['/etc/config/wireless']);
+        if (oldRes.code === 0) oldContent = oldRes.stdout;
         const wRes = await fs.write('/etc/config/wireless', content);
         if (!wRes) { hwBusy = false; return mkErr('write_failed'); }
+        const checkRes = await fs.exec('/bin/cat', ['/etc/config/wireless']);
+        if (checkRes.code !== 0 || checkRes.stdout !== content) {
+            if (oldContent !== null) {
+                try { await fs.write('/etc/config/wireless', oldContent); } catch(e) {}
+            }
+            hwBusy = false;
+            return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
+        }
         await fs.exec('/bin/sh', ['-c', '( /sbin/wifi reload >/tmp/wifi-reload.log 2>&1 ) &']);
         hwBusy = false;
         return { ok: true, status: 'PENDING_RELOAD', verified: false, data: null, error: null };
     } catch(e) {
+        if (oldContent !== null) {
+            try { await fs.write('/etc/config/wireless', oldContent); } catch(_) {}
+        }
         hwBusy = false;
         return mkErr('exec_failed');
     }
@@ -1332,10 +1699,10 @@ async function steerd_get_mode() {
 async function steerd_set_mode(mode) {
     try {
         if (!STEERD_MODES.includes(mode)) return mkErr('invalid_mode');
-        const res = await fs.exec('/bin/sh', ['-c',
-            `/sbin/uci set 'mlo-steerd.global.mode=${mode}' && /sbin/uci commit mlo-steerd`
-        ]);
-        if (res.code !== 0) return mkErr('uci_failed');
+        const setRes = await fs.exec('/sbin/uci', ['set', `mlo-steerd.global.mode=${mode}`]);
+        if (setRes.code !== 0) return mkErr('uci_failed');
+        const commitRes = await fs.exec('/sbin/uci', ['commit', 'mlo-steerd']);
+        if (commitRes.code !== 0) return mkErr('uci_failed');
         // Restart a running daemon so the new mode takes effect immediately.
         const pidRes = await fs.exec('/bin/sh', ['-c', STEERD_PIDS_SH + ' | head -1']);
         if ((pidRes.stdout || '').trim()) {
@@ -1357,6 +1724,7 @@ const System = {
     uci_write,
     uci_add,
     uci_ensure_network_iface,
+    uci_configure_network_iface,
     relayd_setup,
     relayd_remove,
     fw_wan_add_network,

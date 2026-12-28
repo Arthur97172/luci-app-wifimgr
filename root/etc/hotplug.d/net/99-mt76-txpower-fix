@@ -7,6 +7,21 @@
 
 [ "$ACTION" = "add" ] || exit 0
 
+# UCI wifi-device sections that belong to this PHY, in config order.
+radio_sections_for_phy() {
+	local phy_real="$1"
+	local sec path rp
+	for sec in $(uci -X show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+		path=$(uci -q get "wireless.${sec}.path" 2>/dev/null) || path=""
+		[ -n "$path" ] || continue
+		path=$(printf '%s' "$path" | sed 's#^/*##; s#/*$##')
+		[ -n "$path" ] || continue
+		case "$phy_real" in
+			*/"$path") printf '%s\n' "$sec" ;;
+		esac
+	done
+}
+
 fix_phy() {
 	local mt76_dir="$1"
 	local phy="$2"
@@ -24,6 +39,9 @@ fix_phy() {
 			sleep 1
 		done
 
+		phy_real=$(readlink -f "/sys/class/ieee80211/${phy}/device" 2>/dev/null)
+		secs=$(radio_sections_for_phy "$phy_real")
+
 		# Apply to every band directory exposed by this mt76 PHY.
 		for bd in "$mt76_dir"/band*; do
 			[ -d "$bd" ] || continue
@@ -32,7 +50,16 @@ fix_phy() {
 			case "$idx" in
 				''|*[!0-9]*) continue ;;
 			esac
-			txpower=$(uci -q get "wireless.radio${idx}.txpower")
+			sec=""
+			if [ -n "$secs" ]; then
+				n=0
+				for _s in $secs; do
+					if [ "$n" -eq "$idx" ]; then sec="$_s"; break; fi
+					n=$((n + 1))
+				done
+			fi
+			[ -n "$sec" ] || sec="radio${idx}"
+			txpower=$(uci -q get "wireless.${sec}.txpower" 2>/dev/null)
 			iw phy "$phy" set txpower fixed 1900 radio "$idx" 2>/dev/null
 			sleep 1
 			if [ -n "$txpower" ]; then
@@ -44,10 +71,21 @@ fix_phy() {
 	) >/dev/null 2>&1 &
 }
 
+iface_phy=""
+if [ -n "${INTERFACE:-}" ] && [ -e "/sys/class/net/$INTERFACE/phy80211" ]; then
+	iface_phy=$(basename "$(readlink -f "/sys/class/net/$INTERFACE/phy80211" 2>/dev/null)" 2>/dev/null)
+fi
+
 for d in /sys/kernel/debug/ieee80211/phy*/mt76; do
 	[ -r "$d/sku_disable" ] || continue
 	phy=$(basename "$(dirname "$d")")
-	case "$INTERFACE" in
-		"${phy}"-ap*|"${phy}".*-ap*) fix_phy "$d" "$phy" ;;
-	esac
+	if [ -n "$iface_phy" ]; then
+		[ "$iface_phy" = "$phy" ] || continue
+	else
+		case "${INTERFACE:-}" in
+			"${phy}"-ap*|"${phy}".*-ap*|"${phy}"-mld*|"${phy}".*-mld*) ;;
+			*) continue ;;
+		esac
+	fi
+	fix_phy "$d" "$phy"
 done

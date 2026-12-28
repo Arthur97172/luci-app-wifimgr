@@ -169,8 +169,87 @@ function parseTxpowerDbm(raw) {
 }
 
 // Encryption sets used in validation
-const WPA3_ENC  = new Set(['sae', 'owe', 'sae-mixed', 'sae-ext', 'sae-ext-mixed']);
+const WPA3_ENC  = new Set(['sae', 'owe', 'sae-mixed', 'sae-ext', 'sae-ext-mixed', 'sae-compat']);
 const ENC_6G_OK = new Set(['sae', 'owe', 'sae-ext']);
+const ENC_ALLOWED = new Set([
+    'none', 'owe', 'psk', 'psk2', 'psk-mixed', 'sae', 'sae-mixed', 'sae-ext',
+    'sae-ext-mixed', 'sae-compat', 'wep', 'wpa', 'wpa2', 'wpa-mixed'
+]);
+const KEY_REQUIRED_ENC = new Set([
+    'psk', 'psk2', 'psk-mixed', 'sae', 'sae-mixed', 'sae-ext', 'sae-ext-mixed',
+    'sae-compat', 'wep', 'wpa', 'wpa2', 'wpa-mixed'
+]);
+const RADIO_FIELDS = new Set([
+    'channel', 'htmode', 'disabled', 'country', 'txpower', 'sku_idx', 'noscan',
+    'background_radar', 'lpi_psd', 'lpi_bcn_enhance', 'lpi_sku_idx',
+    'he_twt_responder', 'legacy_rates', 'sr_enable', 'etxbfen', 'pp_mode', 'pp_bitmap'
+]);
+const FLAG_FIELDS = new Set([
+    'disabled', 'noscan', 'background_radar', 'lpi_psd', 'lpi_bcn_enhance',
+    'he_twt_responder', 'legacy_rates', 'sr_enable', 'etxbfen'
+]);
+const IFACE_NAME_RE = /^[A-Za-z0-9_]+$/;
+const MAC_RE = /^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/;
+
+function utf8Bytes(str) {
+    try { return new TextEncoder().encode(String(str)).length; }
+    catch(e) { return unescape(encodeURIComponent(String(str))).length; }
+}
+
+function validateSsid(value, label) {
+    label = label || 'SSID';
+    if (typeof value !== 'string' || value.length === 0) return label + ' is required';
+    if (value.indexOf('\0') >= 0) return label + ' contains invalid characters';
+    if (utf8Bytes(value) > 32) return label + ' must be at most 32 bytes';
+    return null;
+}
+
+function validateNetworkName(value) {
+    if (typeof value !== 'string' || !IFACE_NAME_RE.test(value))
+        return 'Network name may only contain letters, digits and underscore';
+    if (value.length > 15) return 'Network name must be at most 15 characters';
+    return null;
+}
+
+function validateBssid(value) {
+    if (typeof value !== 'string' || !MAC_RE.test(value))
+        return 'BSSID must be a MAC address like AA:BB:CC:DD:EE:FF';
+    return null;
+}
+
+function validateEncryptionValue(enc) {
+    if (enc === null || enc === undefined || enc === '') return null;
+    if (!ENC_ALLOWED.has(String(enc))) return 'Unsupported encryption: ' + String(enc);
+    return null;
+}
+
+function validateKey(enc, key) {
+    if (!KEY_REQUIRED_ENC.has(enc)) return null;
+    if (typeof key !== 'string' || key.length === 0) return 'Password is required for ' + enc;
+    const len = utf8Bytes(key);
+    if (enc === 'wep') {
+        const okWep = (key.length === 5 || key.length === 13) && /^[\x20-\x7e]+$/.test(key) ||
+            ((key.length === 10 || key.length === 26) && /^[0-9a-fA-F]+$/.test(key));
+        return okWep ? null : 'WEP key must be 5/13 ASCII or 10/26 hex characters';
+    }
+    if (enc.indexOf('sae') === 0) {
+        if (len < 8 || len > 63) return 'WPA3 password must be 8-63 characters';
+        return null;
+    }
+    if ((len >= 8 && len <= 63) || /^[0-9a-fA-F]{64}$/.test(key)) return null;
+    return 'WPA password must be 8-63 characters (or 64 hex digits)';
+}
+
+function normalizeUciFlag(v) {
+    if (v === true || v === 1 || v === '1') return '1';
+    if (v === false || v === 0 || v === '0') return '0';
+    return null;
+}
+
+function effectiveTxMode(sec) {
+    if (!sec) return 'regdb';
+    return sec.txpower_mode || (sec.sku_idx === undefined ? 'efuse_max' : (sec.txpower !== undefined ? 'manual' : 'regdb'));
+}
 
 // sysfs_sku_disable result → sku_active bool
 // sku_disable=0 means regulation is active (sku_active=true)
@@ -206,11 +285,10 @@ function parseBitrate(raw, dir) {
 // --- BLOCK 1: radio ---
 
 async function radio_get_all() {
-    const [uciRes, ubusRes, skuRes, phyRes, iwDevRes, noiseRes] = await Promise.all([
+    const [uciRes, ubusRes, skuRes, iwDevRes, noiseRes] = await Promise.all([
         system.uci_read('wireless'),
         system.ubus_wireless_status(),
         system.sysfs_sku_disable(),
-        system.iw_phy_info(),
         system.iw_dev(),
         system.iw_survey_noise()
     ]);
@@ -218,7 +296,6 @@ async function radio_get_all() {
 
     const wData    = uciRes.data.wireless || {};
     const ubusData = ubusRes.ok ? ubusRes.data : {};
-    const antCounts = phyRes.ok ? parseAntennaCountPerBand(phyRes.data.raw || '') : { '2g': null, '5g': null, '6g': null };
     const skuActive = toSkuActive(skuRes);
     const noiseByFreq = noiseRes.ok ? noiseRes.data : {};
 
@@ -239,7 +316,8 @@ async function radio_get_all() {
     for (const [id, sec] of Object.entries(wData)) {
         if (sec['.type'] !== 'wifi-device') continue;
 
-        const ri = uciInt(sec.radio) ?? parseInt(id.replace('radio', ''));
+        let ri = uciInt(sec.radio);
+        if (ri === null) { const _m = String(id).match(/^(\d+)$/) || String(id).match(/radio(\d+)/); ri = _m ? parseInt(_m[1]) : null; }
 
         // Find actual legacy AP ifname from ubus (auto-incremented suffix, not always ap0).
         // Prefer an AP/backhaul AP, never pick a mesh/sta interface for AP runtime data.
@@ -256,7 +334,13 @@ async function radio_get_all() {
         }
         if (!legacyIf) legacyIf = fallbackIf;
         if (!legacyIf && radioIfnames.length) legacyIf = radioIfnames[0];
-        if (!legacyIf && ri !== null) legacyIf = `phy0.${ri}-ap0`;
+        const phyName = system.phy_for_radio ? await system.phy_for_radio(id) : null;
+        if (!legacyIf) {
+            const ifIdx = (ri !== null && !isNaN(ri)) ? ri : 0;
+            legacyIf = `${phyName || 'phy0'}.${ifIdx}-ap0`;
+        }
+        const phyRes = await system.iw_phy_info(id);
+        const antCounts = phyRes.ok ? parseAntennaCountPerBand(phyRes.data.raw || '') : { '2g': null, '5g': null, '6g': null };
 
         // Locate matching runtime iw interface (channel/frequency/txpower fallback)
         let iwIface = null;
@@ -297,7 +381,7 @@ async function radio_get_all() {
             noscan:           uciBool(sec.noscan),
             background_radar: uciBool(sec.background_radar),
             txpower_uci:      sec.txpower !== undefined ? uciInt(sec.txpower) : null,
-            txpower_mode:     sec.txpower_mode || (sec.sku_idx === undefined ? 'efuse_max' : (sec.txpower !== undefined ? 'manual' : 'regdb')),
+            txpower_mode:     effectiveTxMode(sec),
             lpi_psd:          sec.lpi_psd          !== undefined ? uciBool(sec.lpi_psd)          : null,
             lpi_bcn_enhance:  sec.lpi_bcn_enhance  !== undefined ? uciBool(sec.lpi_bcn_enhance)  : null,
             lpi_sku_idx:      sec.lpi_sku_idx      !== undefined ? uciInt(sec.lpi_sku_idx)        : null,
@@ -310,6 +394,7 @@ async function radio_get_all() {
             up:               ubusData[id] ? ubusData[id].up === true : false,
             primary_ifname:   legacyIf || null,
             ifnames:          radioIfnames,
+            phy:              phyName || null,
             freq:             freqVal,
             chan_util:        chanUtil,
             noise:            freqVal ? (noiseByFreq[freqVal] ?? null) : null,
@@ -331,30 +416,57 @@ async function radio_get(id) {
 
 async function radio_set(id, params) {
     const errors = [], warnings = [];
+    if (!params || typeof params !== 'object') return { ok: false, restartRequired: 'none', errors: ['Invalid parameters'], warnings };
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id))
+        return { ok: false, restartRequired: 'none', errors: ['Invalid radio id'], warnings };
 
-    const write = Object.assign({}, params);
-    delete write.txantenna;
-    delete write.rxantenna;
-
-    if (write.disabled === '1' || write.disabled === 1 || write.disabled === true)
-        warnings.push('Disabling radio changes MLD topology; re-enable requires power cycle');
-
-    // txpower_mode must not be set per-radio — use system_set_txpower_mode()
-    delete write.txpower_mode;
-
-    // country → reboot required; ensure sku_idx='0' written alongside UNLESS efuse_max mode
-    // (efuse_max requires sku_idx absent — writing '0' would silently switch back to regdb)
-    let restartRequired = 'reboot';
-    if ('country' in write) {
-        restartRequired = 'reboot';
-        if (!('sku_idx' in write)) {
-            const curRes = await system.uci_read('wireless');
-            const curMode = curRes.ok ? ((curRes.data.wireless || {})[id] || {}).txpower_mode : null;
-            if (curMode !== 'efuse_max') write.sku_idx = '0';
+    const write = {};
+    for (const [k, raw] of Object.entries(params)) {
+        if (k === 'txantenna' || k === 'rxantenna' || k === 'txpower_mode') continue;
+        if (!RADIO_FIELDS.has(k))
+            return { ok: false, restartRequired: 'none', errors: ['Unsupported radio option: ' + k], warnings };
+        const v = raw;
+        if (FLAG_FIELDS.has(k)) {
+            const n = normalizeUciFlag(v);
+            if (n === null) return { ok: false, restartRequired: 'none', errors: ['Invalid boolean for ' + k], warnings };
+            write[k] = n;
+        } else if (k === 'channel') {
+            if (v === 'auto') write[k] = 'auto';
+            else if (/^[0-9]+$/.test(String(v)) && parseInt(v, 10) >= 1 && parseInt(v, 10) <= 233) write[k] = String(parseInt(v, 10));
+            else return { ok: false, restartRequired: 'none', errors: ['Invalid channel'], warnings };
+        } else if (k === 'htmode') {
+            const h = String(v || '').toUpperCase();
+            if (!/^(?:NOHT|(?:HT|VHT|HE|EHT)(?:20|40|80|160|320)(?:\+(?:40|80|160))?[+-]?)$/.test(h))
+                return { ok: false, restartRequired: 'none', errors: ['Invalid channel width/mode'], warnings };
+            write[k] = h;
+        } else if (k === 'country') {
+            if (!/^[A-Z0-9]{2}$/.test(String(v || '')))
+                return { ok: false, restartRequired: 'none', errors: ['Invalid country code'], warnings };
+            write[k] = String(v);
+        } else if (k === 'txpower' || k === 'sku_idx' || k === 'lpi_sku_idx' || k === 'pp_mode' || k === 'pp_bitmap') {
+            if (v === null || v === undefined || v === '') {
+                if (k === 'pp_mode' || k === 'pp_bitmap') write[k] = '0';
+                else write[k] = null;
+            } else if (/^[0-9]+$/.test(String(v))) {
+                const n = parseInt(v, 10);
+                const max = k === 'txpower' ? 63 : k === 'pp_mode' ? 2 : k === 'pp_bitmap' ? 65535 : 255;
+                if (n < 0 || n > max)
+                    return { ok: false, restartRequired: 'none', errors: ['Invalid value for ' + k], warnings };
+                if (k === 'pp_mode' || k === 'pp_bitmap') write[k] = String(n);
+                else write[k] = String(n);
+            } else {
+                return { ok: false, restartRequired: 'none', errors: ['Invalid value for ' + k], warnings };
+            }
         }
     }
+    if (!Object.keys(write).length)
+        return { ok: false, restartRequired: 'none', errors: ['No changes supplied'], warnings };
 
-    if (errors.length) return { ok: false, restartRequired: 'none', errors, warnings };
+    if (write.disabled === '1')
+        warnings.push('Disabling radio changes MLD topology; re-enable requires power cycle');
+
+    // Country changes require a reboot; sku_idx is managed exclusively by system_set_txpower_mode.
+    const restartRequired = 'reboot';
 
     const wRes = await system.uci_write('wireless', id, write);
     if (!wRes.ok) return { ok: false, restartRequired: 'none', errors: ['uci_write failed'], warnings };
@@ -368,23 +480,45 @@ async function radio_set(id, params) {
 // manual:    sku_idx='0' (required — driver only respects iw txpower cap when SKU table active),
 //            preserves per-radio txpower (set via radio cards)
 async function system_set_txpower_mode(mode) {
+    if (!['regdb', 'efuse_max', 'manual'].includes(mode))
+        return { ok: false, restartRequired: 'none', errors: ['Invalid TX power mode'] };
     const errors = [];
     const ids = await radio_ids();
+    const uciRes = await system.uci_read('wireless');
+    const wData = uciRes.ok ? (uciRes.data.wireless || {}) : {};
+    const touched = [];
     for (const rid of ids) {
+        const prev = wData[rid] ? {
+            txpower_mode: wData[rid].txpower_mode ?? null,
+            sku_idx: wData[rid].sku_idx ?? null,
+            txpower: wData[rid].txpower ?? null,
+            lpi_sku_idx: wData[rid].lpi_sku_idx ?? null
+        } : null;
         const write = { txpower_mode: mode };
         if (mode === 'efuse_max') {
-            write.sku_idx = null;   // delete — driver uses eFuse max directly
+            write.sku_idx = null;
             write.txpower = null;
             write.lpi_sku_idx = null;
         } else {
-            write.sku_idx = '0';    // regdb or manual: SKU table must be active
+            write.sku_idx = '0';
             if (mode !== 'manual') {
                 write.txpower = null;
                 write.lpi_sku_idx = null;
             }
         }
         const res = await system.uci_write('wireless', rid, write);
-        if (!res.ok) { errors.push('uci_write failed: ' + rid); break; }
+        if (!res.ok) {
+            errors.push('uci_write failed: ' + rid);
+            // Roll back previously updated radios to keep all bands consistent.
+            for (const t of touched.reverse()) {
+                if (!t.prev) continue;
+                const r = {};
+                for (const [k, v] of Object.entries(t.prev)) r[k] = v;
+                await system.uci_write('wireless', t.rid, r);
+            }
+            break;
+        }
+        touched.push({ rid, prev });
     }
     if (errors.length) return { ok: false, restartRequired: 'none', errors };
     return { ok: true, restartRequired: 'reboot', errors: [] };
@@ -461,7 +595,7 @@ async function iface_get_all() {
         const ifname = ubusMap[sid] || sec.ifname || null;
 
         // Runtime status from hostapd / wpa_cli, with ubus and kernel-interface fallbacks
-        const disabled = sec.disabled === '1';
+        const disabled = uciBool(sec.disabled);
         let status = disabled ? 'DISABLED' : (!ifname ? 'INIT_FAILED' : 'DISABLED');
         if (ifname && !disabled) {
             if (mode === 'ap') {
@@ -479,8 +613,6 @@ async function iface_get_all() {
             } else if (activeIfaces.has(ifname)) {
                 status = 'ENABLED';
             }
-        } else if (!disabled && activeIfaces.has(sid)) {
-            status = 'ENABLED';
         }
 
         ifaces.push({
@@ -518,73 +650,190 @@ async function iface_get(sid) {
     return iface ? l2ok(iface) : l2err(`iface not found: ${sid}`);
 }
 
+async function findDuplicateSsid(ssid, excludeSid, mode) {
+    if (!ssid || mode === 'sta' || mode === 'monitor') return null;
+    const res = await system.uci_read('wireless');
+    if (!res.ok) return null;
+    for (const [sid, sec] of Object.entries(res.data.wireless || {})) {
+        if (sid === excludeSid || sec['.type'] !== 'wifi-iface') continue;
+        const m = sec.mode || 'ap';
+        if (m === 'sta' || m === 'monitor') continue;
+        if ((sec.ssid || sec.mesh_id) === ssid) return sid;
+    }
+    return null;
+}
+
+function normalizeIfaceWrite(write) {
+    for (const k of ['hidden', 'isolate', 'wds', 'mlo', 'mesh_fwding', 'repeater', 'eml_disable']) {
+        if (k in write) {
+            const n = normalizeUciFlag(write[k]);
+            if (n === null) return { error: 'Invalid boolean for ' + k };
+            write[k] = n;
+        }
+    }
+    return {};
+}
+
 async function iface_set(sid, params) {
     const errors = [], warnings = [];
+    if (!params || typeof params !== 'object') return { ok: false, errors: ['Invalid parameters'], warnings };
     const write = Object.assign({}, params);
+    const nerr = normalizeIfaceWrite(write).error;
+    if (nerr) return { ok: false, errors: [nerr], warnings };
 
     const ifaceRes = await iface_get(sid);
-    const cur = ifaceRes.ok ? ifaceRes.data : null;
-    const device = cur ? cur.device : [];
+    if (!ifaceRes.ok) return { ok: false, errors: ['Interface not found'], warnings };
+    const cur = ifaceRes.data;
+    const device = cur.device || [];
     const devList = Array.isArray(device) ? device : [device].filter(Boolean);
     const wCfgRes = await system.uci_read('wireless');
     const wCfg = wCfgRes.ok ? (wCfgRes.data.wireless || {}) : {};
+    const curSec = wCfg[sid] || {};
     const has6G = devList.some(rid => inferRadioBand(wCfg[rid], rid) === '6g');
-    const enc = write.encryption || (cur ? cur.encryption : null);
+    const enc = write.encryption || cur.encryption;
+    const mode = cur.mode || 'ap';
+
+    if ('encryption' in write) {
+        const e = validateEncryptionValue(write.encryption);
+        if (e) errors.push(e);
+    }
+    if ('ssid' in write) {
+        const e = validateSsid(write.ssid, 'SSID');
+        if (e) errors.push(e);
+    }
+    if ('mesh_id' in write) {
+        const e = validateSsid(write.mesh_id, 'Mesh ID');
+        if (e) errors.push(e);
+    }
+    if ('network' in write) {
+        if (write.network === null || write.network === '') write.network = null;
+        else { const e = validateNetworkName(write.network); if (e) errors.push(e); }
+    }
+    if ('bssid' in write) {
+        if (write.bssid === null || write.bssid === '') write.bssid = null;
+        else { const e = validateBssid(write.bssid); if (e) errors.push(e); }
+    }
+    if ('key' in write) {
+        if (write.key === null || write.key === '') {
+            if (KEY_REQUIRED_ENC.has(enc)) errors.push('Password is required for ' + enc);
+            else write.key = null;
+        } else {
+            const e = validateKey(enc, write.key);
+            if (e) errors.push(e);
+        }
+    } else if ('encryption' in write && KEY_REQUIRED_ENC.has(enc)) {
+        const e = validateKey(enc, cur.key || '');
+        if (e) errors.push(e);
+    }
+    if ('maxassoc' in write) {
+        if (write.maxassoc === null || write.maxassoc === '') write.maxassoc = null;
+        else if (!/^[0-9]+$/.test(String(write.maxassoc)) || parseInt(write.maxassoc, 10) < 1 || parseInt(write.maxassoc, 10) > 1024)
+            errors.push('Max stations must be a number between 1 and 1024');
+        else write.maxassoc = String(parseInt(write.maxassoc, 10));
+    }
 
     // Validation: 6G → sae/owe only
     if (has6G && enc && !ENC_6G_OK.has(enc))
         errors.push('6 GHz interface requires sae or owe encryption');
-
     // Validation: MLD with 6G → sae/owe only
-    if (cur && cur.mlo && has6G && enc && !ENC_6G_OK.has(enc))
+    if (cur.mlo && has6G && enc && !ENC_6G_OK.has(enc))
         errors.push('MLD with 6 GHz link requires sae or owe encryption');
 
-    // Destructive warning: mlo toggle
+    const effSsid = ('mesh_id' in write) ? write.mesh_id : (('ssid' in write) ? write.ssid : (cur.ssid || null));
+    if (mode !== 'sta' && effSsid) {
+        const dup = await findDuplicateSsid(effSsid, sid, mode);
+        if (dup) errors.push('SSID "' + effSsid + '" already exists');
+    }
+
     if ('mlo' in write)
         warnings.push('MLD MAC will change; connected clients will be disconnected');
 
     if (errors.length) return { ok: false, errors, warnings };
 
-    // Silent fix: WPA3 requires ieee80211w=2
+    // Silent fix: WPA3 requires ieee80211w=2; 6 GHz SAE requires sae_pwe=2 (H2E)
     if (enc && WPA3_ENC.has(enc) && !('ieee80211w' in write))
         write.ieee80211w = '2';
+    if (enc && enc.indexOf('sae') === 0 && has6G && !('sae_pwe' in write))
+        write.sae_pwe = '2';
 
+    if (!Object.keys(write).length) return { ok: true, errors: [], warnings };
     const wRes = await system.uci_write('wireless', sid, write);
-    if (!wRes.ok) return { ok: false, errors: ['uci_write failed'], warnings };
+    if (!wRes.ok) return { ok: false, errors: ['uci_write failed: ' + (wRes.error || 'unknown')], warnings };
     return { ok: true, errors: [], warnings };
 }
 
 async function iface_add(radio_id, mode, params) {
-    const errors = [];
+    const errors = [], warnings = [];
+    if (typeof radio_id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(radio_id))
+        return { ok: false, sid: null, errors: ['Invalid radio id'] };
+    if (!['ap', 'sta', 'mesh', 'adhoc', 'monitor'].includes(mode))
+        return { ok: false, sid: null, errors: ['Unsupported interface mode'] };
+    if (!params || typeof params !== 'object')
+        return { ok: false, sid: null, errors: ['Invalid parameters'] };
     const write = Object.assign({}, params, { device: radio_id, mode });
-
-    if (params.ssid && mode !== 'sta') {
-        const uciRes = await system.uci_read('wireless');
-        if (uciRes.ok) {
-            for (const sec of Object.values(uciRes.data.wireless || {})) {
-                if (sec['.type'] === 'wifi-iface' && sec.ssid === params.ssid)
-                    return { ok: false, sid: null, errors: ['SSID "' + params.ssid + '" already exists'] };
-            }
-        }
-    }
+    const nerr = normalizeIfaceWrite(write).error;
+    if (nerr) return { ok: false, sid: null, errors: [nerr] };
 
     const cfgRes = await system.uci_read('wireless');
-    const cfgData = cfgRes.ok ? (cfgRes.data.wireless || {}) : {};
+    if (!cfgRes.ok) return { ok: false, sid: null, errors: ['uci_read failed'] };
+    const cfgData = cfgRes.data.wireless || {};
+    if (!cfgData[radio_id] || cfgData[radio_id]['.type'] !== 'wifi-device')
+        return { ok: false, sid: null, errors: ['Radio not found: ' + radio_id] };
     const has6G = inferRadioBand(cfgData[radio_id], radio_id) === '6g';
+
+    if (mode !== 'monitor') {
+        const idKey = mode === 'mesh' ? 'mesh_id' : 'ssid';
+        if (write[idKey] === undefined && mode === 'mesh' && write.ssid !== undefined) {
+            write.mesh_id = write.ssid; delete write.ssid;
+        }
+        const ssidVal = write[mode === 'mesh' ? 'mesh_id' : 'ssid'];
+        const se = validateSsid(ssidVal || '', mode === 'mesh' ? 'Mesh ID' : 'SSID');
+        if (se) errors.push(se);
+        else {
+            const dup = await findDuplicateSsid(ssidVal, null, mode);
+            if (dup) errors.push('SSID "' + ssidVal + '" already exists');
+        }
+    }
+    if (write.encryption !== undefined) {
+        const e = validateEncryptionValue(write.encryption); if (e) errors.push(e);
+    }
+    if ('network' in write) {
+        if (write.network === null || write.network === '') delete write.network;
+        else { const e = validateNetworkName(write.network); if (e) errors.push(e); }
+    }
+    if ('bssid' in write) {
+        if (write.bssid === null || write.bssid === '') delete write.bssid;
+        else { const e = validateBssid(write.bssid); if (e) errors.push(e); }
+    }
+    if ('key' in write) {
+        const enc = write.encryption || '';
+        if (write.key === null || write.key === '') {
+            if (KEY_REQUIRED_ENC.has(enc)) errors.push('Password is required for ' + enc);
+            else delete write.key;
+        } else {
+            const e = validateKey(enc, write.key); if (e) errors.push(e);
+        }
+    }
     const enc = write.encryption;
     if (has6G && enc && !ENC_6G_OK.has(enc))
         errors.push('6 GHz interface requires sae or owe encryption');
     if (errors.length) return { ok: false, sid: null, errors };
 
-    // Silent fix: WPA3 requires ieee80211w=2; 6 GHz SAE requires sae_pwe=2 (H2E)
+    // WPA3 requires ieee80211w=2; 6 GHz SAE requires sae_pwe=2 (H2E)
     if (enc && WPA3_ENC.has(enc) && !('ieee80211w' in write))
         write.ieee80211w = '2';
-    if (enc && WPA3_ENC.has(enc) && has6G && !('sae_pwe' in write))
+    if (enc && enc.indexOf('sae') === 0 && has6G && !('sae_pwe' in write))
         write.sae_pwe = '2';
     if (has6G && !('mbo' in write))
         write.mbo = '1';
     if (has6G && !('assocresp_elements' in write))
         write.assocresp_elements = 'dd07000ce700000000';
+
+    if (mode === 'sta' && !write.network) write.network = 'wwan';
+    if (mode === 'sta') {
+        const ne = validateNetworkName(write.network);
+        if (ne) return { ok: false, sid: null, errors: [ne] };
+    }
 
     const addRes = await system.uci_add('wireless', 'wifi-iface');
     if (!addRes.ok) return { ok: false, sid: null, errors: ['uci_add failed'] };
@@ -599,22 +848,29 @@ async function iface_add(radio_id, mode, params) {
     // For STA: ensure the target network interface exists in /etc/config/network
     // so netifd starts a DHCP client for the uplink.
     if (mode === 'sta') {
-        const netName = write.network || 'wwan';
-        await system.uci_ensure_network_iface(netName);
+        const netRes = await system.uci_ensure_network_iface(write.network);
+        if (!netRes.ok) {
+            await system.uci_delete('wireless', sid);
+            return { ok: false, sid: null, errors: ['Failed to configure network interface "' + write.network + '"'] };
+        }
     }
 
     // On 6G, push any MLO section to end so wizard AP becomes non-tx BSS #1
     // (non-tx #2 is rejected by iOS; non-tx #1 works)
     if (has6G) {
-        for (const [secId, sec] of Object.entries(cfgData)) {
+        const cfg2Res = await system.uci_read('wireless');
+        const cfg2 = cfg2Res.ok ? (cfg2Res.data.wireless || {}) : {};
+        for (const [secId, sec] of Object.entries(cfg2)) {
             const secDevs = Array.isArray(sec.device) ? sec.device : [sec.device];
-            if (sec['.type'] === 'wifi-iface' && sec.mlo === '1' &&
-                secDevs.some(rid => inferRadioBand(cfgData[rid], rid) === '6g'))
-                await system.uci_reorder('wireless', secId, 99);
+            if (sec['.type'] === 'wifi-iface' && uciBool(sec.mlo) &&
+                secDevs.some(rid => inferRadioBand(cfg2[rid], rid) === '6g')) {
+                const rres = await system.uci_reorder('wireless', secId, 99);
+                if (!rres.ok) warnings.push('Could not reorder MLD section');
+            }
         }
     }
 
-    return { ok: true, sid, errors: [] };
+    return { ok: true, sid, errors: [], warnings };
 }
 
 async function iface_remove(sid) {
@@ -799,13 +1055,39 @@ async function mld_get(sid) {
 }
 
 async function mld_set(sid, params) {
-    const errors = [];
+    const errors = [], warnings = [];
+    if (!params || typeof params !== 'object') return { ok: false, errors: ['Invalid parameters'] };
     const write = Object.assign({}, params);
+    const nerr = normalizeIfaceWrite(write).error;
+    if (nerr) return { ok: false, errors: [nerr] };
 
     const cur = await mld_get(sid);
-    const radios = cur.ok ? cur.data.radios : [];
-    const isSta  = cur.ok ? cur.data.mode === 'sta' : false;
-    const enc = write.encryption || (cur.ok ? cur.data.encryption : null);
+    if (!cur.ok) return { ok: false, errors: ['MLD not found'] };
+    const mld = cur.data;
+    const radios = mld.radios || [];
+    const isSta  = mld.mode === 'sta';
+    const enc = write.encryption || mld.encryption;
+
+    if ('encryption' in write) {
+        const e = validateEncryptionValue(write.encryption); if (e) errors.push(e);
+    }
+    if ('ssid' in write) {
+        const e = validateSsid(write.ssid, 'SSID'); if (e) errors.push(e);
+    }
+    if ('network' in write) {
+        if (write.network === null || write.network === '') write.network = null;
+        else { const e = validateNetworkName(write.network); if (e) errors.push(e); }
+    }
+    if ('key' in write) {
+        if (write.key === null || write.key === '') {
+            if (KEY_REQUIRED_ENC.has(enc)) errors.push('Password is required for ' + enc);
+            else write.key = null;
+        } else {
+            const e = validateKey(enc, write.key); if (e) errors.push(e);
+        }
+    } else if ('encryption' in write && KEY_REQUIRED_ENC.has(enc)) {
+        const e = validateKey(enc, mld.key || ''); if (e) errors.push(e);
+    }
 
     // 6G enc restriction applies to AP only (beacon); STA connects to whatever the AP offers
     const wCfgRes = await system.uci_read('wireless');
@@ -813,61 +1095,98 @@ async function mld_set(sid, params) {
     const has6G = radios.some(rid => inferRadioBand(wCfg[rid], rid) === '6g');
     if (!isSta && has6G && enc && !ENC_6G_OK.has(enc))
         errors.push('MLD with 6 GHz link requires sae or owe encryption');
-    if (errors.length) return { ok: false, errors };
 
-    // Silent fix: WPA3 requires ieee80211w=2
+    if (!isSta) {
+        const effSsid = ('ssid' in write) ? write.ssid : mld.ssid;
+        if (effSsid) {
+            const dup = await findDuplicateSsid(effSsid, sid, mld.mode || 'ap');
+            if (dup) errors.push('SSID "' + effSsid + '" already exists');
+        }
+    }
+    if (errors.length) return { ok: false, errors, warnings };
+
+    // Silent fix: WPA3 requires ieee80211w=2; 6G SAE requires sae_pwe=2 (H2E)
     if (enc && WPA3_ENC.has(enc) && !('ieee80211w' in write))
         write.ieee80211w = '2';
+    if (enc && enc.indexOf('sae') === 0 && has6G && !('sae_pwe' in write))
+        write.sae_pwe = '2';
 
+    if (!Object.keys(write).length) return { ok: true, errors: [], warnings };
     const wRes = await system.uci_write('wireless', sid, write);
-    if (!wRes.ok) return { ok: false, errors: ['uci_write failed'] };
-    return { ok: true, errors: [] };
+    if (!wRes.ok) return { ok: false, errors: ['uci_write failed: ' + (wRes.error || 'unknown')], warnings };
+    return { ok: true, errors: [], warnings };
 }
 
 async function mld_add(radio_ids, params) {
     const errors = [];
-
     if (!Array.isArray(radio_ids) || radio_ids.length < 2) {
         errors.push('MLD requires at least 2 radios');
         return { ok: false, sid: null, errors };
     }
+    if (new Set(radio_ids).size !== radio_ids.length)
+        return { ok: false, sid: null, errors: ['Duplicate radios selected'] };
+    if (!params || typeof params !== 'object')
+        return { ok: false, sid: null, errors: ['Invalid parameters'] };
+    const write = Object.assign({}, params, { mlo: '1', mode: 'ap' });
+    delete write.device;
+    const nerr = normalizeIfaceWrite(write).error;
+    if (nerr) return { ok: false, sid: null, errors: [nerr] };
 
-    if (params.ssid) {
-        const uciRes = await system.uci_read('wireless');
-        if (uciRes.ok) {
-            for (const sec of Object.values(uciRes.data.wireless || {})) {
-                if (sec['.type'] === 'wifi-iface' && sec.ssid === params.ssid)
-                    return { ok: false, sid: null, errors: ['SSID "' + params.ssid + '" already exists'] };
-            }
+    const mldCfgRes = await system.uci_read('wireless');
+    if (!mldCfgRes.ok) return { ok: false, sid: null, errors: ['uci_read failed'] };
+    const mldCfg = mldCfgRes.data.wireless || {};
+    for (const rid of radio_ids) {
+        if (typeof rid !== 'string' || !mldCfg[rid] || mldCfg[rid]['.type'] !== 'wifi-device')
+            return { ok: false, sid: null, errors: ['Radio not found: ' + String(rid)] };
+    }
+    const se = validateSsid(write.ssid || '', 'SSID'); if (se) errors.push(se);
+    if (write.encryption !== undefined) {
+        const e = validateEncryptionValue(write.encryption); if (e) errors.push(e);
+    }
+    const enc = write.encryption;
+    if ('key' in write) {
+        if (write.key === null || write.key === '') {
+            if (KEY_REQUIRED_ENC.has(enc || '')) errors.push('Password is required for ' + enc);
+            else delete write.key;
+        } else {
+            const e = validateKey(enc || '', write.key); if (e) errors.push(e);
         }
     }
-
-    const enc = params.encryption;
-    const mldCfgRes = await system.uci_read('wireless');
-    const mldCfg = mldCfgRes.ok ? (mldCfgRes.data.wireless || {}) : {};
+    if (write.network !== undefined) {
+        if (write.network === null || write.network === '') delete write.network;
+        else { const e = validateNetworkName(write.network); if (e) errors.push(e); }
+    }
+    if (write.ssid) {
+        const dup = await findDuplicateSsid(write.ssid, null, 'ap');
+        if (dup) errors.push('SSID "' + write.ssid + '" already exists');
+    }
     const has6G = radio_ids.some(rid => inferRadioBand(mldCfg[rid], rid) === '6g');
     if (has6G && enc && !ENC_6G_OK.has(enc)) {
         errors.push('MLD with 6 GHz link requires sae or owe encryption');
-        return { ok: false, sid: null, errors };
     }
+    if (errors.length) return { ok: false, sid: null, errors };
+
+    if (enc && WPA3_ENC.has(enc) && !('ieee80211w' in write))
+        write.ieee80211w = '2';
+    if (enc && enc.indexOf('sae') === 0 && has6G && !('sae_pwe' in write))
+        write.sae_pwe = '2';
 
     const addRes = await system.uci_add('wireless', 'wifi-iface');
     if (!addRes.ok) return { ok: false, sid: null, errors: ['uci_add failed'] };
     const sid = addRes.data.section;
 
-    const write = Object.assign({}, params, { mlo: '1', mode: 'ap' });
-    delete write.device;
-    if (enc && WPA3_ENC.has(enc) && !('ieee80211w' in write))
-        write.ieee80211w = '2';
-    if (enc && WPA3_ENC.has(enc) && has6G && !('sae_pwe' in write))
-        write.sae_pwe = '2';
-
     const wRes = await system.uci_write('wireless', sid, write);
-    if (!wRes.ok) return { ok: false, sid: null, errors: ['uci_write failed'] };
+    if (!wRes.ok) {
+        await system.uci_delete('wireless', sid);
+        return { ok: false, sid: null, errors: ['uci_write failed: ' + (wRes.error || 'unknown')] };
+    }
 
     for (const rid of radio_ids) {
         const lRes = await system.uci_list_add('wireless', sid, 'device', rid);
-        if (!lRes.ok) return { ok: false, sid: null, errors: [`uci_list_add failed for ${rid}`] };
+        if (!lRes.ok) {
+            await system.uci_delete('wireless', sid);
+            return { ok: false, sid: null, errors: [`uci_list_add failed for ${rid}`] };
+        }
     }
 
     return { ok: true, sid, errors: [] };
@@ -1009,7 +1328,7 @@ async function mesh_get_all() {
         if (sec['.type'] !== 'wifi-iface' || sec.mode !== 'mesh') continue;
 
         const device   = toArray(sec.device);
-        const disabled = sec.disabled === '1';
+        const disabled = uciBool(sec.disabled);
         const ifname   = ubusMap[sid] || sec.ifname || null;
         const iwIf     = ifname ? iwIfaces[ifname] : null;
         let status     = disabled ? 'DISABLED' : (!ifname ? 'INIT_FAILED' : 'DISABLED');
@@ -1122,15 +1441,27 @@ async function clients_deauth(ifname, mac) {
 // --- BLOCK 5: uplink (STA) ---
 
 async function uplink_get_all() {
-    const [uciRes, devRes] = await Promise.all([
+    const [uciRes, devRes, ubusRes] = await Promise.all([
         system.uci_read('wireless'),
-        system.iw_dev()
+        system.iw_dev(),
+        system.ubus_wireless_status()
     ]);
     if (!uciRes.ok) return l2err('uci_read failed');
 
     const wData  = uciRes.data.wireless || {};
-    // Build map of runtime STA interfaces from iw_dev
-    const staIfaces = buildStaIfaceMap(devRes.ok ? devRes.data : {});
+    const ubusMap = ubusRes.ok ? buildIfnameMap(ubusRes.data) : {};
+    const phyToRadio = {};
+    for (const [id, sec] of Object.entries(wData)) {
+        if (sec['.type'] !== 'wifi-device') continue;
+        if (system.phy_for_radio) {
+            try {
+                const phy = await system.phy_for_radio(id);
+                if (phy) phyToRadio[phy] = id;
+            } catch(e) {}
+        }
+    }
+    // Build map of runtime STA interfaces from iw_dev; section->ifname from ubus wins.
+    const staIfaces = buildStaIfaceMap(devRes.ok ? devRes.data : {}, phyToRadio);
     const uplinks = [];
 
     for (const [sid, sec] of Object.entries(wData)) {
@@ -1138,19 +1469,41 @@ async function uplink_get_all() {
 
         const is_mlo   = uciBool(sec.mlo);
         const radioIds = toArray(sec.device);
+        const mapped   = ubusMap[sid] || sec.ifname || null;
 
-        // Find runtime ifname: MLO STA → sta-mld*, legacy STA → phy0.N-sta0
-        const ifname = is_mlo
-            ? (staIfaces.mlo || null)
-            : (staIfaces.legacy[radioIds[0]] || null);
+        // Runtime ifname: ubus map first; fallback to iw_dev MLO/legacy naming.
+        const ifname = mapped || (is_mlo ? (staIfaces.mlo || null) : (staIfaces.legacy[radioIds[0]] || null));
 
-        if (!ifname) continue; // STA not up
+        if (!ifname) {
+            // Keep disconnected/not-yet-created STA visible so the UI can remove/reconfigure it.
+            uplinks.push({
+                sid,
+                ifname: null,
+                radio_ids: radioIds,
+                is_mlo,
+                ssid: sec.ssid || null,
+                bssid: null,
+                ap_mld_addr: null,
+                wpa_state: 'DISCONNECTED',
+                wifi_generation: null,
+                signal: null,
+                tx_bitrate: null,
+                rx_bitrate: null,
+                ip_address: null,
+                channel_width: null,
+                links: []
+            });
+            continue;
+        }
 
+        const netName = sec.network || 'wwan';
         const [wpRes, linkRes, dumpRes, netRes] = await Promise.all([
             system.wpa_status(ifname),
             system.iw_link(ifname),
             system.iw_station_dump(ifname),
-            system.ubus_network_interface(sec.network || 'wwan')
+            /^[A-Za-z0-9_]+$/.test(netName)
+                ? system.ubus_network_interface(netName)
+                : Promise.resolve({ ok: false })
         ]);
 
         const wp      = wpRes.ok   ? wpRes.data  : {};
@@ -1222,19 +1575,24 @@ async function uplink_get_all() {
     return l2ok(uplinks);
 }
 
-// Build { mlo: 'sta-mld0', legacy: { radio0: 'phy0.0-sta0', ... } } from iw_dev data
-function buildStaIfaceMap(iwData) {
+// Build { mlo: 'sta-mld0', legacy: { radio0: 'phy0.0-sta0', ... } } from iw_dev data.
+// phyToRadio maps Linux phy names to UCI radio section IDs; ifname pattern is only a fallback.
+function buildStaIfaceMap(iwData, phyToRadio) {
     const map = { mlo: null, legacy: {} };
-    for (const phyData of Object.values((iwData && iwData.interfaces) || {})) {
+    phyToRadio = phyToRadio || {};
+    for (const [phyName, phyData] of Object.entries((iwData && iwData.interfaces) || {})) {
         for (const [iname, idata] of Object.entries(phyData.interfaces || {})) {
             const t = (idata.type || '').toLowerCase();
             if (t !== 'managed') continue;
             if (Object.keys(idata.mld_links || {}).length > 0 || iname.startsWith('sta-mld')) {
-                map.mlo = iname;
+                if (!map.mlo) map.mlo = iname;
             } else {
-                // phyX.N-sta0 → map to radioN
-                const m = iname.match(/phy\d+\.(\d+)-sta/);
-                if (m) map.legacy[`radio${m[1]}`] = iname;
+                const rid = phyToRadio[phyName];
+                if (rid) map.legacy[rid] = iname;
+                else {
+                    const m = iname.match(/phy\d+\.(\d+)-sta/);
+                    if (m) map.legacy[`radio${m[1]}`] = iname;
+                }
             }
         }
     }
@@ -1341,19 +1699,61 @@ function classifyScanEnc(enc) {
 
 async function uplink_connect(radio_id, params) {
     const errors = [];
-    const { ssid, key, encryption, mlo, l2_method, mld_assoc_phy, mld_allowed_phy_bitmap, bssid } = params;
+    if (!params || typeof params !== 'object') return { ok: false, sid: null, errors: ['Invalid parameters'] };
+    const { ssid, mlo, mld_assoc_phy, mld_allowed_phy_bitmap, bssid } = params;
+    const key = params.key;
+    let encryption = params.encryption || 'psk2';
+    if (encryption === 'auto') encryption = key ? 'psk2' : 'none';
+    const netName = params.network || params.l2_method || 'wwan';
 
-    if (!ssid) { errors.push('ssid is required'); return { ok: false, sid: null, errors }; }
+    if (!ssid) { errors.push('SSID is required'); return { ok: false, sid: null, errors }; }
+    const se = validateSsid(ssid, 'SSID'); if (se) errors.push(se);
+    const ee = validateEncryptionValue(encryption); if (ee) errors.push(ee);
+    const ke = validateKey(encryption, key || ''); if (ke) errors.push(ke);
+    const ne = validateNetworkName(String(netName)); if (ne) errors.push(ne);
+    if (bssid) { const be = validateBssid(bssid); if (be) errors.push(be); }
+    if (!mlo && (typeof radio_id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(radio_id)))
+        errors.push('Invalid radio id');
+    if (errors.length) return { ok: false, sid: null, errors };
+
+    const allRadioIds = await radio_ids();
+    let mloRadios = mlo ? allRadioIds : [radio_id];
+    if (mlo && Array.isArray(params.radio_ids) && params.radio_ids.length) {
+        mloRadios = params.radio_ids.filter(r => typeof r === 'string' && /^[A-Za-z0-9_-]+$/.test(r));
+        if (!mloRadios.length) return { ok: false, sid: null, errors: ['No valid radios selected'] };
+    }
+    if (mlo && mloRadios.length < 2)
+        return { ok: false, sid: null, errors: ['MLO STA requires at least 2 radios'] };
+
+    const wCfgRes = await system.uci_read('wireless');
+    const wCfg = wCfgRes.ok ? (wCfgRes.data.wireless || {}) : {};
+    if (!mlo) {
+        if (!wCfg[radio_id] || wCfg[radio_id]['.type'] !== 'wifi-device')
+            return { ok: false, sid: null, errors: ['Radio not found: ' + radio_id] };
+    } else {
+        for (const rid of mloRadios) {
+            if (!wCfg[rid] || wCfg[rid]['.type'] !== 'wifi-device')
+                return { ok: false, sid: null, errors: ['Radio not found: ' + rid] };
+        }
+    }
+    const has6G = mloRadios.some(rid => inferRadioBand(wCfg[rid], rid) === '6g');
 
     const write = {
         mode:       'sta',
         ssid,
-        encryption: encryption || 'psk2',
-        network:    l2_method  || 'wwan'
+        encryption,
+        network:    netName
     };
     if (key)   write.key   = key;
     if (bssid) write.bssid = bssid;
-    if (mlo)   write.mlo   = '1';
+    if (params.wds) write.wds = '1';
+    if (params.repeater) write.repeater = '1';
+    if (mlo) write.mlo = '1';
+
+    if (encryption && WPA3_ENC.has(encryption) && !('ieee80211w' in write))
+        write.ieee80211w = '2';
+    if (encryption.indexOf('sae') === 0 && has6G)
+        write.sae_pwe = '2';
 
     if (mlo) {
         // MLO STA: mld_assoc_phy (0=2G,1=5G,2=6G) + mld_allowed_phy_bitmap mandatory (MP4.3+)
@@ -1361,45 +1761,49 @@ async function uplink_connect(radio_id, params) {
             errors.push('mld_assoc_phy is required for MLO STA (0=2G, 1=5G, 2=6G)');
             return { ok: false, sid: null, errors };
         }
-        const bitmap = mld_allowed_phy_bitmap !== undefined ? mld_allowed_phy_bitmap : 7;
-        if ((bitmap & (1 << parseInt(mld_assoc_phy))) === 0) {
+        const assocPhy = parseInt(mld_assoc_phy, 10);
+        const bitmap = mld_allowed_phy_bitmap !== undefined ? parseInt(mld_allowed_phy_bitmap, 10) : 7;
+        if (![0, 1, 2].includes(assocPhy) || isNaN(bitmap) || bitmap < 0 || bitmap > 7) {
+            errors.push('Invalid MLO link parameters');
+            return { ok: false, sid: null, errors };
+        }
+        if ((bitmap & (1 << assocPhy)) === 0) {
             errors.push('mld_assoc_phy must be included in mld_allowed_phy_bitmap');
             return { ok: false, sid: null, errors };
         }
-        write.mld_assoc_phy         = String(mld_assoc_phy);
+        write.mld_assoc_phy         = String(assocPhy);
         write.mld_allowed_phy_bitmap = String(bitmap);
-
-        if (write.encryption && WPA3_ENC.has(write.encryption) && !('ieee80211w' in write))
-            write.ieee80211w = '2';
-
-        const addRes = await system.uci_add('wireless', 'wifi-iface');
-        if (!addRes.ok) return { ok: false, sid: null, errors: ['uci_add failed'] };
-        const sid = addRes.data.section;
-
-        const wRes = await system.uci_write('wireless', sid, write);
-        if (!wRes.ok) return { ok: false, sid: null, errors: ['uci_write failed'] };
-
-        // Add all available radios for MLO STA
-        for (const rid of await radio_ids()) {
-            const lRes = await system.uci_list_add('wireless', sid, 'device', rid);
-            if (!lRes.ok) return { ok: false, sid: null, errors: [`uci_list_add failed for ${rid}`] };
-        }
-
-        return { ok: true, sid, errors: [] };
     } else {
         write.device = radio_id;
-        if (write.encryption && WPA3_ENC.has(write.encryption) && !('ieee80211w' in write))
-            write.ieee80211w = '2';
-
-        const addRes = await system.uci_add('wireless', 'wifi-iface');
-        if (!addRes.ok) return { ok: false, sid: null, errors: ['uci_add failed'] };
-        const sid = addRes.data.section;
-
-        const wRes = await system.uci_write('wireless', sid, write);
-        if (!wRes.ok) return { ok: false, sid: null, errors: ['uci_write failed'] };
-
-        return { ok: true, sid, errors: [] };
     }
+
+    const addRes = await system.uci_add('wireless', 'wifi-iface');
+    if (!addRes.ok) return { ok: false, sid: null, errors: ['uci_add failed'] };
+    const sid = addRes.data.section;
+
+    const wRes = await system.uci_write('wireless', sid, write);
+    if (!wRes.ok) {
+        await system.uci_delete('wireless', sid);
+        return { ok: false, sid: null, errors: ['uci_write failed: ' + (wRes.error || 'unknown')] };
+    }
+
+    if (mlo) {
+        for (const rid of mloRadios) {
+            const lRes = await system.uci_list_add('wireless', sid, 'device', rid);
+            if (!lRes.ok) {
+                await system.uci_delete('wireless', sid);
+                return { ok: false, sid: null, errors: [`uci_list_add failed for ${rid}`] };
+            }
+        }
+    }
+
+    const netRes = await system.uci_ensure_network_iface(netName);
+    if (!netRes.ok) {
+        await system.uci_delete('wireless', sid);
+        return { ok: false, sid: null, errors: ['Failed to configure network interface "' + netName + '"'] };
+    }
+
+    return { ok: true, sid, errors: [] };
 }
 
 async function uplink_disconnect(sid) {
@@ -1424,7 +1828,13 @@ async function uplink_get_status(ifname) {
         if (m) signal = parseInt(m[1]);
     }
 
-    const is_mlo = !!wp.ap_mld_addr;
+    const is_mlo = !!wp.ap_mld_addr || /^sta-mld/i.test(String(ifname || '')) ||
+        /Link\s+\d+\s+BSSID/i.test(linkRaw);
+    let ap_mld_addr = wp.ap_mld_addr || null;
+    if (is_mlo && !ap_mld_addr && wp.bssid) {
+        const bssRes = await system.wpa_bss(ifname, wp.bssid);
+        if (bssRes.ok) ap_mld_addr = bssRes.data.ap_mld_addr || null;
+    }
     let links = [];
     if (is_mlo) {
         links = parseStaMldLinks(linkRaw);
@@ -1452,7 +1862,7 @@ async function uplink_get_status(ifname) {
         wpa_state:       wp.wpa_state    || 'DISCONNECTED',
         ssid:            wp.ssid         || null,
         bssid:           wp.bssid        || null,
-        ap_mld_addr:     wp.ap_mld_addr  || null,
+        ap_mld_addr:     is_mlo ? ap_mld_addr : null,
         wifi_generation: wp.wifi_generation ? parseInt(wp.wifi_generation) : null,
         signal,
         tx_bitrate:      parseBitrate(linkRaw, 'tx'),
@@ -1618,24 +2028,29 @@ async function system_apply(type) {
 
     if (type === 'reboot') {
         const res = await system.system_reboot();
-        return { ok: res.ok, timeout: false };
+        return { ok: res.ok, timeout: false, errors: res.ok ? [] : [res.error || 'reboot_failed'] };
     }
 
-    await system.system_wifi_restart();
+    try {
+        const startRes = await system.system_wifi_restart();
+        if (!startRes || !startRes.ok) return { ok: false, timeout: false, errors: ['wifi_restart_failed'] };
 
-    while (Date.now() < deadline) {
-        const poll = await system_apply_poll();
-        if (poll.ok && poll.data.ready) return { ok: true, timeout: false };
-        await new Promise(r => setTimeout(r, 3000));
+        while (Date.now() < deadline) {
+            const poll = await system_apply_poll();
+            if (poll.ok && poll.data.ready) return { ok: true, timeout: false };
+            await new Promise(r => setTimeout(r, 3000));
+        }
+    } catch(e) {
+        return { ok: false, timeout: false, errors: ['exec_failed'] };
     }
 
     return { ok: false, timeout: true };
 }
 
-// Returns true when every non-disabled AP iface reports ENABLED and every non-disabled radio is up.
-// STA ifaces are not checked (connection depends on upstream availability).
-// iwRaw: raw string from iw_dev() — used to skip AP ifaces not visible in kernel
-// (e.g. radio conflicts where a STA or MLO takes the radio, legacy AP can't come up)
+// Returns true when the applied WiFi topology is up and all AP/MLD AP instances
+// report ENABLED via ubus. Non-AP modes (STA, MLO STA, mesh, adhoc, monitor) only
+// need their kernel interface to exist; link association is not required for reload
+// readiness (upstream may be unavailable).
 async function system_all_up(iwRaw) {
     const [uciRes, ubusRes] = await Promise.all([
         system.uci_read('wireless'),
@@ -1647,50 +2062,63 @@ async function system_all_up(iwRaw) {
     const ubusData = ubusRes.ok ? ubusRes.data : {};
     const ifnameMap = buildIfnameMap(ubusData);
 
-    // Build set of AP ifnames currently visible in iw dev
-    const activeAPs = new Set();
+    // Parse all active iw interfaces and their types from raw iw dev output.
+    const active = new Set();
+    const types = {};
     if (iwRaw) {
-        const lines = iwRaw.split('\n');
-        for (let i = 0; i < lines.length; i++) {
-            const im = lines[i].match(/^\s+Interface\s+(\S+)/);
-            if (!im) continue;
-            for (let j = i + 1; j < Math.min(i + 5, lines.length); j++) {
-                if (/^\s*phy#/.test(lines[j])) break;
-                if (lines[j].includes('type AP') || lines[j].includes('MLD with links')) {
-                    activeAPs.add(im[1]);
-                    break;
-                }
+        let cur = null;
+        for (const line of iwRaw.split('\n')) {
+            if (/^\s*phy#/.test(line)) { cur = null; continue; }
+            const im = line.match(/^\s+Interface\s+(\S+)/);
+            if (im) {
+                cur = im[1];
+                active.add(cur);
+                types[cur] = null;
+                continue;
             }
+            if (!cur) continue;
+            const tm = line.match(/^\s+type\s+(.+?)\s*$/);
+            if (tm) types[cur] = tm[1];
+            if (line.includes('MLD with links') && !types[cur]) types[cur] = 'AP';
         }
     }
 
-    // All non-disabled radios must be up
+    // All non-disabled radios must be up.
     for (const [id, sec] of Object.entries(wData)) {
         if (sec['.type'] !== 'wifi-device') continue;
         if (uciBool(sec.disabled)) continue;
         if (!ubusData[id] || ubusData[id].up !== true) return false;
     }
 
-    // All non-disabled AP ifaces visible in iw dev must be ENABLED
+    let nonDisabledIfaces = 0;
+    let verified = 0;
     for (const [sid, sec] of Object.entries(wData)) {
         if (sec['.type'] !== 'wifi-iface') continue;
         if (uciBool(sec.disabled)) continue;
-        if (sec.mode === 'sta') continue;
+        nonDisabledIfaces++;
 
-        const ifname = sec.ifname || ifnameMap[sid];
-        // Anonymous sections (e.g. @wifi-iface[N]) use internal UCI names in ubus but
-        // @-notation in uci -X output — the two don't match, so ifname can't be resolved
-        // until netifd assigns one at runtime. Skip rather than blocking the poll forever.
-        if (!ifname) continue;
+        const mode   = sec.mode || 'ap';
+        const ifname = sec.ifname || ifnameMap[sid] || null;
 
-        // Skip ifaces absent from iw dev — radio conflict, they can never come up
-        if (activeAPs.size > 0 && !activeAPs.has(ifname)) continue;
-
-        const hRes = await system.hostapd_ubus_stat(ifname);
-        if (!hRes.ok || hRes.data.status !== 'ENABLED') return false;
+        if (mode === 'ap') {
+            // Anonymous sections: ifname can't be resolved from uci -X until runtime.
+            if (!ifname) continue;
+            // Skip AP ifaces absent from iw dev — radio conflict, they can never come up.
+            if (active.size > 0 && !active.has(ifname)) continue;
+            const hRes = await system.hostapd_ubus_stat(ifname);
+            if (!hRes.ok || hRes.data.status !== 'ENABLED') return false;
+            verified++;
+        } else {
+            // STA / MLO STA / mesh / adhoc / monitor: ensure kernel interface exists.
+            if (!ifname) continue;
+            if (!active.has(ifname)) return false;
+            verified++;
+        }
     }
 
-    return true;
+    if (nonDisabledIfaces === 0) return true;
+    if (active.size === 0) return false;
+    return verified > 0;
 }
 
 async function system_apply_poll() {
@@ -1701,27 +2129,19 @@ async function system_apply_poll() {
     if (!iwRes.ok) return l2ok({ phase: 'resetting', elapsed_s, ready: false, all_up: false });
 
     const raw      = iwRes.data.raw || '';
+    const hasIface = /^\s+Interface\s+\S+/m.test(raw);
     const hasAnyAP = raw.includes('type AP');
     const hasMld   = raw.includes('MLD with links');
 
-    // Phase: UI feedback only — tracks visible progress
-    let phase = 'resetting';
-    if (hasAnyAP) {
-        if (hasMld) {
-            let phy = 'phy0';
-            const pm = raw.match(/(phy\d+)\.\d+-ap/);
-            if (pm) phy = pm[1];
-            const hRes = await system.ubus_hostapd_legacy_status(phy, 0);
-            phase = (hRes.ok && hRes.data.status === 'ENABLED') ? 'ready' : 'mld_setup';
-        } else {
-            phase = 'starting';
-        }
-    }
+    // Phase: UI feedback only — tracks visible progress.
+    let phase = hasIface ? 'starting' : 'resetting';
+    if (hasAnyAP && hasMld) phase = 'mld_setup';
 
-    // all_up: definitive — every visible AP iface must be ENABLED
-    const all_up = hasAnyAP ? await system_all_up(raw) : false;
+    // all_up is definitive for every configured interface/radio.
+    const all_up = hasIface ? await system_all_up(raw) : false;
+    if (all_up) phase = 'ready';
 
-    return l2ok({ phase: all_up ? 'ready' : phase, elapsed_s, ready: all_up, all_up });
+    return l2ok({ phase, elapsed_s, ready: all_up, all_up });
 }
 
 async function system_get_logs() {
@@ -1745,6 +2165,10 @@ async function relayd_setup(uplink_net, local_net) {
 
 async function relayd_remove() {
     return system.relayd_remove();
+}
+
+async function uci_configure_network_iface(name, opts) {
+    return system.uci_configure_network_iface(name, opts);
 }
 
 async function fw_wan_add_network(name) {
@@ -1832,6 +2256,7 @@ const Wireless = {
     system_get_info, system_apply, system_apply_poll, system_all_up, system_get_logs, system_clear_logs, system_get_txpower_info,
     // relayd
     relayd_setup, relayd_remove, relayd_get, fw_wan_add_network, repeater_fw_remove,
+    uci_configure_network_iface,
     // passthrough
     iface_stats:      system.iface_stats,
     wireless_backup:  system.wireless_backup,

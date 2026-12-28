@@ -24,6 +24,9 @@
                 "/proc/version": [
                     "read"
                 ],
+                "/etc/config/wireless": [
+                    "read"
+                ],
                 "/sbin/uci": [
                     "exec"
                 ],
@@ -104,6 +107,12 @@
                 ],
                 "/bin/sh": [
                     "exec"
+                ],
+                "/bin/cat": [
+                    "exec"
+                ],
+                "/etc/config/wireless": [
+                    "write"
                 ]
             },
             "ubus": {

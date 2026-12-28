@@ -78,7 +78,10 @@ async function scan(radio_id) {
 // The view polls system_apply_poll() independently for progress.
 // Returns immediately so the view can start showing the progress bar.
 function start_apply(type) {
-    wireless.system_apply(type); // intentionally not awaited
+    // Return the promise so callers can attach a catch handler; applyFlow polls independently.
+    return wireless.system_apply(type).catch(function(e) {
+        return { ok: false, timeout: false, errors: [String(e && e.message || e)] };
+    });
 }
 
 // Poll current restart phase (called by view every 3s during progress).
@@ -105,9 +108,9 @@ async function wizard_ap(radio_id, params) {
     });
 
     const res = await wireless.iface_add(radio_id, 'ap', write);
-    if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [] };
+    if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [], warnings: res.warnings || [] };
 
-    return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
+    return { ok: true, sid: res.sid, restartRequired: isMloRadio ? 'reboot' : 'wifi', errors: [], warnings: res.warnings || [] };
 }
 
 // Wizard: MLO setup (multi-radio AP).
@@ -120,7 +123,7 @@ async function wizard_mlo(radio_ids, params) {
     const res = await wireless.mld_add(radio_ids, write);
     if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [] };
 
-    return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
+    return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [], warnings: res.warnings || [] };
 }
 
 // Wizard: Connect as STA (uplink) on a single radio or MLO.
@@ -131,19 +134,46 @@ async function wizard_sta(radio_id, params) {
     const isMlo = params.mlo === '1' || params.mlo === true;
     const enc  = params.encryption || (isMlo ? 'sae' : 'psk2');
 
+    const ipMode = params.ip_mode || 'dhcp';
+    const netName = params.network || 'wwan';
+
+    async function applyStaticIp(sid, warnings) {
+        if (ipMode !== 'static') return { ok: true, warnings };
+        const ipRes = await wireless.uci_configure_network_iface(netName, {
+            mode: 'static',
+            ipaddr: params.ipaddr,
+            netmask: params.netmask,
+            gateway: params.gateway,
+            dns: params.dns
+        });
+        if (!ipRes.ok) {
+            await wireless.iface_remove(sid);
+            return { ok: false, errors: ['Failed to configure static IP: ' + (ipRes.error || 'unknown')], warnings };
+        }
+        return { ok: true, warnings };
+    }
+
     if (isMlo) {
         // MLO STA: multi-radio, mld_assoc_band mandatory
-        const mloParams = Object.assign({}, params, { encryption: enc, mlo: true });
+        const mloParams = Object.assign({}, params, { encryption: enc, mlo: true, network: netName });
+        delete mloParams.ip_mode; delete mloParams.ipaddr; delete mloParams.netmask;
+        delete mloParams.gateway; delete mloParams.dns;
         const res = await wireless.uplink_connect(radio_id, mloParams);
-        if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [] };
-        return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
+        if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [], warnings: res.warnings || [] };
+        const ipRes = await applyStaticIp(res.sid, res.warnings || []);
+        if (!ipRes.ok) return { ok: false, sid: null, restartRequired: 'none', errors: ipRes.errors, warnings: ipRes.warnings };
+        return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [], warnings: ipRes.warnings };
     }
 
     // Legacy STA: single-radio
-    const write = Object.assign({ encryption: enc, network: params.network || 'wwan' }, params);
+    const write = Object.assign({}, params, { encryption: enc, network: netName });
+    delete write.ip_mode; delete write.ipaddr; delete write.netmask;
+    delete write.gateway; delete write.dns;
     const res = await wireless.iface_add(radio_id, 'sta', write);
-    if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [] };
-    return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
+    if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [], warnings: res.warnings || [] };
+    const ipRes = await applyStaticIp(res.sid, res.warnings || []);
+    if (!ipRes.ok) return { ok: false, sid: null, restartRequired: 'none', errors: ipRes.errors, warnings: ipRes.warnings };
+    return { ok: true, sid: res.sid, restartRequired: 'wifi', errors: [], warnings: ipRes.warnings };
 }
 
 // Wizard: create a single wireless interface in any supported radio mode.
@@ -180,26 +210,29 @@ async function wizard_iface(radio_id, mode, params) {
     }
 
     const res = await wireless.iface_add(radio_id, mode, write);
-    if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [] };
-    return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
+    if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [], warnings: res.warnings || [] };
+    return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [], warnings: res.warnings || [] };
 }
 
 // Wizard: relayd bridge (STA uplink on wwan, relay_bridge bridges wwan↔lan).
 async function wizard_relayd(radio_id, params) {
     const enc   = params.encryption || 'none';
-    const write = Object.assign({}, params, { encryption: enc, network: 'relayd_up' });
+    const uplinkNet = params.network || 'relayd_up';
+    const localNet  = params.local_network || 'lan';
+    const write = Object.assign({}, params, { encryption: enc, network: uplinkNet });
     delete write.wds;
+    delete write.local_network;
 
     const staRes = await wireless.iface_add(radio_id, 'sta', write);
-    if (!staRes.ok) return { ok: false, sid: null, restartRequired: 'none', errors: staRes.errors || [] };
+    if (!staRes.ok) return { ok: false, sid: null, restartRequired: 'none', errors: staRes.errors || [], warnings: staRes.warnings || [] };
 
-    const relRes = await wireless.relayd_setup('relayd_up', 'lan');
+    const relRes = await wireless.relayd_setup(uplinkNet, localNet);
     if (!relRes.ok) {
         await wireless.iface_remove(staRes.sid);
-        return { ok: false, sid: null, restartRequired: 'none', errors: ['relayd_setup failed'] };
+        return { ok: false, sid: null, restartRequired: 'none', errors: ['relayd_setup failed: ' + (relRes.error || 'unknown')] };
     }
 
-    return { ok: true, sid: staRes.sid, restartRequired: 'reboot', errors: [] };
+    return { ok: true, sid: staRes.sid, restartRequired: 'reboot', errors: [], warnings: staRes.warnings || [] };
 }
 
 // Wizard: Repeater (STA uplink + local AP on separate radio).
@@ -219,14 +252,23 @@ async function wizard_repeater(uplink_radio_id, ap_radio_id, uplink_params, ap_p
     const apWrite = Object.assign({ encryption: apEnc, network: 'lan', repeater: '1' }, ap_params);
 
     const apRes = await wireless.iface_add(ap_radio_id, 'ap', apWrite);
-    if (!apRes.ok) return { ok: false, sta_sid: staRes.sid, ap_sid: null,
-        restartRequired: 'none', errors: apRes.errors || [] };
+    if (!apRes.ok) {
+        await wireless.iface_remove(staRes.sid);
+        return { ok: false, sta_sid: null, ap_sid: null,
+            restartRequired: 'none', errors: apRes.errors || [] };
+    }
 
     // Add wwan to firewall wan zone so masquerade applies (L3 NAT for repeater clients)
-    await wireless.fw_wan_add_network('wwan');
+    const fwRes = await wireless.fw_wan_add_network('wwan');
+    if (!fwRes || !fwRes.ok) {
+        await wireless.iface_remove(apRes.sid);
+        await wireless.iface_remove(staRes.sid);
+        return { ok: false, sta_sid: null, ap_sid: null, restartRequired: 'none',
+            errors: ['Failed to add wwan to firewall WAN zone: ' + ((fwRes && fwRes.error) || 'unknown')] };
+    }
 
     return { ok: true, sta_sid: staRes.sid, ap_sid: apRes.sid,
-        restartRequired: 'reboot', errors: [] };
+        restartRequired: 'wifi', errors: [], warnings: (staRes.warnings || []).concat(apRes.warnings || []) };
 }
 
 // Wizard: Country / Regulatory change.
@@ -234,15 +276,30 @@ async function wizard_repeater(uplink_radio_id, ap_radio_id, uplink_params, ap_p
 // that is managed exclusively by system_set_txpower_mode.
 // Returns { ok, restartRequired, errors }.
 async function wizard_country(country) {
-    const errors = [];
+    const errors = [], warnings = [];
+    if (!/^[A-Z0-9]{2}$/.test(String(country || '')))
+        return { ok: false, restartRequired: 'none', errors: ['Invalid country code'], warnings };
 
-    for (const rid of await wireless.radio_ids()) {
+    const ids = await wireless.radio_ids();
+    const prevRes = await wireless.uci_read('wireless');
+    const wData = prevRes.ok ? (prevRes.data.wireless || {}) : {};
+    const changed = [];
+    for (const rid of ids) {
+        const oldCountry = wData[rid] && wData[rid].country ? wData[rid].country : null;
         const res = await wireless.radio_set(rid, { country });
-        if (!res.ok) { errors.push(...(res.errors || ['radio_set failed: ' + rid])); break; }
+        if (!res.ok) {
+            errors.push(...(res.errors || ['radio_set failed: ' + rid]));
+            for (const c of changed.reverse()) {
+                if (c.old) await wireless.radio_set(c.rid, { country: c.old });
+            }
+            break;
+        }
+        warnings.push(...(res.warnings || []));
+        changed.push({ rid, old: oldCountry });
     }
-    if (errors.length) return { ok: false, restartRequired: 'none', errors };
+    if (errors.length) return { ok: false, restartRequired: 'none', errors, warnings };
 
-    return { ok: true, restartRequired: 'reboot', errors: [] };
+    return { ok: true, restartRequired: 'reboot', errors: [], warnings };
 }
 
 // --- STEERD ---
