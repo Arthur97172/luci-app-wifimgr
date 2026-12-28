@@ -18,13 +18,14 @@ var BANDS = {
 };
 
 var ENC_LABEL = {
-    'none':      'Open',
-    'psk':       'WPA',
-    'psk2':      'WPA2',
-    'psk-mixed': 'WPA/WPA2',
-    'sae':       'WPA3',
-    'sae-mixed': 'WPA2/WPA3',
-    'owe':       'OWE (open secure)'
+    'none':       'Open',
+    'psk':        'WPA',
+    'psk2':       'WPA2',
+    'psk-mixed':  'WPA/WPA2',
+    'sae':        'WPA3',
+    'sae-mixed':  'WPA2/WPA3',
+    'sae-compat': 'WPA2/WPA3 compat',
+    'owe':        'OWE (open secure)'
 };
 
 // ── MODE ──────────────────────────────────────────────────────────────────────
@@ -266,10 +267,61 @@ function widthOptionsFor(rid) {
     return [['auto','auto'],['20','20 MHz'],['40','40 MHz'],['80','80 MHz'],['160','160 MHz']];
 }
 
-function encOptionsFor(rid) {
-    var b = radioBandKey(rid);
-    if (b === '6g') return [['sae','WPA3'],['owe','OWE (open secure)']];
-    return [['sae-mixed','WPA2/WPA3'],['sae','WPA3'],['psk2','WPA2'],['none','Open']];
+// Probe hostapd / wpa_supplicant capabilities through LuCI's system feature API.
+// Unknown sub-features default to the caller's fallback (true for legacy modes,
+// false for OWE) so the dropdown stays useful on older LuCI versions.
+function secFeature(component, name, fallback) {
+    try {
+        if (typeof L !== 'undefined' && L && typeof L.hasSystemFeature === 'function') {
+            var v = name ? L.hasSystemFeature(component, name)
+                         : L.hasSystemFeature(component);
+            if (v !== null && v !== undefined) return !!v;
+        }
+    } catch (e) {}
+    return fallback !== false;
+}
+
+// Build security-mode options matching what the current router actually supports.
+// role: 'ap' (hostapd) or 'sta' (wpa_supplicant); rid selects the radio band.
+// opts.force6g restricts options for an MLO/STA profile with a 6 GHz link.
+function encOptionsFor(rid, role, current, opts) {
+    opts = opts || {};
+    var band = opts.force6g ? '6g' : radioBandKey(rid);
+    var isSta = role === 'sta';
+    var comp = isSta ? 'wpasupplicant' : 'hostapd';
+
+    var hasBase = secFeature(comp, null, true);
+    var hasSae = secFeature(comp, 'sae', true);
+    var hasOwe = secFeature(comp, 'owe', false);
+    var hasSaeCompat = !isSta && hasSae && secFeature(comp, 'sae_compat', true);
+
+    var entries = [];
+    if (hasBase) {
+        if (band !== '6g')
+            entries.push({ id: 'psk2', label: 'WPA2-PSK', level: 'strong security', weight: 35 });
+        if (hasSae)
+            entries.push({ id: 'sae', label: 'WPA3-SAE', level: 'strong security', weight: 31 });
+        if (hasSae && band !== '6g')
+            entries.push({ id: 'sae-mixed', label: 'WPA2-PSK/WPA3-SAE Mixed Mode', level: 'strong security', weight: 30 });
+        if (hasSaeCompat && band !== '6g')
+            entries.push({ id: 'sae-compat', label: 'WPA2-PSK/WPA3-SAE Compatibility Mode', level: 'strong security', weight: 30 });
+        if (band !== '6g') {
+            entries.push({ id: 'psk-mixed', label: 'WPA-PSK/WPA2-PSK Mixed Mode', level: 'medium security', weight: 22 });
+            entries.push({ id: 'psk', label: 'WPA-PSK', level: 'weak security', weight: 12 });
+        }
+    }
+    if (hasOwe)
+        entries.push({ id: 'owe', label: 'OWE', level: 'open network', weight: 1 });
+    if (band !== '6g')
+        entries.push({ id: 'none', label: 'No Encryption', level: 'open network', weight: 0 });
+
+    entries.sort(function(a, b) { return b.weight - a.weight; });
+    var out = entries.map(function(e) {
+        return [e.id, tr(e.label) + ' (' + tr(e.level) + ')'];
+    });
+    if (current && !out.some(function(o) { return o[0] === current; }))
+        out.push([current, ENC_LABEL[current] || current]);
+    return out;
 }
 
 // ── DOM HELPERS ───────────────────────────────────────────────────────────────
@@ -692,7 +744,7 @@ function inputField(value, placeholder, type) {
     });
 }
 
-function pwdWrap(input) {
+function pwdWrap(input, short) {
     input.type = 'password';
     var visible = false;
     var toggle = node('button', {
@@ -704,7 +756,11 @@ function pwdWrap(input) {
         input.type = visible ? 'text' : 'password';
         toggle.textContent = tr(visible ? 'Hide' : 'Show');
     };
-    input.style.flex = '1';
+    if (short) {
+        input.classList.add('wm-input-short');
+    } else {
+        input.style.flex = '1';
+    }
     input.style.minWidth = '0';
     return node('div', { 'class': 'wm-pwd-wrap' }, input, toggle);
 }
@@ -2288,12 +2344,18 @@ function netRow(type, iface, data, cliCount, country, isLast) {
     function buildEditForm() {
         // Field definitions — add new editable fields here (one line each).
         // types: text | number | password | select | checkbox
+        function has6gLink(list) {
+            return (list || []).some(function(rid) { return radioBandKey(rid) === '6g'; });
+        }
         var defs;
         if (is_mld) {
+            var mldRole   = iface.mode === 'sta' ? 'sta' : 'ap';
+            var mldRadio  = rids.length ? rids[0] : radioForBandKey('5g');
+            var mldOpts   = encOptionsFor(mldRadio, mldRole, enc, { force6g: has6gLink(rids) });
             defs = [
-                { label: 'SSID',             key: 'ssid',       type: 'text',     val: ssid },
-                { label: 'Password',         key: 'key',        type: 'password', val: iface.key || '' },
-                { label: 'Security',         key: 'encryption', type: 'select',   opts: [['sae','WPA3'],['sae-mixed','WPA2/WPA3'],['owe','OWE']], val: enc },
+                { label: 'SSID',             key: 'ssid',       type: 'text',     val: ssid, short: true },
+                { label: 'Password',         key: 'key',        type: 'password', val: iface.key || '', short: true },
+                { label: 'Security',         key: 'encryption', type: 'select',   opts: mldOpts, val: enc },
                 { label: 'Network',          key: 'network',    type: 'network',  val: iface.network || 'lan' },
                 { label: 'Client isolation', key: 'isolate',    type: 'checkbox', val: iface.isolate },
             ];
@@ -2307,23 +2369,43 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                     ? [['EHT160','160 MHz'],['EHT80','80 MHz'],['EHT40','40 MHz'],['EHT20','20 MHz'],['VHT160','160 MHz (VHT)']]
                     : [['EHT40','40 MHz'],['EHT20','20 MHz'],['HT40+','HT40+'],['HT40-','HT40-'],['HT20','20 MHz (HT)']];
             var apChVal = apRadio ? (apRadio.channel === 'auto' || apRadio.channel == null ? 'auto' : String(apRadio.channel)) : 'auto';
-            var apChIn  = inputField(apChVal, 'auto or number');
+            var apChOpts = channelOptionsFor(apBand);
+            if (apChVal !== 'auto' && !apChOpts.some(function(o) { return o[0] === apChVal; }))
+                apChOpts.push([apChVal, apChVal]);
+            var apChSel = selectEl(apChOpts, apChVal);
+            apChSel.classList.add('wm-radio-select');
             var apHtIn  = selectEl(apHtOpts, apRadio ? apRadio.htmode : null);
+            apHtIn.classList.add('wm-radio-select');
+            if (apRadio) {
+                (function() {
+                    var rid = apBand, country = radioCountryFor(apBand);
+                    loadChannelsForRadio(rid, country, function(list) {
+                        var cur = apChSel.value || apChVal;
+                        var opts = (list && list.length)
+                            ? channelOptsFromList(rid, list, cur)
+                            : fallbackChannelOptions(rid, cur);
+                        applySelectOptions(apChSel, opts, cur);
+                    });
+                })();
+            }
             defs = [
-                { label: 'SSID',             key: 'ssid',      type: 'text',     val: ssid },
-                { label: 'Password',         key: 'key',       type: 'password', val: iface.key || '' },
-                { label: 'Security',         key: 'encryption',type: 'select',   opts: encOptionsFor(apBand), val: enc },
+                { label: 'SSID',             key: 'ssid',      type: 'text',     val: ssid, short: true },
+                { label: 'Password',         key: 'key',       type: 'password', val: iface.key || '', short: true },
+                { label: 'Security',         key: 'encryption',type: 'select',   opts: encOptionsFor(apBand, 'ap', enc), val: enc },
                 { label: 'Network',          key: 'network',   type: 'network',  val: iface.network || 'lan' },
-                { label: 'Max stations',     key: 'maxassoc',  type: 'number',   val: iface.maxassoc != null ? String(iface.maxassoc) : '', placeholder: 'unlimited' },
+                { label: 'Max stations',     key: 'maxassoc',  type: 'number',   val: iface.maxassoc != null ? String(iface.maxassoc) : '', placeholder: 'unlimited', short: true },
                 { label: 'Hidden SSID',      key: 'hidden',    type: 'checkbox', val: iface.hidden },
                 { label: 'Client isolation', key: 'isolate',   type: 'checkbox', val: iface.isolate },
                 { label: 'WDS bridge',       key: 'wds',       type: 'checkbox', val: iface.wds },
             ];
         } else {
+            var staRole  = 'sta';
+            var staRadio = rids.length ? rids[0] : radioForBandKey('5g');
+            var staOpts  = encOptionsFor(staRadio, staRole, enc, { force6g: has6gLink(rids) });
             defs = [
-                { label: 'SSID',     key: 'ssid',       type: 'text',     val: ssid },
-                { label: 'Password', key: 'key',        type: 'password', val: iface.key || '' },
-                { label: 'Security', key: 'encryption', type: 'select',   opts: [['psk2','WPA2'],['sae-mixed','WPA2/WPA3'],['sae','WPA3'],['none','Open']], val: enc },
+                { label: 'SSID',     key: 'ssid',       type: 'text',     val: ssid, short: true },
+                { label: 'Password', key: 'key',        type: 'password', val: iface.key || '', short: true },
+                { label: 'Security', key: 'encryption', type: 'select',   opts: staOpts, val: enc },
                 { label: 'Network',  key: 'network',    type: 'network',  val: iface.network || 'wwan', forSTA: true },
             ];
         }
@@ -2338,14 +2420,19 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             else if (d.type === 'checkbox') ctrl = checkbox(!!d.val);
             else if (d.type === 'network')  ctrl = networkSel(d.val, d.forSTA);
             ctrls[d.key] = ctrl;
-            b.appendChild(d.type === 'password' ? formRow(d.label, pwdWrap(ctrl)) : formRow(d.label, ctrl));
+            if (d.type === 'password') {
+                b.appendChild(formRow(d.label, pwdWrap(ctrl, !!d.short)));
+            } else {
+                if (d.short && ctrl.classList) ctrl.classList.add('wm-input-short');
+                b.appendChild(formRow(d.label, ctrl));
+            }
         });
 
         // Radio-level controls for AP mode
         if (iface.mode === 'ap' && apRadio) {
             b.appendChild(node('div', { style: 'border-top:1px solid var(--wm-border);margin:10px 0 6px' }));
             var apChWrap = node('div', {});
-            apChWrap.appendChild(apChIn);
+            apChWrap.appendChild(apChSel);
             if (apBandKey === '5g') apChWrap.appendChild(sp('DFS (CAC ~60s): 52–144', 'display:block;color:var(--wm-muted);font-size:11px;margin-top:3px'));
             b.appendChild(formRow('Channel', apChWrap));
             b.appendChild(formRow('Channel width', apHtIn));
@@ -2364,7 +2451,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             applyFlow(applyDiv, function() {
                 var ifaceProm = is_mld ? wireless.mld_set(sid, p) : wireless.iface_set(sid, p);
                 if (iface.mode === 'ap' && apRadio) {
-                    var rp = { channel: apChIn.value.trim() || 'auto', htmode: apHtIn.value };
+                    var rp = { channel: apChSel.value || 'auto', htmode: apHtIn.value };
                     return wireless.radio_set(apRadio.id, rp).then(function(rr) {
                         if (!rr.ok) return Object.assign({ restartRequired: 'none' }, rr);
                         return ifaceProm.then(function(r) { return Object.assign({ restartRequired: r.ok ? 'reboot' : 'none' }, r); });

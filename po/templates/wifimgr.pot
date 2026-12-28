@@ -998,6 +998,9 @@ msgstr ""
 msgid "No"
 msgstr ""
 
+msgid "No Encryption"
+msgstr ""
+
 msgid "No MLO clients connected."
 msgstr ""
 
@@ -1685,6 +1688,9 @@ msgstr ""
 msgid "maxassoc"
 msgstr ""
 
+msgid "medium security"
+msgstr ""
+
 msgid "min %s · avg %s · max %s dBm"
 msgstr ""
 
@@ -1712,6 +1718,9 @@ msgstr ""
 msgid "open"
 msgstr ""
 
+msgid "open network"
+msgstr ""
+
 msgid "package on this router (apk add relayd)."
 msgstr ""
 
@@ -1733,7 +1742,13 @@ msgstr ""
 msgid "stopped"
 msgstr ""
 
+msgid "strong security"
+msgstr ""
+
 msgid "suppressed"
+msgstr ""
+
+msgid "weak security"
 msgstr ""
 
 msgid "wwan (uplink)"

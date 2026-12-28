@@ -998,6 +998,9 @@ msgstr "纽埃"
 msgid "No"
 msgstr "否"
 
+msgid "No Encryption"
+msgstr "无加密"
+
 msgid "No MLO clients connected."
 msgstr "暂无已连接的 MLO 客户端。"
 
@@ -1685,6 +1688,9 @@ msgstr "空闲"
 msgid "maxassoc"
 msgstr "maxassoc"
 
+msgid "medium security"
+msgstr "中等安全性"
+
 msgid "min %s · avg %s · max %s dBm"
 msgstr "最小 %s · 平均 %s · 最大 %s dBm"
 
@@ -1712,6 +1718,9 @@ msgstr "不支持"
 msgid "open"
 msgstr "开放"
 
+msgid "open network"
+msgstr "开放网络"
+
 msgid "package on this router (apk add relayd)."
 msgstr "软件包（apk add relayd）。"
 
@@ -1733,8 +1742,14 @@ msgstr "运行中 — PID %s"
 msgid "stopped"
 msgstr "已停止"
 
+msgid "strong security"
+msgstr "强安全性"
+
 msgid "suppressed"
 msgstr "已抑制"
+
+msgid "weak security"
+msgstr "弱安全性"
 
 msgid "wwan (uplink)"
 msgstr "wwan（上行）"
