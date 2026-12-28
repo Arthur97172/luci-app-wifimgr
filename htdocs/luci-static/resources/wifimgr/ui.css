@@ -1356,8 +1356,14 @@
 }
 
 .wm-update-status {
+	display: block;
+	margin-top: 0.45rem;
 	color: var(--wm-muted);
 	font-size: 12px;
+}
+
+.wm-update-status:empty {
+	display: none;
 }
 
 .wm-diag-fw {

@@ -1910,9 +1910,6 @@ msgstr ""
 msgid "Install update"
 msgstr ""
 
-msgid "Reinstall"
-msgstr ""
-
 msgid "Checking for update…"
 msgstr ""
 
@@ -1929,9 +1926,6 @@ msgid "Update installed — reloading…"
 msgstr ""
 
 msgid "Current version is newer than latest release. Downgrade and reinstall?"
-msgstr ""
-
-msgid "Reinstall complete — reloading…"
 msgstr ""
 
 msgid "Unable to reach GitHub"

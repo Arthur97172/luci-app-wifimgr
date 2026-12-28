@@ -3344,7 +3344,7 @@ function renderRadios(data) {
 
             // ── Channel Advisor ────────────────────────────────────────────
             var advResult = node('div', { style: 'margin-top:4px;min-height:18px' });
-            var advBtn = btnSecondary('Scan channels', function() {
+            var advBtn = btn('Scan channels', null, function() {
                 advBtn.disabled = true;
                 advBtn.textContent = tr('Scanning…');
                 wireless.uplink_scan(r.id).then(function(res) {
@@ -3546,18 +3546,13 @@ function renderLuciUpdateCard() {
 
     var checkBtn = btn('Check update', null, null);
     var installBtn = btn('Install update', null, null);
-    var reinstallBtn = btn('Reinstall', 'var(--wm-warn)', null);
     checkBtn.classList.add('wm-update-btn-check');
     installBtn.classList.add('wm-update-btn-install');
-    reinstallBtn.classList.add('wm-update-btn-reinstall');
 
     function syncButtons() {
         var busy = !!st.busy;
         checkBtn.disabled = busy;
-        reinstallBtn.disabled = busy;
-        var hasNewer = st.checked && st.latest &&
-            (compareUpdateVersion(st.latest, WIFIMGR_VERSION) > 0);
-        installBtn.disabled = busy || !hasNewer;
+        installBtn.disabled = busy || !st.checked || !st.latest;
     }
     function setStatus(text) {
         st.status = text ? tr(text) : '';
@@ -3600,12 +3595,32 @@ function renderLuciUpdateCard() {
         });
     };
 
-    installBtn.onclick = function() {
-        if (st.busy || installBtn.disabled) return;
+    function startInstall(allowDowngrade) {
+        if (st.busy) return;
+        var hasNewer = st.checked && st.latest &&
+            (compareUpdateVersion(st.latest, WIFIMGR_VERSION) > 0);
         st.busy = true;
         setStatus('Updating…');
         syncButtons();
-        wireless.update_install(WIFIMGR_VERSION).then(function(res) {
+        var task = hasNewer
+            ? wireless.update_install(WIFIMGR_VERSION)
+            : wireless.update_reinstall(WIFIMGR_VERSION, !!allowDowngrade);
+        task.then(function(res) {
+            if (!hasNewer && res && !res.ok && res.error === 'downgrade_required') {
+                st.busy = false;
+                if (res.latest) {
+                    st.checked = true;
+                    st.latest = res.latest;
+                    latestEl.textContent = res.latest;
+                }
+                syncButtons();
+                if (confirm(tr('Current version is newer than latest release. Downgrade and reinstall?'))) {
+                    startInstall(true);
+                } else {
+                    setStatus('');
+                }
+                return;
+            }
             if (!res || !res.ok) {
                 st.busy = false;
                 setStatus(tfmt('Error: %s', luciUpdateErrorText(res && res.error, res && res.detail)));
@@ -3621,46 +3636,11 @@ function renderLuciUpdateCard() {
             setStatus(tfmt('Error: %s', luciUpdateErrorText('exec_failed')));
             syncButtons();
         });
-    };
-
-    function startReinstall(allowDowngrade) {
-        if (st.busy) return;
-        st.busy = true;
-        setStatus('Updating…');
-        syncButtons();
-        wireless.update_reinstall(WIFIMGR_VERSION, !!allowDowngrade).then(function(res) {
-            if (res && !res.ok && res.error === 'downgrade_required') {
-                st.busy = false;
-                if (res.latest) {
-                    st.checked = true;
-                    st.latest = res.latest;
-                    latestEl.textContent = res.latest;
-                }
-                syncButtons();
-                if (confirm(tr('Current version is newer than latest release. Downgrade and reinstall?'))) {
-                    startReinstall(true);
-                } else {
-                    setStatus('');
-                }
-                return;
-            }
-            if (!res || !res.ok) {
-                st.busy = false;
-                setStatus(tfmt('Error: %s', luciUpdateErrorText(res && res.error, res && res.detail)));
-                syncButtons();
-                return;
-            }
-            setStatus('Reinstall complete — reloading…');
-            setTimeout(function() {
-                try { window.location.reload(); } catch (e) {}
-            }, 1200);
-        }).catch(function() {
-            st.busy = false;
-            setStatus(tfmt('Error: %s', luciUpdateErrorText('exec_failed')));
-            syncButtons();
-        });
     }
-    reinstallBtn.onclick = function() { startReinstall(false); };
+    installBtn.onclick = function() {
+        if (st.busy || installBtn.disabled) return;
+        startInstall(false);
+    };
 
     syncButtons();
 
@@ -3677,7 +3657,8 @@ function renderLuciUpdateCard() {
         spClass('LUCI UPDATE', 'wm-card-title'),
         meta,
         node('div', { 'class': 'wm-update-actions' },
-            checkBtn, installBtn, reinstallBtn, statusEl)
+            checkBtn, installBtn),
+        statusEl
     );
 }
 
