@@ -1298,11 +1298,11 @@
 
 .wm-card-title {
 	display: block;
-	color: var(--wm-muted);
+	color: var(--wm-accent);
 	font-family: inherit;
-	font-size: 0.7rem;
+	font-size: 0.85rem;
 	font-weight: 700;
-	letter-spacing: 0.06em;
+	letter-spacing: 0;
 	line-height: 1.3;
 	margin-bottom: 0.7rem;
 }
@@ -1497,9 +1497,25 @@
 	padding-top: 0.4rem;
 }
 
-.wm-radio-select {
+.wm-radio-select,
+.wm-input.wm-radio-select {
 	width: 10rem;
 	max-width: 100%;
+}
+
+.wm-radio-disabled-row {
+	background: var(--wm-warn-soft);
+	box-shadow: inset 0 0 0 1px var(--wm-warn-border);
+	border-radius: 4px;
+	margin-left: -0.4rem;
+	margin-right: -0.4rem;
+	padding: 0.4rem;
+	margin-bottom: 0.5rem;
+}
+
+.wm-radio-disabled-row .wm-form-label {
+	color: var(--wm-danger-border);
+	font-size: 0.75rem;
 }
 
 .wm-channel-row {
@@ -1674,6 +1690,17 @@
 .wm-chevron.is-open .wm-icon,
 .wm-status-details[open] .wm-status-chevron .wm-icon {
 	transform: rotate(180deg);
+}
+
+.wm-chevron-minus.is-open .wm-icon {
+	display: none;
+}
+
+.wm-chevron-minus.is-open::after {
+	content: '−';
+	font-size: 1rem;
+	font-weight: 700;
+	line-height: 1;
 }
 
 .wm-collapsible-hdr:hover .wm-chevron,

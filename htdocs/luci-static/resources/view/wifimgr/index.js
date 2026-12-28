@@ -827,9 +827,10 @@ function successBadge(msg) {
     return el;
 }
 
-function collapsible(key, headerEl, bodyFn, defaultOpen) {
+function collapsible(key, headerEl, bodyFn, defaultOpen, opts) {
     var open = colGet(key, defaultOpen);
     var chevron = chevronEl(open ? 'is-open' : '');
+    if (opts && opts.collapseMinus) chevron.classList.add('wm-chevron-minus');
     var body = node('div', { style: 'margin-top:10px' });
     if (open) body.appendChild(bodyFn());
 
@@ -2969,6 +2970,7 @@ function renderRadios(data) {
         var lpiPsdIn  = rb === '6g' ? checkbox(r.lpi_psd)         : null;
         var lpiEnhIn  = rb === '6g' ? checkbox(r.lpi_bcn_enhance) : null;
         var lpiSkuIn  = (rb === '6g' && isMt76) ? inputField(r.lpi_sku_idx != null ? String(r.lpi_sku_idx) : '', '0–255') : null;
+        if (lpiSkuIn) lpiSkuIn.classList.add('wm-radio-select');
         // Advanced radio params
         var twtIn     = checkbox(r.he_twt_responder);
         var legIn     = rb === '2g' ? checkbox(r.legacy_rates) : null;
@@ -3167,10 +3169,9 @@ function renderRadios(data) {
                 b.appendChild(formRow('Preamble Puncturing', ppModeIn));
                 b.appendChild(ppBitmapWrap);
             }
-            b.appendChild(node('div', { style: 'background:var(--wm-warn-soft);border:1px solid var(--wm-warn-border);border-radius:4px;padding:6px 10px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between' },
-                sp('Disabled', 'color:var(--wm-danger-border);font-size:12px'),
-                disIn
-            ));
+            var disRow = formRow('Disabled', disIn);
+            disRow.classList.add('wm-radio-disabled-row');
+            b.appendChild(disRow);
             b.appendChild(node('div', { 'class': 'wm-actions' },
                 btn('Apply', null, function() {
                     if (disIn.checked && !r.disabled) {
@@ -3212,7 +3213,7 @@ function renderRadios(data) {
             tpEl
         );
 
-        el.appendChild(card(collapsible('radio_' + r.id, hdrEl, bodyFn, true)));
+        el.appendChild(card(collapsible('radio_' + r.id, hdrEl, bodyFn, true, { collapseMinus: true })));
     });
 
     return el;
@@ -3230,6 +3231,7 @@ function renderDiagnostics(diag) {
 
     var sysinfo = diag.sysinfo || (_data && _data.sysinfo) || {};
     var radios  = (_data && _data.radios)  || [];
+    var meshes  = (_data && _data.meshes)  || [];
     var clients = (_data && _data.clients) || [];
     var family  = String(sysinfo.family || '').toLowerCase();
     var isMT7996 = family === 'mt7996' ||
@@ -3277,13 +3279,24 @@ function renderDiagnostics(diag) {
         tempRow
     ));
 
-    // Per-radio WiFi stats card
-    if (radios.length) {
+    // Per-radio WiFi stats card (including configured Mesh Point interfaces)
+    var activeRadios = radios.filter(function(r) { return r.up; });
+    var activeMeshes = meshes.filter(function(m) { return !m.disabled && m.status !== 'DISABLED'; })
+        .sort(function(a, b) {
+            var ar = sortedRadioIds(a.device), br = sortedRadioIds(b.device);
+            var ai = ar.length ? radioSortIndex(ar[0]) : 9999;
+            var bi = br.length ? radioSortIndex(br[0]) : 9999;
+            return ai - bi;
+        });
+    if (activeRadios.length || activeMeshes.length) {
         var statsCard = card(
             diagTitle('RADIO STATS')
         );
-        var activeRadios = radios.filter(function(r) { return r.up; });
-        activeRadios.forEach(function(r, ri) {
+        var statsCount = activeRadios.length + activeMeshes.length;
+        var statsIdx = 0;
+        activeRadios.forEach(function(r) {
+            var sep = statsIdx < statsCount - 1 ? ';margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--wm-surface-2)' : '';
+            statsIdx++;
             var rIfnames = (r.ifnames || []).slice();
             if (r.primary_ifname) rIfnames.push(r.primary_ifname);
             var phyIdx = String(r.id).replace(/^radio/, '');
@@ -3292,8 +3305,7 @@ function renderDiagnostics(diag) {
                 if (rIfnames.indexOf(c.ifname) >= 0) return true;
                 return c.ifname.indexOf('.' + phyIdx + '-') >= 0 || c.ifname.indexOf('phy' + phyIdx + '.') === 0;
             }).length;
-            var row = node('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap' +
-                (ri < activeRadios.length - 1 ? ';margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--wm-surface-2)' : '') });
+            var row = node('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap' + sep });
             row.appendChild(bandPill(r.id));
             var fields = [];
             if (r.channel)                fields.push(['CH',      String(r.channel)]);
@@ -3307,10 +3319,33 @@ function renderDiagnostics(diag) {
             });
             statsCard.appendChild(row);
             var uSparkEl = node('div', { style: 'font-family:monospace;font-size:14px;letter-spacing:2px;padding-left:42px;margin-top:3px' });
-            var uStatsEl = node('div', { style: 'color:var(--wm-muted);font-size:11px;padding-left:42px;margin-bottom:' + (ri < activeRadios.length - 1 ? '8' : '2') + 'px' });
+            var uStatsEl = node('div', { style: 'color:var(--wm-muted);font-size:11px;padding-left:42px;margin-bottom:' + (statsIdx < statsCount ? '8' : '2') + 'px' });
             renderUtilHistory(r.id, uSparkEl, uStatsEl);
             statsCard.appendChild(uSparkEl);
             statsCard.appendChild(uStatsEl);
+        });
+        activeMeshes.forEach(function(mesh) {
+            var sep = statsIdx < statsCount - 1 ? ';margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--wm-surface-2)' : '';
+            statsIdx++;
+            var peers = mesh.peers || [];
+            var mrow = node('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap' + sep });
+            mrow.appendChild(bandPill(mesh.device));
+            mrow.appendChild(node('span', { 'class': 'wm-badge wm-badge-neutral' }, 'Mesh Point'));
+            mrow.appendChild(sp(mesh.ssid || mesh.mesh_id || '—', 'color:var(--wm-strong);font-size:12px;font-weight:bold'));
+            if (mesh.ifname) mrow.appendChild(sp(mesh.ifname, 'color:var(--wm-faint);font-size:11px;font-family:monospace'));
+            var mfields = [];
+            if (mesh.channel != null) mfields.push(['CH', String(mesh.channel)]);
+            if (mesh.htmode)          mfields.push(['Width', mesh.htmode]);
+            else if (mesh.width_mhz != null) mfields.push(['Width', mesh.width_mhz + ' MHz']);
+            if (mesh.noise != null)   mfields.push(['Noise', mesh.noise + ' dBm']);
+            if (mesh.txpower != null) mfields.push(['TX', mesh.txpower + ' dBm']);
+            if (mesh.signal != null)  mfields.push(['Signal', mesh.signal + ' dBm']);
+            mfields.push(['Peers', String(peers.length)]);
+            mfields.forEach(function(f) {
+                mrow.appendChild(node('span', { style: 'font-size:12px;white-space:nowrap' },
+                    sp(f[0] + ' ', 'color:var(--wm-muted)'), sp(f[1], 'color:var(--wm-text)')));
+            });
+            statsCard.appendChild(mrow);
         });
         el.appendChild(statsCard);
     }
