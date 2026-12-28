@@ -299,6 +299,11 @@ function wifiModeSupportsBand(mode, band) {
     return band === '2g' || band === '5g' || band === '6g';
 }
 
+function wifiWidthFromHtmode(htmode) {
+    var m = String(htmode || '').toUpperCase().match(/(\d+)/);
+    return m ? m[1] : 'auto';
+}
+
 function wifiModeHtmode(mode, width) {
     if (mode === 'legacy') return 'NOHT';
     var w = width && width !== 'auto' ? width : '20';
@@ -309,9 +314,19 @@ function wifiModeHtmode(mode, width) {
     return prefix + w;
 }
 
+function wifiHtmodeFromSelection(mode, width, currentHtmode) {
+    if (mode === 'legacy') return 'NOHT';
+    var curMode = wifiModeFromHtmode(currentHtmode);
+    var curWidth = wifiWidthFromHtmode(currentHtmode);
+    if (currentHtmode && mode === curMode && (width === curWidth || width === 'auto'))
+        return currentHtmode;
+    return wifiModeHtmode(mode, width);
+}
+
 function widthOptionsFor(rid, mode) {
     var b = radioBandKey(rid);
     if (mode) {
+        if (!wifiModeSupportsBand(mode, b)) return [];
         if (mode === 'legacy') return [];
         var bandMax = b === '2g' ? 40 : b === '6g' ? 320 : 160;
         var modeMax = mode === 'n' ? 40 : mode === 'be' ? 320 : 160;
@@ -325,6 +340,37 @@ function widthOptionsFor(rid, mode) {
     if (b === '2g') return [['auto','auto'],['20','20 MHz'],['40','40 MHz']];
     if (b === '6g') return [['auto','auto'],['20','20 MHz'],['40','40 MHz'],['80','80 MHz'],['160','160 MHz'],['320','320 MHz']];
     return [['auto','auto'],['20','20 MHz'],['40','40 MHz'],['80','80 MHz'],['160','160 MHz']];
+}
+
+function applyWidthOptionsForMode(widthSel, widthRow, rid, mode) {
+    var cur = widthSel.value;
+    var opts = widthOptionsFor(rid, mode);
+    var next = opts.some(function(o) { return o[0] === cur; }) ? cur : (opts.length ? 'auto' : '');
+    applySelectOptions(widthSel, opts, next);
+    if (widthRow) widthRow.style.display = opts.length ? '' : 'none';
+}
+
+// Mode + channel-width controls for a fixed radio (network edit and radio cards).
+function createFixedRadioModeControls(rid, currentHtmode) {
+    var band = radioBandKey(rid);
+    var modeSel = selectEl(WIFI_MODE_OPTS, wifiModeFromHtmode(currentHtmode));
+    Array.from(modeSel.options).forEach(function(opt) {
+        if (!wifiModeSupportsBand(opt.value, band)) opt.disabled = true;
+    });
+    modeSel.classList.add('wm-radio-select');
+    var widthSel = selectEl(widthOptionsFor(rid, modeSel.value), 'auto');
+    var curWidth = wifiWidthFromHtmode(currentHtmode);
+    if (Array.from(widthSel.options).some(function(o) { return o.value === curWidth; }))
+        widthSel.value = curWidth;
+    else if (widthSel.options.length)
+        widthSel.value = 'auto';
+    widthSel.classList.add('wm-radio-select');
+    var widthRow = formRow('Channel width', widthSel);
+    if (!widthSel.options.length) widthRow.style.display = 'none';
+    modeSel.addEventListener('change', function() {
+        applyWidthOptionsForMode(widthSel, widthRow, rid, modeSel.value);
+    });
+    return { modeSel: modeSel, widthSel: widthSel, widthRow: widthRow };
 }
 
 // Probe hostapd / wpa_supplicant capabilities through LuCI's system feature API.
@@ -1149,11 +1195,7 @@ function wizardAP(onDone) {
             applySelectOptions(chanSel, opts, next);
         }
         function refreshWidthOptions() {
-            var cur = widthSel.value;
-            var opts = widthOptionsFor(radioSel.value, modeSel.value);
-            var next = opts.some(function(o) { return o[0] === cur; }) ? cur : 'auto';
-            applySelectOptions(widthSel, opts, next);
-            widthRow.style.display = opts.length ? '' : 'none';
+            applyWidthOptionsForMode(widthSel, widthRow, radioSel.value, modeSel.value);
         }
         function refreshApOptions() {
             syncRadioAvailability();
@@ -2521,19 +2563,19 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             var apRadio = rids.length ? (data.radios || []).find(function(r) { return r.id === rids[0]; }) : null;
             var apBand  = apRadio ? apRadio.id : radioForBandKey('5g');
             var apBandKey = radioBandKey(apBand);
-            var apHtOpts = apBandKey === '6g'
-                ? [['EHT320','320 MHz'],['EHT160','160 MHz'],['EHT80','80 MHz'],['EHT40','40 MHz'],['EHT20','20 MHz']]
-                : apBandKey === '5g'
-                    ? [['EHT160','160 MHz'],['EHT80','80 MHz'],['EHT40','40 MHz'],['EHT20','20 MHz'],['VHT160','160 MHz (VHT)']]
-                    : [['EHT40','40 MHz'],['EHT20','20 MHz'],['HT40+','HT40+'],['HT40-','HT40-'],['HT20','20 MHz (HT)']];
             var apChVal = apRadio ? (apRadio.channel === 'auto' || apRadio.channel == null ? 'auto' : String(apRadio.channel)) : 'auto';
             var apChOpts = channelOptionsFor(apBand);
             if (apChVal !== 'auto' && !apChOpts.some(function(o) { return o[0] === apChVal; }))
                 apChOpts.push([apChVal, apChVal]);
             var apChSel = selectEl(apChOpts, apChVal);
             apChSel.classList.add('wm-radio-select');
-            var apHtIn  = selectEl(apHtOpts, apRadio ? apRadio.htmode : null);
-            apHtIn.classList.add('wm-radio-select');
+            var apModeSel = null, apHtIn = null, apHtRow = null;
+            if (apRadio) {
+                var apModeCtl = createFixedRadioModeControls(apBand, apRadio.htmode);
+                apModeSel = apModeCtl.modeSel;
+                apHtIn = apModeCtl.widthSel;
+                apHtRow = apModeCtl.widthRow;
+            }
             if (apRadio) {
                 (function() {
                     var rid = apBand, country = radioCountryFor(apBand);
@@ -2599,11 +2641,12 @@ function netRow(type, iface, data, cliCount, country, isLast) {
         // Radio-level controls for AP mode
         if (iface.mode === 'ap' && apRadio) {
             b.appendChild(node('div', { style: 'border-top:1px solid var(--wm-border);margin:10px 0 6px' }));
+            b.appendChild(formRow('Mode', apModeSel));
             var apChWrap = node('div', {});
             apChWrap.appendChild(apChSel);
             if (apBandKey === '5g') apChWrap.appendChild(sp('DFS (CAC ~60s): 52–144', 'display:block;color:var(--wm-muted);font-size:11px;margin-top:3px'));
             b.appendChild(formRow('Channel', apChWrap));
-            b.appendChild(formRow('Channel width', apHtIn));
+            b.appendChild(apHtRow);
         }
 
         var saveBtn = btn('Save', null, function() {
@@ -2619,7 +2662,8 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             applyFlow(applyDiv, function() {
                 var ifaceProm = is_mld ? wireless.mld_set(sid, p) : wireless.iface_set(sid, p);
                 if (iface.mode === 'ap' && apRadio) {
-                    var rp = { channel: apChSel.value || 'auto', htmode: apHtIn.value };
+                    var rp = { channel: apChSel.value || 'auto',
+                               htmode: wifiHtmodeFromSelection(apModeSel.value, apHtIn.value, apRadio.htmode) };
                     return wireless.radio_set(apRadio.id, rp).then(function(rr) {
                         if (!rr.ok) return Object.assign({ restartRequired: 'none' }, rr);
                         return ifaceProm.then(function(r) { return Object.assign({ restartRequired: r.ok ? 'reboot' : 'none' }, r); });
@@ -3021,14 +3065,14 @@ function renderRadios(data) {
     };
     var topCard = node('div', { 'class': 'wm-radio-top' },
         node('div', { 'class': 'wm-radio-country-row' },
-            node('div', { 'class': 'wm-radio-country-info' },
+            node('div', { 'class': 'wm-radio-country-line' },
                 spClass(tr('Country'), 'wm-radio-country-label'),
-                node('div', { 'class': 'wm-radio-country-value' },
-                    node('span', { 'class': 'wm-radio-country' }, country),
-                    spClass(tr('— reboot required to change'), 'wm-hint-inline')
-                )
+                node('span', { 'class': 'wm-radio-country' }, country),
+                spClass(tr('— reboot required to change'), 'wm-hint-inline')
             ),
-            btn(tr('Change'), '#1e2a3a', function() { wizardCountry(_onApplied); })
+            node('div', { 'class': 'wm-actions' },
+                btn(tr('Edit'), '#1e2a3a', function() { wizardCountry(_onApplied); })
+            )
         )
     );
     if (showTxMode) {
@@ -3042,11 +3086,10 @@ function renderRadios(data) {
     radios.forEach(function(r) {
         var applyDiv = node('div', {});
         var rb = radioBandKey(r.id);
-        var htOpts = rb === '6g'
-            ? [['EHT320','320 MHz (EHT)'],['EHT160','160 MHz (EHT)'],['EHT80','80 MHz'],['EHT40','40 MHz'],['EHT20','20 MHz']]
-            : rb === '5g'
-                ? [['EHT160','160 MHz (EHT)'],['EHT80','80 MHz'],['EHT40','40 MHz'],['EHT20','20 MHz'],['VHT160','160 MHz (VHT)']]
-                : [['EHT40','40 MHz (EHT)'],['EHT20','20 MHz'],['HT40+','HT40+'],['HT40-','HT40-'],['HT20','20 MHz (HT)']];
+        var modeCtl = createFixedRadioModeControls(r.id, r.htmode);
+        var modeSel = modeCtl.modeSel;
+        var htSel   = modeCtl.widthSel;
+        var htRow   = modeCtl.widthRow;
 
         var chCur = r.channel === 'auto' || r.channel == null ? 'auto' : String(r.channel);
         var chInitial = [['auto', 'auto']];
@@ -3069,8 +3112,6 @@ function renderRadios(data) {
         };
         if (Array.isArray(chCached) && chCached.length) chLoaded(chCached);
         else loadChannelsForRadio(r.id, chCountry, chLoaded);
-        var htSel  = selectEl(htOpts, r.htmode);
-        htSel.classList.add('wm-radio-select');
         var txSel  = selectEl(txPowerOptions(r.txpower_uci), r.txpower_uci != null ? String(r.txpower_uci) : '');
         txSel.classList.add('wm-radio-select');
         radioTxSelects.push({ rid: r.id, txSel: txSel });
@@ -3258,8 +3299,9 @@ function renderRadios(data) {
             if (rb === '5g') chWrap.appendChild(sp('DFS channels (CAC ~60s): 52–144', 'display:block;color:var(--wm-muted);font-size:11px;margin-top:3px'));
             var chRow = formRow('Channel', chWrap);
             chRow.classList.add('wm-channel-form-row');
+            b.appendChild(formRow('Mode', modeSel));
             b.appendChild(chRow);
-            b.appendChild(formRow('Channel width', htSel));
+            b.appendChild(htRow);
             var txRow = formRow('TX power (dBm)', txSel);
             txRow.classList.add('txpower-manual-row');
             txRow.style.display = (!showTxMode || r.txpower_mode === 'manual' || txModeSel.value === 'manual') ? '' : 'none';
@@ -3288,7 +3330,8 @@ function renderRadios(data) {
                     if (disIn.checked && !r.disabled) {
                         if (!confirm(tr('WARNING: Disabling this radio changes the WiFi 7 topology. Re-enabling requires a power cycle. Continue?'))) return;
                     }
-                    var p = { channel: chSel.value || 'auto', htmode: htSel.value,
+                    var p = { channel: chSel.value || 'auto',
+                              htmode: wifiHtmodeFromSelection(modeSel.value, htSel.value, r.htmode),
                               background_radar: bgIn.checked ? '1' : '0',
                               noscan: nsIn.checked ? '1' : '0',
                               disabled: disIn.checked ? '1' : '0' };

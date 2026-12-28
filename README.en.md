@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has five tabs: **Networks**, **Radios**, **Diagnostics**, **Link Policy** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
 
-Current version: **1.1.4**.
+Current version: **1.1.5**.
 
 ## Installation
 
@@ -65,6 +65,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 - Lists every wireless interface (AP, MLO AP, Station / MLO STA, WDS, relayd, Repeater) with SSID, band, state and client count.
 - Expanding an interface shows connection details, IP address, signal history, per-link (WiFi 7) status, TX/RX rates and noise floor, with quick Edit and Remove actions.
+- Editing an access point lets you choose the WiFi mode (Legacy, N, AC, AX, BE); changing the mode adapts the channel width list and shows or hides the relevant options.
 - The connected **Clients** section is shown directly below the network list (the former Clients tab has been merged here); expand a client for per-link details, Neg-TTLM and disconnect.
 - Wizard-based creation (the Access point wizard lets you choose the WiFi mode — Legacy, N, AC, AX or BE — and adapts the channel and channel width lists, showing or hiding them as appropriate):
   - **Access point**: radio, SSID, password, encryption, mode, channel / channel width, network, client isolation, hidden SSID, WDS and max clients.
@@ -84,9 +85,9 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 ### Radios
 
-- The top **Global settings** card shows the current country / regulatory domain with a Change button (reboot required) and, where supported, the global TX power mode.
+- The top **Global settings** card shows the current country / regulatory domain and reboot hint on one line, with an Edit button below on the left (reboot required), and, where supported, the global TX power mode.
 - Shows band, channel, width, TX power and live state per radio.
-- Edit channel, channel width, TX power, DFS / background radar, scan options, LPI, TWT, legacy rates, spatial reuse, explicit TxBF and preamble puncturing.
+- Expanding each band's radio card lets you edit the WiFi mode (Legacy, N, AC, AX, BE — with only compatible choices per band), adapting the channel width list and showing or hiding options by mode; also edit channel, channel width, TX power, DFS / background radar, scan options, LPI, TWT, legacy rates, spatial reuse, explicit TxBF and preamble puncturing.
 - Switch global TX power mode: regulatory (regdb), eFuse max, or manual per-radio dBm.
 - Scan channels to get recommended channels and nearby network counts.
 
