@@ -455,7 +455,13 @@ msgstr ""
 msgid "Disable EML"
 msgstr ""
 
+msgid "Disable radio"
+msgstr ""
+
 msgid "Disabled"
+msgstr ""
+
+msgid "Disabling this radio stops all networks on this band; re-enabling requires a reboot."
 msgstr ""
 
 msgid "Disconnect %s?"

@@ -3442,9 +3442,10 @@ function renderRadios(data) {
                 b.appendChild(formRow('Preamble Puncturing', ppModeIn));
                 b.appendChild(ppBitmapWrap);
             }
-            var disRow = formRow('Disabled', disIn);
+            var disRow = formRow('Disable radio', disIn);
             disRow.classList.add('wm-radio-disabled-row');
             b.appendChild(disRow);
+            b.appendChild(spClass('Disabling this radio stops all networks on this band; re-enabling requires a reboot.', 'wm-radio-disabled-hint'));
             b.appendChild(node('div', { 'class': 'wm-actions' },
                 btn('Apply', null, function() {
                     if (disIn.checked && !r.disabled) {

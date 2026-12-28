@@ -455,8 +455,14 @@ msgstr "诊断"
 msgid "Disable EML"
 msgstr "禁用 EML"
 
+msgid "Disable radio"
+msgstr "禁用此射频"
+
 msgid "Disabled"
 msgstr "已禁用"
+
+msgid "Disabling this radio stops all networks on this band; re-enabling requires a reboot."
+msgstr "禁用后将停用该射频及其频段下的所有网络；重新启用需重启设备。"
 
 msgid "Disconnect %s?"
 msgstr "断开 %s？"
