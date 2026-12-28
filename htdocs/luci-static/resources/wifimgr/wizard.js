@@ -45,17 +45,13 @@ async function load_all() {
 
 // Load diagnostics data (heavier, not polled at main interval).
 async function load_diag() {
-    const [sysinfoRes, logsRes, tp0, tp1, tp2] = await Promise.all([
+    const [sysinfoRes, logsRes] = await Promise.all([
         wireless.system_get_info(),
-        wireless.system_get_logs(),
-        wireless.system_get_txpower_info(0),
-        wireless.system_get_txpower_info(1),
-        wireless.system_get_txpower_info(2)
+        wireless.system_get_logs()
     ]);
     return {
         sysinfo: sysinfoRes.ok ? sysinfoRes.data : null,
-        logs:    logsRes,
-        txpower: [tp0, tp1, tp2]
+        logs:    logsRes
     };
 }
 

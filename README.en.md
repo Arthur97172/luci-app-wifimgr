@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Networks**, **Radios**, **Diagnostics** and **Link Policy**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
 
-Current version: **1.1.1**.
+Current version: **1.1.2**.
 
 ## Installation
 
@@ -92,10 +92,8 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 ### Diagnostics
 
 - Chipset / driver / hardware ID, firmware version, WiFi temperature, SoC temperature, country / regulatory domain and kernel version.
-- Radio statistics and recent throughput sparklines.
+- Radio statistics (including actual / configured TX power per radio) and recent throughput sparklines.
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
-- Per-band TX power information (detailed mt76 debugfs tables where available, otherwise actual / configured TX power fallback).
-- System log viewer and download.
 - Wireless config backup / restore (download a `.txt` backup, upload to restore and reload WiFi automatically).
 
 ### Link Policy
@@ -103,6 +101,10 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Controls the `mlo-steerd` dynamic MLO link steering daemon (when `/root/mlo-steerd.sh` or an `mlo-steerd` service is installed).
 - Steering modes: Auto (SNR-weighted), All links ON and 5G only.
 - Shows per-band noise floor, MLO client links, Neg-TTLM negotiation results and daemon log.
+
+### Running Logs
+
+- View, download and clear the system log.
 
 ## Device compatibility
 

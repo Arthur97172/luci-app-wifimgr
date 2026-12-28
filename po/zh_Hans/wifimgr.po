@@ -1187,6 +1187,9 @@ msgstr "罗马尼亚"
 msgid "Router will reboot after changing the country (~60 seconds to reconnect)."
 msgstr "更改国家后路由器将重启（重新连接约需 60 秒）。"
 
+msgid "Running Logs"
+msgstr "运行日志"
+
 msgid "Russia"
 msgstr "俄罗斯"
 

@@ -68,7 +68,8 @@ var TAB_DEFS = [
     { id: 'networks',    label: 'Networks' },
     { id: 'radios',      label: 'Radios' },
     { id: 'diagnostics', label: 'Diagnostics' },
-    { id: 'link-policy', label: 'Link Policy' }
+    { id: 'link-policy', label: 'Link Policy' },
+    { id: 'logs',        label: 'Running Logs' }
 ];
 
 // ── I18N / COLOR HELPERS ──────────────────────────────────────────────────────
@@ -832,10 +833,9 @@ function successBadge(msg) {
     return el;
 }
 
-function collapsible(key, headerEl, bodyFn, defaultOpen, opts) {
+function collapsible(key, headerEl, bodyFn, defaultOpen) {
     var open = colGet(key, defaultOpen);
     var chevron = chevronEl(open ? 'is-open' : '');
-    if (opts && opts.collapseMinus) chevron.classList.add('wm-chevron-minus');
     var body = node('div', { style: 'margin-top:10px' });
     if (open) body.appendChild(bodyFn());
 
@@ -3226,7 +3226,7 @@ function renderRadios(data) {
             tpEl
         );
 
-        el.appendChild(card(collapsible('radio_' + r.id, hdrEl, bodyFn, true, { collapseMinus: true })));
+        el.appendChild(card(collapsible('radio_' + r.id, hdrEl, bodyFn, true)));
     });
 
     return el;
@@ -3324,7 +3324,14 @@ function renderDiagnostics(diag) {
             if (r.channel)                fields.push(['CH',      String(r.channel)]);
             fields.push(['Util', r.chan_util != null ? Math.min(r.chan_util, 100) + '%' : 'n/a']);
             if (r.noise != null)          fields.push(['Noise',   r.noise + ' dBm']);
-            if (r.txpower_actual != null) fields.push(['TX',      r.txpower_actual + ' dBm']);
+            if (r.txpower_actual != null) {
+                var txLabel = r.txpower_actual + ' dBm';
+                if (r.txpower_uci != null && r.txpower_uci !== r.txpower_actual)
+                    txLabel += ' (cfg ' + r.txpower_uci + ' dBm)';
+                fields.push(['TX', txLabel]);
+            } else if (r.txpower_uci != null) {
+                fields.push(['TX', '— (cfg ' + r.txpower_uci + ' dBm)']);
+            }
             fields.push(['Clients', String(clientCount)]);
             fields.forEach(function(f) {
                 row.appendChild(node('span', { style: 'font-size:12px;white-space:nowrap' },
@@ -3361,33 +3368,6 @@ function renderDiagnostics(diag) {
             statsCard.appendChild(mrow);
         });
         el.appendChild(statsCard);
-    }
-
-    // TX power info per band (mt76 debugfs), with generic fallback for other drivers
-    var BAND_NAMES = ['2.4 GHz', '5 GHz', '6 GHz'];
-    var hasTxInfo = false;
-    (diag.txpower || []).forEach(function(raw, i) {
-        if (!raw) return;
-        hasTxInfo = true;
-        el.appendChild(card(collapsible('diag_txp' + i, diagTitle(tfmt('TX Power Info — %s', BAND_NAMES[i])), function() {
-            return node('pre', { style: 'color:var(--wm-muted);font-size:11px;margin:6px 0 0;overflow-x:auto;white-space:pre-wrap' }, raw);
-        }, false)));
-    });
-    if (!hasTxInfo && radios.length) {
-        el.appendChild(card(collapsible('diag_txp_generic', diagTitle(tr('TX Power Info')), function() {
-            var w = node('div', { 'class': 'wm-diag-txp' });
-            radios.forEach(function(r) {
-                var row = node('div', { 'class': 'wm-diag-txp-row' });
-                row.appendChild(bandPill(r.id));
-                row.appendChild(spClass(tr('Actual'), 'wm-diag-meta-label'));
-                row.appendChild(spClass(r.txpower_actual != null ? r.txpower_actual + ' dBm' : '—', 'wm-diag-meta-value'));
-                row.appendChild(spClass(tr('Configured'), 'wm-diag-meta-label'));
-                row.appendChild(spClass(r.txpower_uci != null ? r.txpower_uci + ' dBm' : '—', 'wm-diag-meta-value'));
-                w.appendChild(row);
-            });
-            w.appendChild(spClass(tr('Driver-specific per-band TX power tables are not exposed by this hardware.'), 'wm-hint'));
-            return w;
-        }, false)));
     }
 
     // Wireless config backup/restore
@@ -3549,9 +3529,19 @@ function renderDiagnostics(diag) {
         }, false)));
     }
 
-    // Logs
+    return el;
+}
+
+// ── RUNNING LOGS TAB ──────────────────────────────────────────────────────────
+
+function renderLogs(diag) {
+    var el = node('div', {});
+    if (!diag) {
+        el.appendChild(node('div', { style: 'color:var(--wm-muted);padding:20px 0' }, 'Loading diagnostics...'));
+        return el;
+    }
     if (diag.logs != null) {
-        el.appendChild(card(collapsible('diag_logs', diagTitle('System Logs'), function() {
+        el.appendChild(card(collapsible('diag_logs', spClass('System Logs', 'wm-card-title'), function() {
             var logText = diag.logs || '';
             var tail = logText.split('\n').slice(-100).join('\n');
             var dlBtn = btnSecondary('Download logs', function() {
@@ -3586,7 +3576,6 @@ function renderDiagnostics(diag) {
             return wrap;
         }, false)));
     }
-
     return el;
 }
 
@@ -3607,6 +3596,7 @@ function renderTab(id, data) {
         case 'radios':      return renderRadios(data);
         case 'diagnostics': return renderDiagnostics(_diag);
         case 'link-policy': return linkpolicy.render(_steerdData, data, loadSteerd);
+        case 'logs':        return renderLogs(_diag);
     }
     return node('div', {});
 }
@@ -3620,7 +3610,7 @@ function activateTab(id) {
     Object.keys(_tabContainers).forEach(function(k) {
         _tabContainers[k].style.display = k === id ? 'block' : 'none';
     });
-    if (id === 'diagnostics' && !_diag) loadDiag();
+    if ((id === 'diagnostics' || id === 'logs') && !_diag) loadDiag();
 }
 
 function refreshNav(data) {
@@ -3649,6 +3639,7 @@ function loadDiag() {
         _diag  = d;
         _diagTs = Date.now();
         refreshTab('diagnostics');
+        refreshTab('logs');
     });
 }
 
@@ -3776,7 +3767,7 @@ return view.extend({
                     Object.keys(_netExpandState).some(function(k) { return _netExpandState[k].editMode; })) ||
                     (Date.now() - _lastFormTouch < 15000);
                 if (!editing) refreshTab(_tab);
-                if (_tab === 'diagnostics' && (_diagTs === 0 || Date.now() - _diagTs > 90000)) loadDiag();
+                if ((_tab === 'diagnostics' || _tab === 'logs') && (_diagTs === 0 || Date.now() - _diagTs > 90000)) loadDiag();
                 if (_tab === 'link-policy') loadSteerd();
             });
         }, 10);
