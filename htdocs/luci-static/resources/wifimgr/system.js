@@ -1264,7 +1264,7 @@ async function steerd_set_mode(mode) {
 
 // --- Module export ---
 
-const Layer1 = {
+const System = {
     // GROUP 1: UCI
     uci_read,
     uci_write,
@@ -1339,4 +1339,4 @@ const Layer1 = {
     steerd_set_mode
 };
 
-return baseclass.extend(Layer1);
+return baseclass.extend(System);

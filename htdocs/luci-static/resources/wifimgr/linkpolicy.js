@@ -3,11 +3,11 @@
 
 'use strict';
 'require baseclass';
-'require wifimgr/layer3 as layer3';
+'require wifimgr/wizard as wizard';
 
 // Link Policy tab — MLO link steering daemon control + status.
 // Renders standalone; receives (steerdData, mainData, onRefresh) from index.js.
-// All daemon actions go through layer3; no direct shell calls here.
+// All daemon actions go through wizard; no direct shell calls here.
 
 // ── I18N HELPERS ─────────────────────────────────────────────────────────────
 
@@ -138,7 +138,7 @@ function renderDaemonRow(sd, onRefresh) {
     btn.onclick = function() {
         btn.disabled = true;
         btn.textContent = running ? tr('Stopping…') : tr('Starting…');
-        (running ? layer3.steerd_stop() : layer3.steerd_start()).then(function() {
+        (running ? wizard.steerd_stop() : wizard.steerd_start()).then(function() {
             if (onRefresh) onRefresh();
         });
     };
@@ -174,7 +174,7 @@ function renderOverrideRow(sd, onRefresh) {
         if (!active) {
             btn.onclick = function() {
                 btn.disabled = true;
-                layer3.steerd_set_mode(m.key).then(function() {
+                wizard.steerd_set_mode(m.key).then(function() {
                     if (onRefresh) onRefresh();
                 });
             };

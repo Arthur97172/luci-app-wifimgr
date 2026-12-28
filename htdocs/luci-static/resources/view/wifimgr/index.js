@@ -4,8 +4,8 @@
 'use strict';
 'require view';
 'require poll';
-'require wifimgr/layer2 as layer2';
-'require wifimgr/layer3 as layer3';
+'require wifimgr/wireless as wireless';
+'require wifimgr/wizard as wizard';
 'require wifimgr/linkpolicy as linkpolicy';
 'require wifimgr/theme as theme';
 
@@ -239,7 +239,7 @@ function loadChannelsForRadio(rid, country, onDone) {
     var cached = _channelListCache[key];
     if (Array.isArray(cached)) { onDone(cached); return; }
     if (cached && typeof cached.then === 'function') { cached.then(onDone); return; }
-    var p = layer2.radio_get_channels(rid).then(function(res) {
+    var p = wireless.radio_get_channels(rid).then(function(res) {
         var list = (res && res.ok && Array.isArray(res.data)) ? res.data : [];
         if (list.length) _channelListCache[key] = list;
         else delete _channelListCache[key];
@@ -862,16 +862,16 @@ function applyFlow(container, fn, onDone, lockFn) {
 
         if (rr === 'reboot') {
             pbarLbl.textContent = tr('Initiating reboot...');
-            layer3.start_apply('reboot');
+            wizard.start_apply('reboot');
             setTimeout(function() { pbar.style.width = '100%'; pbarLbl.textContent = tr('Rebooting — reconnect in ~60s'); }, 1500);
             return;
         }
 
-        layer3.start_apply('wifi');
+        wizard.start_apply('wifi');
         if (lockFn) lockFn(false);
 
         var timer = setInterval(function() {
-            layer3.poll_apply().then(function(pr) {
+            wizard.poll_apply().then(function(pr) {
                 if (!pr.ok || !pr.data) return;
                 var d   = pr.data;
                 var pct = PHASE_PCT[d.phase] || 10;
@@ -1035,11 +1035,11 @@ function wizardAP(onDone) {
                 if (chanSel.value  !== 'auto') rp.channel = chanSel.value;
                 if (widthSel.value !== 'auto') rp.htmode  = 'EHT' + widthSel.value;
                 var radioPromise = Object.keys(rp).length
-                    ? layer2.radio_set(rid, rp)
+                    ? wireless.radio_set(rid, rp)
                     : Promise.resolve({ ok: true, errors: [] });
                 return radioPromise.then(function(rR) {
                     if (!rR.ok) return { ok: false, errors: rR.errors || ['Radio settings failed'], restartRequired: 'none' };
-                    return layer3.wizard_ap(rid, p);
+                    return wizard.wizard_ap(rid, p);
                 });
             }, function() { close(); if (onDone) onDone(); }, setCloseable);
         });
@@ -1156,11 +1156,11 @@ function wizardMLO(onDone) {
                         var rp = {};
                         if (lc.chanSel.value !== 'auto')  rp.channel = lc.chanSel.value;
                         if (lc.widthSel.value !== 'auto') rp.htmode  = 'EHT' + lc.widthSel.value;
-                        return Object.keys(rp).length ? layer2.radio_set(rid, rp) : Promise.resolve({ ok: true, errors: [] });
+                        return Object.keys(rp).length ? wireless.radio_set(rid, rp) : Promise.resolve({ ok: true, errors: [] });
                     });
                 }, Promise.resolve({ ok: true, errors: [] })).then(function(last) {
                     if (!last.ok) return { ok: false, errors: last.errors || ['Radio set failed'], restartRequired: 'none' };
-                    return layer3.wizard_mlo(rids, p);
+                    return wizard.wizard_mlo(rids, p);
                 });
             }, function() { close(); if (onDone) onDone(); }, setCloseable);
         });
@@ -1199,7 +1199,7 @@ function wizardStation(onDone) {
             scanBtn.disabled = true;
             scanBtn.textContent = tr('Scanning…');
             while (scanErrDiv.firstChild) scanErrDiv.removeChild(scanErrDiv.firstChild);
-            layer2.uplink_scan(radio).then(function(res) {
+            wireless.uplink_scan(radio).then(function(res) {
                 scanBtn.disabled = false;
                 scanBtn.textContent = tr('Scan');
                 if (!res.ok || !res.data.length) {
@@ -1266,7 +1266,7 @@ function wizardStation(onDone) {
                     };
                     function doRefresh() {
                         if (!tbl.isConnected) { clearInterval(refreshTimer); return; }
-                        layer2.uplink_scan(radio).then(function(newRes) {
+                        wireless.uplink_scan(radio).then(function(newRes) {
                             if (!tbl.isConnected) { clearInterval(refreshTimer); return; }
                             if (newRes.ok && newRes.data.length) renderRows(newRes.data);
                         });
@@ -1351,7 +1351,7 @@ function wizardStation(onDone) {
                 p.mld_allowed_phy_bitmap = 7;
             }
             applyFlow(applyDiv, function() {
-                return layer3.wizard_sta(isMlo ? radioForBandKey('5g') : bandSel.value, p);
+                return wizard.wizard_sta(isMlo ? radioForBandKey('5g') : bandSel.value, p);
             }, function() { close(); if (onDone) onDone(); }, setCloseable);
         });
         body.appendChild(node('div', { style: 'margin-top:12px' }, goBtn));
@@ -1390,7 +1390,7 @@ function wizardWDS(onDone) {
             wdsScanBtn.disabled = true;
             wdsScanBtn.textContent = tr('Scanning…');
             while (wdsErrDiv.firstChild) wdsErrDiv.removeChild(wdsErrDiv.firstChild);
-            layer2.uplink_scan(wdsScanRadio).then(function(res) {
+            wireless.uplink_scan(wdsScanRadio).then(function(res) {
                 wdsScanBtn.disabled = false;
                 wdsScanBtn.textContent = tr('Scan');
                 if (!res.ok || !res.data.length) {
@@ -1455,7 +1455,7 @@ function wizardWDS(onDone) {
                     };
                     function doRefresh() {
                         if (!tbl.isConnected) { clearInterval(refreshTimer); return; }
-                        layer2.uplink_scan(wdsScanRadio).then(function(newRes) {
+                        wireless.uplink_scan(wdsScanRadio).then(function(newRes) {
                             if (!tbl.isConnected) { clearInterval(refreshTimer); return; }
                             if (newRes.ok && newRes.data.length) renderRows(newRes.data);
                         });
@@ -1515,12 +1515,12 @@ function wizardWDS(onDone) {
                     var p = { ssid: ssid, encryption: encSel.value };
                     if (passIn.value) p.key = passIn.value;
                     if (remoteMac.value.trim()) p.bssid = remoteMac.value.trim();
-                    return layer3.wizard_relayd(bandSel.value, p);
+                    return wizard.wizard_relayd(bandSel.value, p);
                 } else {
                     var p = { ssid: ssid, wds: '1', network: ifaceSel._getValue(), encryption: encSel.value };
                     if (passIn.value)           p.key   = passIn.value;
                     if (remoteMac.value.trim()) p.bssid = remoteMac.value.trim();
-                    return layer3.wizard_sta(bandSel.value, p);
+                    return wizard.wizard_sta(bandSel.value, p);
                 }
             }, function() { close(); if (onDone) onDone(); }, setCloseable);
         });
@@ -1632,7 +1632,7 @@ function wizardRepeater(onDone) {
                                 return;
                             }
                             applyFlow(applyDiv, function() {
-                                return layer3.wizard_repeater(
+                                return wizard.wizard_repeater(
                                     uplinkRadioSel.value, apRadioSel.value,
                                     { ssid: n.ssid, encryption: n.encryption, key: passIn.value || undefined, network: 'wwan' },
                                     { ssid: localSsidIn.value, key: localPassIn.value || undefined }
@@ -1651,7 +1651,7 @@ function wizardRepeater(onDone) {
             scanBtn.disabled = true;
             scanBtn.textContent = tr('Scanning…');
             while (scanErrDiv.firstChild) scanErrDiv.removeChild(scanErrDiv.firstChild);
-            layer2.uplink_scan(repScanRadio).then(function(res) {
+            wireless.uplink_scan(repScanRadio).then(function(res) {
                 scanBtn.disabled = false;
                 scanBtn.textContent = tr('Scan');
                 if (!res.ok || !res.data.length) {
@@ -1663,7 +1663,7 @@ function wizardRepeater(onDone) {
                 clearInterval(_repRefreshTimer);
                 _repRefreshTimer = setInterval(function() {
                     if (!scanArea.isConnected || step2.style.display !== 'none') return;
-                    layer2.uplink_scan(repScanRadio).then(function(newRes) {
+                    wireless.uplink_scan(repScanRadio).then(function(newRes) {
                         if (!scanArea.isConnected || step2.style.display !== 'none') return;
                         if (newRes.ok && newRes.data.length) renderRepRows(newRes.data);
                     });
@@ -1767,7 +1767,7 @@ function wizardCountry(onDone) {
 
         body.appendChild(node('div', { style: 'margin-top:14px' },
             btn('Apply & Reboot', null, function() {
-                applyFlow(applyDiv, function() { return layer3.wizard_country(countrySel.value); },
+                applyFlow(applyDiv, function() { return wizard.wizard_country(countrySel.value); },
                     function() { close(); if (onDone) onDone(); }, setCloseable);
             })
         ));
@@ -1823,7 +1823,7 @@ function openScanNearby() {
 
         function doRefresh() {
             if (!tbl.isConnected) { clearInterval(refreshTimer); return; }
-            layer2.uplink_scan_all().then(function(res) {
+            wireless.uplink_scan_all().then(function(res) {
                 if (!tbl.isConnected) { clearInterval(refreshTimer); return; }
                 if (res.ok && res.data.length) renderRows(res.data);
             });
@@ -1843,7 +1843,7 @@ function openScanNearby() {
         body.appendChild(statusRow);
         body.appendChild(node('div', { 'class': 'wm-table-wrap' }, tbl));
 
-        layer2.uplink_scan_all().then(function(res) {
+        wireless.uplink_scan_all().then(function(res) {
             while (statusRow.firstChild) statusRow.removeChild(statusRow.firstChild);
             if (!res.ok || !res.data.length) {
                 statusRow.appendChild(muted('No networks found'));
@@ -2017,9 +2017,9 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             var isRelaydUplink = !is_mld && data.relayd && data.relayd.active &&
                 iface.network && iface.network === data.relayd.uplink_net;
             var isRepeaterSta = !is_mld && iface.repeater && iface.mode === 'sta';
-            var prom = is_mld ? layer2.mld_remove(sid) : layer2.iface_remove(sid);
-            if (isRelaydUplink) prom = prom.then(function() { return layer2.relayd_remove(); });
-            if (isRepeaterSta) prom = prom.then(function() { return layer2.repeater_fw_remove(); });
+            var prom = is_mld ? wireless.mld_remove(sid) : wireless.iface_remove(sid);
+            if (isRelaydUplink) prom = prom.then(function() { return wireless.relayd_remove(); });
+            if (isRepeaterSta) prom = prom.then(function() { return wireless.repeater_fw_remove(); });
             return prom.then(function(r) { return Object.assign({ restartRequired: 'reboot' }, r); });
         }, _onApplied);
     }, 'wm-icon-btn-danger wm-net-delete');
@@ -2131,7 +2131,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             }
             var _pollTimer = setInterval(function() {
                 if (!_sparkEl.isConnected) { clearInterval(_pollTimer); return; }
-                layer2.uplink_get_status(_ulIfname).then(function(res) {
+                wireless.uplink_get_status(_ulIfname).then(function(res) {
                     if (!_sparkEl.isConnected) { clearInterval(_pollTimer); return; }
                     if (!res.ok) return;
                     var st = res.data;
@@ -2275,9 +2275,9 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 var isRelaydUplink = !is_mld && data.relayd && data.relayd.active &&
                     iface.network && iface.network === data.relayd.uplink_net;
                 var isRepeaterSta = !is_mld && iface.repeater && iface.mode === 'sta';
-                var prom = is_mld ? layer2.mld_remove(sid) : layer2.iface_remove(sid);
-                if (isRelaydUplink) prom = prom.then(function() { return layer2.relayd_remove(); });
-                if (isRepeaterSta) prom = prom.then(function() { return layer2.repeater_fw_remove(); });
+                var prom = is_mld ? wireless.mld_remove(sid) : wireless.iface_remove(sid);
+                if (isRelaydUplink) prom = prom.then(function() { return wireless.relayd_remove(); });
+                if (isRepeaterSta) prom = prom.then(function() { return wireless.repeater_fw_remove(); });
                 return prom.then(function(r) { return Object.assign({ restartRequired: 'reboot' }, r); });
             }, _onApplied);
         }));
@@ -2362,10 +2362,10 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 else if (ctrl.value && ctrl.value.trim()) p[d.key] = ctrl.value.trim();
             });
             applyFlow(applyDiv, function() {
-                var ifaceProm = is_mld ? layer2.mld_set(sid, p) : layer2.iface_set(sid, p);
+                var ifaceProm = is_mld ? wireless.mld_set(sid, p) : wireless.iface_set(sid, p);
                 if (iface.mode === 'ap' && apRadio) {
                     var rp = { channel: apChIn.value.trim() || 'auto', htmode: apHtIn.value };
-                    return layer2.radio_set(apRadio.id, rp).then(function(rr) {
+                    return wireless.radio_set(apRadio.id, rp).then(function(rr) {
                         if (!rr.ok) return Object.assign({ restartRequired: 'none' }, rr);
                         return ifaceProm.then(function(r) { return Object.assign({ restartRequired: r.ok ? 'reboot' : 'none' }, r); });
                     });
@@ -2397,7 +2397,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             if (!confirm(tfmt('Remove "%s" and open wizard to reconfigure?', ssid))) return;
             delete _netExpandState[sid];
             applyFlow(applyDiv, function() {
-                var prom = is_mld ? layer2.mld_remove(sid) : layer2.iface_remove(sid);
+                var prom = is_mld ? wireless.mld_remove(sid) : wireless.iface_remove(sid);
                 return prom.then(function(r) {
                     return Object.assign({ restartRequired: 'reboot' }, r);
                 });
@@ -2557,7 +2557,7 @@ function renderClients(data) {
             b.appendChild(node('div', { style: 'margin-top:10px' },
                 btnDanger('Disconnect client', function() {
                     if (!confirm(tfmt('Disconnect %s?', c.mac))) return;
-                    layer2.clients_deauth(c.ifname, c.mac).then(function(r) {
+                    wireless.clients_deauth(c.ifname, c.mac).then(function(r) {
                         while (deauthDiv.firstChild) deauthDiv.removeChild(deauthDiv.firstChild);
                         deauthDiv.appendChild(r.ok ? successBadge('Disconnected') : inlineErr('Failed'));
                     });
@@ -2608,20 +2608,20 @@ function renderRadios(data) {
             if (!modeChanged && mode === 'manual') {
                 var txPromises = radioTxInputs
                     .filter(function(item) { return item.txIn.value.trim(); })
-                    .map(function(item) { return layer2.radio_set(item.rid, { txpower: item.txIn.value.trim() }); });
+                    .map(function(item) { return wireless.radio_set(item.rid, { txpower: item.txIn.value.trim() }); });
                 if (!txPromises.length) return Promise.resolve({ ok: true, restartRequired: 'reboot', errors: [] });
                 return Promise.all(txPromises).then(function() {
                     _pendingTxMode = null;
                     return { ok: true, restartRequired: 'reboot', errors: [] };
                 });
             }
-            return layer2.system_set_txpower_mode(mode).then(function(modeRes) {
+            return wireless.system_set_txpower_mode(mode).then(function(modeRes) {
                 if (!modeRes.ok) return modeRes;
                 _pendingTxMode = null;
                 if (mode !== 'manual') return modeRes;
                 var txPromises = radioTxInputs
                     .filter(function(item) { return item.txIn.value.trim(); })
-                    .map(function(item) { return layer2.radio_set(item.rid, { txpower: item.txIn.value.trim() }); });
+                    .map(function(item) { return wireless.radio_set(item.rid, { txpower: item.txIn.value.trim() }); });
                 if (!txPromises.length) return modeRes;
                 return Promise.all(txPromises).then(function() { return modeRes; });
             });
@@ -2760,10 +2760,10 @@ function renderRadios(data) {
             var _lt = tpState.tx.length ? tpState.tx[tpState.tx.length - 1] : null;
             var _lr = tpState.rx.length ? tpState.rx[tpState.rx.length - 1] : null;
             if (_lt !== null) tpEl.textContent = '↓ ' + fmtMbps(_lt) + '  ↑ ' + fmtMbps(_lr) + ' Mbit/s';
-            if (!tpState.prev) layer2.iface_stats(tpIfname).then(function(res) { if (res.ok) tpState.prev = res.data; });
+            if (!tpState.prev) wireless.iface_stats(tpIfname).then(function(res) { if (res.ok) tpState.prev = res.data; });
             var tpTimer = setInterval(function() {
                 if (!tpEl.isConnected) { clearInterval(tpTimer); return; }
-                layer2.iface_stats(tpIfname).then(function(res) {
+                wireless.iface_stats(tpIfname).then(function(res) {
                     if (!res.ok || !tpState.prev) { if (res.ok) tpState.prev = res.data; return; }
                     var cur = res.data, prev = tpState.prev;
                     var dt = (cur.ts - prev.ts) / 1000;
@@ -2801,7 +2801,7 @@ function renderRadios(data) {
             var advBtn = btnSecondary('Scan channels', function() {
                 advBtn.disabled = true;
                 advBtn.textContent = tr('Scanning…');
-                layer2.uplink_scan(r.id).then(function(res) {
+                wireless.uplink_scan(r.id).then(function(res) {
                     advBtn.disabled = false;
                     advBtn.textContent = tr('Scan channels');
                     while (advResult.firstChild) advResult.removeChild(advResult.firstChild);
@@ -2924,7 +2924,7 @@ function renderRadios(data) {
                             p.pp_bitmap = String(bmap);
                         }
                     }
-                    applyFlow(applyDiv, function() { return layer2.radio_set(r.id, p); }, _onApplied);
+                    applyFlow(applyDiv, function() { return wireless.radio_set(r.id, p); }, _onApplied);
                 })
             ));
             b.appendChild(applyDiv);
@@ -3050,7 +3050,7 @@ function renderDiagnostics(diag) {
         var _wcFileIn = node('input', { type: 'file', accept: '.txt,.uci', style: 'display:none' });
         var _wcDlBtn  = btnSecondary('Download backup', function() {
             _wcStatus.textContent = tr('Reading…');
-            layer2.wireless_backup().then(function(res) {
+            wireless.wireless_backup().then(function(res) {
                 if (!res.ok) { _wcStatus.textContent = tr('Error: read failed'); return; }
                 var d = new Date();
                 var fname = 'wireless-' + d.getFullYear() + '-' +
@@ -3074,7 +3074,7 @@ function renderDiagnostics(diag) {
             _wcStatus.textContent = tr('Uploading…');
             var reader = new FileReader();
             reader.onload = function(ev) {
-                layer2.wireless_restore(ev.target.result).then(function(res) {
+                wireless.wireless_restore(ev.target.result).then(function(res) {
                     _wcStatus.textContent = res.ok
                         ? tr('Restored — wifi reloading…')
                         : tfmt('Error: %s', res.error || tr('failed'));
@@ -3264,7 +3264,7 @@ function renderDiagnostics(diag) {
 // tabDefs replaced by static TAB_DEFS constant defined in module state section
 
 function loadSteerd() {
-    layer3.load_steerd(_data ? _data.clients : []).then(function(d) {
+    wizard.load_steerd(_data ? _data.clients : []).then(function(d) {
         _steerdData = d;
         if (_tab === 'link-policy') refreshTab('link-policy');
     });
@@ -3314,7 +3314,7 @@ function refreshAll() {
 }
 
 function loadDiag() {
-    layer3.load_diag().then(function(d) {
+    wizard.load_diag().then(function(d) {
         _diag  = d;
         _diagTs = Date.now();
         refreshTab('diagnostics');
@@ -3325,7 +3325,7 @@ function loadDiag() {
 
 return view.extend({
     load: function() {
-        return layer3.load_all();
+        return wizard.load_all();
     },
 
     render: function(data) {
@@ -3338,7 +3338,7 @@ return view.extend({
 
         _onApplied = function() {
             _lastFormTouch = 0;
-            layer3.load_all().then(function(d) { _data = d; refreshAll(); });
+            wizard.load_all().then(function(d) { _data = d; refreshAll(); });
         };
 
         document.addEventListener('change', function() { _lastFormTouch = Date.now(); }, true);
@@ -3435,7 +3435,7 @@ return view.extend({
 
         // ── Poll ──
         poll.add(function() {
-            return layer3.load_all().then(function(d) {
+            return wizard.load_all().then(function(d) {
                 _data = d;
                 if (_updateStatus) _updateStatus(d);
                 (d.radios || []).forEach(function(r) {

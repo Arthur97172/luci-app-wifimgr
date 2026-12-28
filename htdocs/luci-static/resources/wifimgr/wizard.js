@@ -3,11 +3,11 @@
 
 'use strict';
 'require baseclass';
-'require wifimgr/layer2 as layer2';
+'require wifimgr/wireless as wireless';
 
-// Layer 3: wizard orchestration. Calls Layer 2 only.
+// Business logic and wizard orchestration. Calls the wireless configuration module only.
 // Wizards make all UCI changes then fire system_apply.
-// The view handles progress UI by polling layer2.system_apply_poll() independently.
+// The view handles progress UI by polling wireless.system_apply_poll() independently.
 
 // --- DATA LOADERS ---
 
@@ -15,13 +15,13 @@
 async function load_all() {
     const [radiosRes, ifacesRes, mldsRes, clientsRes, uplinksRes, sysinfoRes, relaydRes] =
         await Promise.all([
-            layer2.radio_get_all(),
-            layer2.iface_get_all(),
-            layer2.mld_get_all(),
-            layer2.clients_get_all(),
-            layer2.uplink_get_all(),
-            layer2.system_get_info(),
-            layer2.relayd_get()
+            wireless.radio_get_all(),
+            wireless.iface_get_all(),
+            wireless.mld_get_all(),
+            wireless.clients_get_all(),
+            wireless.uplink_get_all(),
+            wireless.system_get_info(),
+            wireless.relayd_get()
         ]);
     return {
         radios:  radiosRes.ok  ? radiosRes.data  : [],
@@ -43,11 +43,11 @@ async function load_all() {
 // Load diagnostics data (heavier, not polled at main interval).
 async function load_diag() {
     const [sysinfoRes, logsRes, tp0, tp1, tp2] = await Promise.all([
-        layer2.system_get_info(),
-        layer2.system_get_logs(),
-        layer2.system_get_txpower_info(0),
-        layer2.system_get_txpower_info(1),
-        layer2.system_get_txpower_info(2)
+        wireless.system_get_info(),
+        wireless.system_get_logs(),
+        wireless.system_get_txpower_info(0),
+        wireless.system_get_txpower_info(1),
+        wireless.system_get_txpower_info(2)
     ]);
     return {
         sysinfo: sysinfoRes.ok ? sysinfoRes.data : null,
@@ -58,14 +58,14 @@ async function load_diag() {
 
 // Load channel list (for Radios tab ACS/channel selector).
 async function load_channels() {
-    const ids = await layer2.radio_ids();
-    const res = await layer2.radio_get_channels(ids[0] || 'radio0');
+    const ids = await wireless.radio_ids();
+    const res = await wireless.radio_get_channels(ids[0] || 'radio0');
     return res.ok ? res.data : [];
 }
 
 // Scan available APs on a radio (for Uplink/STA wizard).
 async function scan(radio_id) {
-    const res = await layer2.uplink_scan(radio_id);
+    const res = await wireless.uplink_scan(radio_id);
     return res.ok ? res.data : [];
 }
 
@@ -75,12 +75,12 @@ async function scan(radio_id) {
 // The view polls system_apply_poll() independently for progress.
 // Returns immediately so the view can start showing the progress bar.
 function start_apply(type) {
-    layer2.system_apply(type); // intentionally not awaited
+    wireless.system_apply(type); // intentionally not awaited
 }
 
 // Poll current restart phase (called by view every 3s during progress).
 async function poll_apply() {
-    return layer2.system_apply_poll();
+    return wireless.system_apply_poll();
 }
 
 // --- WIZARDS ---
@@ -88,20 +88,20 @@ async function poll_apply() {
 // Wizard: Add single-radio AP.
 // Returns { ok, sid, restartRequired, errors, warnings }.
 async function wizard_ap(radio_id, params) {
-    const is6g = await layer2.radio_is_6g(radio_id);
+    const is6g = await wireless.radio_is_6g(radio_id);
     const enc   = params.encryption || (is6g ? 'sae' : 'psk2');
     const write = Object.assign({ encryption: enc }, params);
     delete write.radio_id;
 
     // If this radio is part of an MLO AP, wifi reload would crash (EDCCA).
     // Write UCI and reboot instead.
-    const mldsRes = await layer2.mld_get_all();
+    const mldsRes = await wireless.mld_get_all();
     const mlds = (mldsRes && mldsRes.ok !== false) ? (Array.isArray(mldsRes) ? mldsRes : (mldsRes.data || [])) : [];
     const isMloRadio = mlds.some(function(m) {
         return m.mode === 'ap' && Array.isArray(m.radios) && m.radios.indexOf(radio_id) !== -1;
     });
 
-    const res = await layer2.iface_add(radio_id, 'ap', write);
+    const res = await wireless.iface_add(radio_id, 'ap', write);
     if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [] };
 
     return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
@@ -114,7 +114,7 @@ async function wizard_mlo(radio_ids, params) {
     const enc   = params.encryption || 'sae-mixed';
     const write = Object.assign({ encryption: enc }, params);
 
-    const res = await layer2.mld_add(radio_ids, write);
+    const res = await wireless.mld_add(radio_ids, write);
     if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [] };
 
     return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
@@ -131,14 +131,14 @@ async function wizard_sta(radio_id, params) {
     if (isMlo) {
         // MLO STA: multi-radio, mld_assoc_band mandatory
         const mloParams = Object.assign({}, params, { encryption: enc, mlo: true });
-        const res = await layer2.uplink_connect(radio_id, mloParams);
+        const res = await wireless.uplink_connect(radio_id, mloParams);
         if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [] };
         return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
     }
 
     // Legacy STA: single-radio
     const write = Object.assign({ encryption: enc, network: params.network || 'wwan' }, params);
-    const res = await layer2.iface_add(radio_id, 'sta', write);
+    const res = await wireless.iface_add(radio_id, 'sta', write);
     if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [] };
     return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
 }
@@ -149,12 +149,12 @@ async function wizard_relayd(radio_id, params) {
     const write = Object.assign({}, params, { encryption: enc, network: 'relayd_up' });
     delete write.wds;
 
-    const staRes = await layer2.iface_add(radio_id, 'sta', write);
+    const staRes = await wireless.iface_add(radio_id, 'sta', write);
     if (!staRes.ok) return { ok: false, sid: null, restartRequired: 'none', errors: staRes.errors || [] };
 
-    const relRes = await layer2.relayd_setup('relayd_up', 'lan');
+    const relRes = await wireless.relayd_setup('relayd_up', 'lan');
     if (!relRes.ok) {
-        await layer2.iface_remove(staRes.sid);
+        await wireless.iface_remove(staRes.sid);
         return { ok: false, sid: null, restartRequired: 'none', errors: ['relayd_setup failed'] };
     }
 
@@ -168,21 +168,21 @@ async function wizard_repeater(uplink_radio_id, ap_radio_id, uplink_params, ap_p
     const staEnc   = uplink_params.encryption || 'psk2';
     const staWrite = Object.assign({ encryption: staEnc, network: 'wwan', repeater: '1' }, uplink_params);
 
-    const staRes = await layer2.iface_add(uplink_radio_id, 'sta', staWrite);
+    const staRes = await wireless.iface_add(uplink_radio_id, 'sta', staWrite);
     if (!staRes.ok) return { ok: false, sta_sid: null, ap_sid: null,
         restartRequired: 'none', errors: staRes.errors || [] };
 
     // AP on local radio
-    const apIs6g = await layer2.radio_is_6g(ap_radio_id);
+    const apIs6g = await wireless.radio_is_6g(ap_radio_id);
     const apEnc   = ap_params.encryption || (apIs6g ? 'sae' : 'psk2');
     const apWrite = Object.assign({ encryption: apEnc, network: 'lan', repeater: '1' }, ap_params);
 
-    const apRes = await layer2.iface_add(ap_radio_id, 'ap', apWrite);
+    const apRes = await wireless.iface_add(ap_radio_id, 'ap', apWrite);
     if (!apRes.ok) return { ok: false, sta_sid: staRes.sid, ap_sid: null,
         restartRequired: 'none', errors: apRes.errors || [] };
 
     // Add wwan to firewall wan zone so masquerade applies (L3 NAT for repeater clients)
-    await layer2.fw_wan_add_network('wwan');
+    await wireless.fw_wan_add_network('wwan');
 
     return { ok: true, sta_sid: staRes.sid, ap_sid: apRes.sid,
         restartRequired: 'reboot', errors: [] };
@@ -195,8 +195,8 @@ async function wizard_repeater(uplink_radio_id, ap_radio_id, uplink_params, ap_p
 async function wizard_country(country) {
     const errors = [];
 
-    for (const rid of await layer2.radio_ids()) {
-        const res = await layer2.radio_set(rid, { country });
+    for (const rid of await wireless.radio_ids()) {
+        const res = await wireless.radio_set(rid, { country });
         if (!res.ok) { errors.push(...(res.errors || ['radio_set failed: ' + rid])); break; }
     }
     if (errors.length) return { ok: false, restartRequired: 'none', errors };
@@ -208,9 +208,9 @@ async function wizard_country(country) {
 
 async function load_steerd(clients) {
     const [statusRes, noiseRes, modeRes] = await Promise.all([
-        layer2.steerd_get_status(),
-        layer2.iw_survey_noise(),
-        layer2.steerd_get_mode()
+        wireless.steerd_get_status(),
+        wireless.iw_survey_noise(),
+        wireless.steerd_get_mode()
     ]);
     const sd = statusRes.ok
         ? statusRes.data
@@ -222,7 +222,7 @@ async function load_steerd(clients) {
     const mlmrClients = (clients || []).filter(function(c) { return c.is_mld && c.max_simul_links > 1; });
     const neg_ttlm = {};
     await Promise.all(mlmrClients.map(async function(c) {
-        const res = await layer2.hostapd_get_neg_ttlm('ap-mld-1', c.mac);
+        const res = await wireless.hostapd_get_neg_ttlm('ap-mld-1', c.mac);
         neg_ttlm[c.mac] = res.ok ? res.data : { active: false, tids: [] };
     }));
 
@@ -230,24 +230,24 @@ async function load_steerd(clients) {
 }
 
 async function steerd_start() {
-    return layer2.steerd_start();
+    return wireless.steerd_start();
 }
 
 async function steerd_stop() {
-    return layer2.steerd_stop();
+    return wireless.steerd_stop();
 }
 
 async function steerd_set_mode(mode) {
-    return layer2.steerd_set_mode(mode);
+    return wireless.steerd_set_mode(mode);
 }
 
 // --- MODULE EXPORT ---
 
-const Layer3 = {
+const Wizard = {
     load_all, load_diag, load_channels, scan,
     start_apply, poll_apply,
     wizard_ap, wizard_mlo, wizard_sta, wizard_relayd, wizard_repeater, wizard_country,
     load_steerd, steerd_start, steerd_stop, steerd_set_mode
 };
 
-return baseclass.extend(Layer3);
+return baseclass.extend(Wizard);

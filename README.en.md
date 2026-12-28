@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Networks**, **Radios**, **Diagnostics** and **Link Policy**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
 
-Current version: **1.0.4**.
+Current version: **1.0.5**.
 
 ## Installation
 
@@ -155,9 +155,9 @@ luci-app-wifimgr/
 ├── htdocs/luci-static/resources/
 │   ├── view/wifimgr/index.js                 # Main view (Networks + Clients / Radios / Diagnostics / Link Policy)
 │   └── wifimgr/
-│       ├── layer1.js                         # System access layer (uci / ubus / iw / sysfs / commands)
-│       ├── layer2.js                         # Wireless configuration logic
-│       ├── layer3.js                         # Business logic and wizards
+│       ├── system.js                         # System access layer (uci / ubus / iw / sysfs / commands)
+│       ├── wireless.js                       # Wireless configuration logic
+│       ├── wizard.js                         # Business logic and wizards
 │       ├── linkpolicy.js                     # Link Policy tab
 │       ├── theme.js                          # LuCI light / dark theme bridge
 │       └── ui.css                            # Theme-variable styles and mobile layout

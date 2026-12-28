@@ -6,7 +6,7 @@
 
 插件入口位于 **网络 → WiFi Manager**（`admin/network/wifimgr`），包含「网络」「射频」「诊断」「链路策略」四个标签页；已连接客户端显示在「网络」页下方的「Clients」区域。
 
-当前版本：**1.0.4**。
+当前版本：**1.0.5**。
 
 ## 安装
 
@@ -155,9 +155,9 @@ luci-app-wifimgr/
 ├── htdocs/luci-static/resources/
 │   ├── view/wifimgr/index.js                 # 主界面视图（网络+客户端 / 射频 / 诊断 / 链路策略）
 │   └── wifimgr/
-│       ├── layer1.js                         # 系统访问层（uci / ubus / iw / sysfs / 命令）
-│       ├── layer2.js                         # 无线配置逻辑层
-│       ├── layer3.js                         # 业务与向导层
+│       ├── system.js                         # 系统访问层（uci / ubus / iw / sysfs / 命令）
+│       ├── wireless.js                       # 无线配置逻辑层
+│       ├── wizard.js                         # 业务与向导层
 │       ├── linkpolicy.js                     # 链路策略标签页
 │       ├── theme.js                          # LuCI 亮 / 暗主题桥接
 │       └── ui.css                            # 主题变量驱动的样式与移动端适配
