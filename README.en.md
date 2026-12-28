@@ -4,9 +4,9 @@
 
 A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless networks, clients, radio parameters, multi-link (MLO / WiFi 7) configuration and diagnostics in one place. The frontend is written in LuCI JavaScript; the backend uses rpcd to call `uci`, `ubus`, `iw`, `hostapd_cli`, `wpa_cli` and other system tools. No extra runtime is required and it is not tied to a specific board or wireless chip.
 
-The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Networks**, **Radios**, **Diagnostics** and **Link Policy**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
+The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has five tabs: **Networks**, **Radios**, **Diagnostics**, **Link Policy** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
 
-Current version: **1.1.2**.
+Current version: **1.1.3**.
 
 ## Installation
 
@@ -66,7 +66,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Lists every wireless interface (AP, MLO AP, Station / MLO STA, WDS, relayd, Repeater) with SSID, band, state and client count.
 - Expanding an interface shows connection details, IP address, signal history, per-link (WiFi 7) status, TX/RX rates and noise floor, with quick Edit and Remove actions.
 - The connected **Clients** section is shown directly below the network list (the former Clients tab has been merged here); expand a client for per-link details, Neg-TTLM and disconnect.
-- Wizard-based creation:
+- Wizard-based creation (each wizard lets you pick the radio interface mode: Access point, Station, Mesh point, Ad-Hoc or Monitor):
   - **Access point**: radio, SSID, password, encryption, channel / width, network, client isolation, hidden SSID, WDS and max clients.
   - **MLO access point (WiFi 7)**: multi-band link selection, automatic WPA3, per-link channel and width, disable EML.
   - **Station**: legacy or MLO uplink, nearby network scan, IP mode, BSSID lock, encryption and WDS.
@@ -104,7 +104,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 ### Running Logs
 
-- View, download and clear the system log.
+- View, download and clear the system log; the log is always displayed without expanding, and the log area stays visible after clearing.
 
 ## Device compatibility
 

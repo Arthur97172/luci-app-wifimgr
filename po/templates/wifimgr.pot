@@ -71,6 +71,9 @@ msgstr ""
 msgid "Actual"
 msgstr ""
 
+msgid "Ad-Hoc"
+msgstr ""
+
 msgid "Add Access Point"
 msgstr ""
 
@@ -872,6 +875,9 @@ msgstr ""
 msgid "Maldives"
 msgstr ""
 
+msgid "Logs cleared"
+msgstr ""
+
 msgid "Mali"
 msgstr ""
 
@@ -1163,6 +1169,12 @@ msgstr ""
 msgid "Remove \"%s\" and open wizard to reconfigure?"
 msgstr ""
 
+msgid "Mode"
+msgstr ""
+
+msgid "Monitor"
+msgstr ""
+
 msgid "Remove \"%s\"?"
 msgstr ""
 
@@ -1173,6 +1185,9 @@ msgid "Remove and reconfigure"
 msgstr ""
 
 msgid "Repeater"
+msgstr ""
+
+msgid "Repeater (station + access point)"
 msgstr ""
 
 msgid "Requires the"
@@ -1800,6 +1815,9 @@ msgid "▶ Resume"
 msgstr ""
 
 msgid "DEVICE / FIRMWARE"
+msgstr ""
+
+msgid "Mesh point"
 msgstr ""
 
 msgid "Mesh Point"

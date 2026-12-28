@@ -146,6 +146,44 @@ async function wizard_sta(radio_id, params) {
     return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
 }
 
+// Wizard: create a single wireless interface in any supported radio mode.
+// Supports ap, sta, mesh, adhoc and monitor; ap/sta reuse the specialized wizards.
+async function wizard_iface(radio_id, mode, params) {
+    const p = Object.assign({}, params || {});
+    delete p.radio_id;
+    mode = mode || 'ap';
+
+    if (mode === 'ap') return wizard_ap(radio_id, p);
+    if (mode === 'sta') return wizard_sta(radio_id, p);
+
+    const write = {};
+    if (mode === 'mesh') {
+        const meshId = p.mesh_id || p.ssid || '';
+        if (!meshId) return { ok: false, sid: null, restartRequired: 'none', errors: ['Mesh ID is required'] };
+        write.mesh_id = meshId;
+        write.mesh_fwding = p.mesh_fwding != null ? p.mesh_fwding : '1';
+        if (p.network)    write.network = p.network;
+        if (p.encryption) write.encryption = p.encryption;
+        if (p.key)        write.key = p.key;
+        if (p.bssid)      write.bssid = p.bssid;
+    } else if (mode === 'adhoc') {
+        if (!p.ssid) return { ok: false, sid: null, restartRequired: 'none', errors: ['SSID is required'] };
+        write.ssid = p.ssid;
+        if (p.network)    write.network = p.network;
+        if (p.encryption) write.encryption = p.encryption;
+        if (p.key)        write.key = p.key;
+        if (p.bssid)      write.bssid = p.bssid;
+    } else if (mode === 'monitor') {
+        // Monitor interfaces do not use SSID, encryption or network binding.
+    } else {
+        return { ok: false, sid: null, restartRequired: 'none', errors: ['Unsupported mode: ' + mode] };
+    }
+
+    const res = await wireless.iface_add(radio_id, mode, write);
+    if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [] };
+    return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [] };
+}
+
 // Wizard: relayd bridge (STA uplink on wwan, relay_bridge bridges wwan↔lan).
 async function wizard_relayd(radio_id, params) {
     const enc   = params.encryption || 'none';
@@ -250,7 +288,7 @@ const Wizard = {
     load_all, load_diag, load_channels, scan,
     clear_logs,
     start_apply, poll_apply,
-    wizard_ap, wizard_mlo, wizard_sta, wizard_relayd, wizard_repeater, wizard_country,
+    wizard_ap, wizard_mlo, wizard_sta, wizard_iface, wizard_relayd, wizard_repeater, wizard_country,
     load_steerd, steerd_start, steerd_stop, steerd_set_mode
 };
 

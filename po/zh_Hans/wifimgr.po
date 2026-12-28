@@ -71,6 +71,9 @@ msgstr "活动链路"
 msgid "Actual"
 msgstr "当前"
 
+msgid "Ad-Hoc"
+msgstr "自组网"
+
 msgid "Add Access Point"
 msgstr "添加接入点"
 
@@ -872,6 +875,9 @@ msgstr "马来西亚"
 msgid "Maldives"
 msgstr "马尔代夫"
 
+msgid "Logs cleared"
+msgstr "日志已清空"
+
 msgid "Mali"
 msgstr "马里"
 
@@ -1163,6 +1169,12 @@ msgstr "移除"
 msgid "Remove \"%s\" and open wizard to reconfigure?"
 msgstr "移除“%s”并打开向导重新配置？"
 
+msgid "Mode"
+msgstr "模式"
+
+msgid "Monitor"
+msgstr "监听模式"
+
 msgid "Remove \"%s\"?"
 msgstr "移除“%s”？"
 
@@ -1174,6 +1186,9 @@ msgstr "移除并重新配置"
 
 msgid "Repeater"
 msgstr "中继"
+
+msgid "Repeater (station + access point)"
+msgstr "中继（站点 + 接入点）"
 
 msgid "Requires the"
 msgstr "需要"
@@ -1801,6 +1816,9 @@ msgstr "▶ 继续"
 
 msgid "DEVICE / FIRMWARE"
 msgstr "设备 / 固件"
+
+msgid "Mesh point"
+msgstr "Mesh 点"
 
 msgid "Mesh Point"
 msgstr "Mesh 点"
