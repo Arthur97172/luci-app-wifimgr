@@ -215,7 +215,7 @@ msgstr ""
 msgid "Barbados"
 msgstr ""
 
-msgid "Before sysupgrade: download backup. After sysupgrade: upload & restore."
+msgid "Before sysupgrade: download config. After sysupgrade: upload & restore."
 msgstr ""
 
 msgid "Belarus"
@@ -401,6 +401,9 @@ msgstr ""
 msgid "Country"
 msgstr ""
 
+msgid "Country code"
+msgstr ""
+
 msgid "Country and regulatory index must be changed together."
 msgstr ""
 
@@ -485,7 +488,7 @@ msgstr ""
 msgid "Downlink"
 msgstr ""
 
-msgid "Download backup"
+msgid "Download config"
 msgstr ""
 
 msgid "Download logs"

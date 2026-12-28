@@ -215,8 +215,8 @@ msgstr "孟加拉国"
 msgid "Barbados"
 msgstr "巴巴多斯"
 
-msgid "Before sysupgrade: download backup. After sysupgrade: upload & restore."
-msgstr "系统升级前：下载备份。系统升级后：上传并恢复。"
+msgid "Before sysupgrade: download config. After sysupgrade: upload & restore."
+msgstr "系统升级前：下载配置。系统升级后：上传并恢复。"
 
 msgid "Belarus"
 msgstr "白俄罗斯"
@@ -401,6 +401,9 @@ msgstr "哥斯达黎加"
 msgid "Country"
 msgstr "国家/地区"
 
+msgid "Country code"
+msgstr "国家代码"
+
 msgid "Country and regulatory index must be changed together."
 msgstr "国家和法规索引必须一起更改。"
 
@@ -485,8 +488,8 @@ msgstr "已关闭"
 msgid "Downlink"
 msgstr "下行"
 
-msgid "Download backup"
-msgstr "下载备份"
+msgid "Download config"
+msgstr "下载配置"
 
 msgid "Download logs"
 msgstr "下载日志"

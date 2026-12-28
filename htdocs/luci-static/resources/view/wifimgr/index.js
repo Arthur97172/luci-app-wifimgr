@@ -2348,7 +2348,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
     }
     row.appendChild(meta);
 
-    var editBtn = btn('Edit', '#1e2a3a', function(e) {
+    var editBtn = btn('Edit', null, function(e) {
         e.stopPropagation();
         expanded = true; editMode = true; refresh();
     });
@@ -3183,12 +3183,12 @@ function renderRadios(data) {
     var topCard = node('div', { 'class': 'wm-radio-top' },
         node('div', { 'class': 'wm-radio-country-row' },
             node('div', { 'class': 'wm-radio-country-line' },
-                spClass(tr('Country'), 'wm-radio-country-label'),
+                spClass(tr('Country code'), 'wm-radio-country-label'),
                 node('span', { 'class': 'wm-radio-country' }, country),
                 spClass(tr('— reboot required to change'), 'wm-hint-inline')
             ),
             node('div', { 'class': 'wm-actions' },
-                btn(tr('Edit'), '#1e2a3a', function() { wizardCountry(_onApplied); })
+                btn(tr('Edit'), null, function() { wizardCountry(_onApplied); })
             )
         )
     );
@@ -3632,7 +3632,7 @@ function renderDiagnostics(diag) {
     (function() {
         var _wcStatus = sp('', 'font-size:12px;color:var(--wm-muted);margin-left:8px');
         var _wcFileIn = node('input', { type: 'file', accept: '.txt,.uci', style: 'display:none' });
-        var _wcDlBtn  = btnSecondary('Download backup', function() {
+        var _wcDlBtn  = btn('Download config', null, function() {
             _wcStatus.textContent = tr('Reading…');
             wireless.wireless_backup().then(function(res) {
                 if (!res.ok) { _wcStatus.textContent = tr('Error: read failed'); return; }
@@ -3650,7 +3650,7 @@ function renderDiagnostics(diag) {
             });
         });
         _wcDlBtn.style.cssText = 'font-size:12px;padding:3px 12px';
-        var _wcRestBtn = btnSecondary('Upload & Restore', function() { _wcFileIn.click(); });
+        var _wcRestBtn = btn('Upload & Restore', 'var(--wm-warn)', function() { _wcFileIn.click(); });
         _wcRestBtn.style.cssText = 'font-size:12px;padding:3px 12px';
         _wcFileIn.addEventListener('change', function() {
             var f = _wcFileIn.files && _wcFileIn.files[0];
@@ -3672,7 +3672,7 @@ function renderDiagnostics(diag) {
                 _wcFileIn, _wcDlBtn, _wcRestBtn, _wcStatus
             ),
             node('div', { style: 'color:var(--wm-muted);font-size:11px;margin-top:6px' },
-                'Before sysupgrade: download backup. After sysupgrade: upload & restore.')
+                'Before sysupgrade: download config. After sysupgrade: upload & restore.')
         ));
     })();
 
@@ -4031,7 +4031,7 @@ return view.extend({
             makeStatusRow('Networks', 'networks'),
             makeStatusRow('Clients', 'clients'),
             makeStatusRow('Radios', 'radios'),
-            makeStatusRow('Country', 'country'));
+            makeStatusRow('Country code', 'country'));
 
         var statusDetails = node('details', { 'class': 'wm-status-details' },
             node('summary', { 'class': 'wm-status-summary' },

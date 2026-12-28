@@ -21,6 +21,7 @@
 	--wm-accent: var(--primary-color-high, var(--primary, #2f6fed));
 	--wm-danger: var(--error-color-high, var(--danger, #d64545));
 	--wm-on-accent: #ffffff;
+	--wm-on-warn: #ffffff;
 	--wm-ok: #1f7a4d;
 	--wm-warn: #8a5a00;
 	--wm-info: #2f6fed;
@@ -67,6 +68,7 @@
 	--wm-border: var(--border-color-medium, var(--border-color, #2f343d));
 	--wm-border-strong: var(--border-color-high, var(--border-strong, #414852));
 	--wm-accent: var(--primary-color-high, var(--primary, #6f9dff));
+	--wm-on-warn: #1a1400;
 	--wm-danger: var(--error-color-high, var(--danger, #ff7a76));
 	--wm-ok: #5fd39b;
 	--wm-warn: #e5ad57;
@@ -593,7 +595,7 @@
 
 .wm-btn-warning {
 	background: var(--wm-warn);
-	color: #1a1400;
+	color: var(--wm-on-warn);
 }
 
 .wm-btn-ghost {

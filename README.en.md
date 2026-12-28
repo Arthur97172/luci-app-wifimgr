@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Networks**, **Radios**, **Diagnostics** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
 
-Current version: **1.1.6**.
+Current version: **1.1.7**.
 
 ## Installation
 
@@ -85,7 +85,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 ### Radios
 
-- The top **Global settings** card shows the current country / regulatory domain and reboot hint on one line, with an Edit button below on the left (reboot required), and, where supported, the global TX power mode.
+- The top **Global settings** card shows the current country code and reboot hint on one line, with an Edit button below on the left (reboot required), and, where supported, the global TX power mode.
 - Shows band, channel, width, TX power and live state per radio.
 - Expanding each band's radio card lets you edit the WiFi mode (Legacy, N, AC, AX, BE — with only compatible choices per band), adapting the channel width list and showing or hiding options by mode; also edit channel, channel width, TX power, DFS / background radar, scan options, LPI, TWT, legacy rates, spatial reuse, explicit TxBF and preamble puncturing.
 - Switch global TX power mode: regulatory (regdb), eFuse max, or manual per-radio dBm.
@@ -96,7 +96,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Chipset / driver / hardware ID, firmware version, WiFi temperature, SoC temperature, country / regulatory domain and kernel version.
 - Radio statistics (including actual / configured TX power per radio) and recent throughput sparklines.
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
-- Wireless config backup / restore (download a `.txt` backup, upload to restore and reload WiFi automatically).
+- Wireless config backup / restore (download a `.txt` config, upload to restore and reload WiFi automatically).
 
 ### Running Logs
 
