@@ -56,9 +56,6 @@ msgstr ""
 msgid "Access point (MLO)"
 msgstr ""
 
-msgid "Active"
-msgstr ""
-
 msgid "Active (click to puncture)"
 msgstr ""
 
@@ -482,9 +479,6 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-msgid "Down"
-msgstr ""
-
 msgid "Downlink"
 msgstr ""
 
@@ -534,6 +528,9 @@ msgid "El Salvador"
 msgstr ""
 
 msgid "Enable only if you have 802.11b/g devices — reduces 2.4GHz performance for all clients."
+msgstr ""
+
+msgid "Enabled"
 msgstr ""
 
 msgid "Enabling WiFi 7..."
@@ -1205,6 +1202,9 @@ msgstr ""
 msgid "Router will reboot after changing the country (~60 seconds to reconnect)."
 msgstr ""
 
+msgid "Running"
+msgstr ""
+
 msgid "Running Logs"
 msgstr ""
 
@@ -1397,6 +1397,9 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
+msgid "Stopped"
+msgstr ""
+
 msgid "Stopping WiFi..."
 msgstr ""
 
@@ -1527,9 +1530,6 @@ msgid "United States Minor Outlying Islands"
 msgstr ""
 
 msgid "Unknown"
-msgstr ""
-
-msgid "Up"
 msgstr ""
 
 msgid "Uplink"

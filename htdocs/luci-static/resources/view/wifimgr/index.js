@@ -527,10 +527,10 @@ function bandPill(radio_id, extraClass) {
 
 function statusBadge(state) {
     var s = (state || '').toUpperCase();
-    var label = s === 'ENABLED'      ? 'Active'
-              : s === 'UP'          ? 'Up'
+    var label = s === 'ENABLED'      ? 'Enabled'
+              : s === 'UP'          ? 'Running'
               : s === 'DISABLED'    ? 'Disabled'
-              : s === 'DOWN'        ? 'Down'
+              : s === 'DOWN'        ? 'Stopped'
               : s === 'INIT_FAILED' ? 'Config error'
               : s === 'SCANNING'    ? 'Scanning…'
               : s === 'DISCONNECTED'? 'Disconnected'
