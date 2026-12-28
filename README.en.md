@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has five tabs: **Networks**, **Radios**, **Diagnostics**, **Link Policy** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
 
-Current version: **1.1.3**.
+Current version: **1.1.4**.
 
 ## Installation
 
@@ -66,8 +66,8 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Lists every wireless interface (AP, MLO AP, Station / MLO STA, WDS, relayd, Repeater) with SSID, band, state and client count.
 - Expanding an interface shows connection details, IP address, signal history, per-link (WiFi 7) status, TX/RX rates and noise floor, with quick Edit and Remove actions.
 - The connected **Clients** section is shown directly below the network list (the former Clients tab has been merged here); expand a client for per-link details, Neg-TTLM and disconnect.
-- Wizard-based creation (each wizard lets you pick the radio interface mode: Access point, Station, Mesh point, Ad-Hoc or Monitor):
-  - **Access point**: radio, SSID, password, encryption, channel / width, network, client isolation, hidden SSID, WDS and max clients.
+- Wizard-based creation (the Access point wizard lets you choose the WiFi mode — Legacy, N, AC, AX or BE — and adapts the channel and channel width lists, showing or hiding them as appropriate):
+  - **Access point**: radio, SSID, password, encryption, mode, channel / channel width, network, client isolation, hidden SSID, WDS and max clients.
   - **MLO access point (WiFi 7)**: multi-band link selection, automatic WPA3, per-link channel and width, disable EML.
   - **Station**: legacy or MLO uplink, nearby network scan, IP mode, BSSID lock, encryption and WDS.
   - **WDS / Bridge**: WDS 4-address mode or relayd ARP proxy.
@@ -84,6 +84,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 ### Radios
 
+- The top **Global settings** card shows the current country / regulatory domain with a Change button (reboot required) and, where supported, the global TX power mode.
 - Shows band, channel, width, TX power and live state per radio.
 - Edit channel, channel width, TX power, DFS / background radar, scan options, LPI, TWT, legacy rates, spatial reuse, explicit TxBF and preamble puncturing.
 - Switch global TX power mode: regulatory (regdb), eFuse max, or manual per-radio dBm.

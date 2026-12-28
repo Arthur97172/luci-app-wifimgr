@@ -1876,3 +1876,15 @@ msgstr ""
 
 msgid "Associated"
 msgstr ""
+
+msgid "AX"
+msgstr ""
+
+msgid "BE"
+msgstr ""
+
+msgid "GLOBAL SETTINGS"
+msgstr ""
+
+msgid "N"
+msgstr ""

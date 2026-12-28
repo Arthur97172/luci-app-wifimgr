@@ -1876,3 +1876,15 @@ msgstr "已认证"
 
 msgid "Associated"
 msgstr "已关联"
+
+msgid "AX"
+msgstr "AX"
+
+msgid "BE"
+msgstr "BE"
+
+msgid "GLOBAL SETTINGS"
+msgstr "全局设置"
+
+msgid "N"
+msgstr "N"

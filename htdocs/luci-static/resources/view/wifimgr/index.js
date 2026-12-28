@@ -275,8 +275,53 @@ function fallbackChannelOptions(rid, current) {
     return opts;
 }
 
-function widthOptionsFor(rid) {
+var WIFI_MODE_OPTS = [
+    ['legacy', 'Legacy'],
+    ['n',      'N'],
+    ['ac',     'AC'],
+    ['ax',     'AX'],
+    ['be',     'BE']
+];
+
+function wifiModeFromHtmode(htmode) {
+    var h = String(htmode || '').toUpperCase();
+    if (!h) return 'be';
+    if (h.indexOf('EHT') === 0) return 'be';
+    if (h.indexOf('HE') === 0) return 'ax';
+    if (h.indexOf('VHT') === 0) return 'ac';
+    if (h.indexOf('HT') === 0) return 'n';
+    return 'legacy';
+}
+
+function wifiModeSupportsBand(mode, band) {
+    if (mode === 'ac') return band === '5g';
+    if (mode === 'legacy' || mode === 'n') return band === '2g' || band === '5g';
+    return band === '2g' || band === '5g' || band === '6g';
+}
+
+function wifiModeHtmode(mode, width) {
+    if (mode === 'legacy') return 'NOHT';
+    var w = width && width !== 'auto' ? width : '20';
+    var prefix = mode === 'n' ? 'HT'
+        : mode === 'ac' ? 'VHT'
+        : mode === 'ax' ? 'HE'
+        : 'EHT';
+    return prefix + w;
+}
+
+function widthOptionsFor(rid, mode) {
     var b = radioBandKey(rid);
+    if (mode) {
+        if (mode === 'legacy') return [];
+        var bandMax = b === '2g' ? 40 : b === '6g' ? 320 : 160;
+        var modeMax = mode === 'n' ? 40 : mode === 'be' ? 320 : 160;
+        var cap = Math.min(bandMax, modeMax);
+        var out = [['auto', 'auto']];
+        [20, 40, 80, 160, 320].forEach(function(w) {
+            if (w <= cap) out.push([String(w), w + ' MHz']);
+        });
+        return out;
+    }
     if (b === '2g') return [['auto','auto'],['20','20 MHz'],['40','40 MHz']];
     if (b === '6g') return [['auto','auto'],['20','20 MHz'],['40','40 MHz'],['80','80 MHz'],['160','160 MHz'],['320','320 MHz']];
     return [['auto','auto'],['20','20 MHz'],['40','40 MHz'],['80','80 MHz'],['160','160 MHz']];
@@ -795,14 +840,10 @@ function selectEl(opts, cur) {
 // AP mode: lan/guest/iot  |  STA/uplink mode: wwan/lan
 // Returns a div element with ._getValue() method for reading current value.
 function networkSel(currentVal, forSTA) {
-    function optsFor(sta) {
-        return sta
-            ? [['wwan','wwan (uplink)'],['lan','lan'],['guest','guest'],['custom','custom…']]
-            : [['lan','lan'],['guest','guest'],['iot','iot'],['custom','custom…']];
-    }
-    var isSta  = !!forSTA;
-    var OPTS   = optsFor(isSta);
-    var val    = currentVal || (isSta ? 'wwan' : 'lan');
+    var OPTS = forSTA
+        ? [['wwan','wwan (uplink)'],['lan','lan'],['guest','guest'],['custom','custom…']]
+        : [['lan','lan'],['guest','guest'],['iot','iot'],['custom','custom…']];
+    var val  = currentVal || (forSTA ? 'wwan' : 'lan');
     var inList = OPTS.some(function(o) { return o[0] === val; });
     var sel     = selectEl(OPTS, inList ? val : 'custom');
     var customIn = inputField(inList ? '' : val, 'enter network name');
@@ -816,46 +857,7 @@ function networkSel(currentVal, forSTA) {
     });
     var wrap = node('div', { 'class': 'wm-network-wrap', style: 'width:100%' }, sel, customField);
     wrap._getValue = function() { return sel.value === 'custom' ? customIn.value.trim() : sel.value; };
-    wrap._setForSTA = function(sta) {
-        sta = !!sta;
-        if (sta === isSta) return;
-        var cur = wrap._getValue();
-        var oldDefault = isSta ? 'wwan' : 'lan';
-        var nextDefault = sta ? 'wwan' : 'lan';
-        isSta = sta;
-        var nextOpts = optsFor(isSta);
-        var exists = nextOpts.some(function(o) { return o[0] === cur; });
-        while (sel.firstChild) sel.removeChild(sel.firstChild);
-        nextOpts.forEach(function(o) { sel.appendChild(node('option', { value: o[0] }, o[1])); });
-        if (cur === oldDefault) {
-            sel.value = nextDefault;
-            customIn.value = '';
-        } else if (exists) {
-            sel.value = cur;
-            customIn.value = '';
-        } else if (cur) {
-            sel.value = 'custom';
-            customIn.value = cur;
-        } else {
-            sel.value = nextDefault;
-            customIn.value = '';
-        }
-        customField.style.display = sel.value === 'custom' ? '' : 'none';
-    };
     return wrap;
-}
-
-// Wireless interface modes available when adding a network.
-var IFACE_MODE_OPTS = [
-    ['ap',      'Access point'],
-    ['sta',     'Station'],
-    ['mesh',    'Mesh point'],
-    ['adhoc',   'Ad-Hoc'],
-    ['monitor', 'Monitor']
-];
-
-function ifaceEncRole(mode) {
-    return (mode === 'sta' || mode === 'mesh' || mode === 'adhoc') ? 'sta' : 'ap';
 }
 
 function formRow(lbl_text, inp) {
@@ -1064,24 +1066,13 @@ function wizardAP(onDone) {
     openModal('Add Access Point', function(body, close, setCloseable) {
         var ssidIn = inputField('', 'Network name (SSID)');
         var passIn = inputField('', 'Password', 'password');
-        var encSel = selectEl(encOptionsFor(radioForBandKey('5g')), 'sae-mixed');
-        var modeSel = selectEl(IFACE_MODE_OPTS, 'ap');
+        var radioSel = selectEl(radioOptions(), radioForBandKey('5g'));
         var applyDiv = node('div', {});
         var errDiv   = node('div', {});
 
-        body.appendChild(formRow('SSID', ssidIn));
-        body.appendChild(formRow('Password', pwdWrap(passIn)));
-        body.appendChild(formRow('Security', encSel));
-        body.appendChild(formRow('Mode', modeSel));
-        body.appendChild(errDiv);
-
-        // Advanced collapsible
-        var radioSel  = selectEl(radioOptions(), radioForBandKey('5g'));
-        if (radioBandKey(radioSel.value) === '6g')
-            encSel.value = 'sae';
-
         // Disable radios at MBSSID limit: MLO AP link + existing legacy AP = 2 → adding 3rd via wifi reload crashes MCU
         var _apAllBlocked = false;
+        var _capBlocked = {};
         (function() {
             var mloApRadios = new Set();
             (_data.mlds || []).filter(function(m) { return m.mode === 'ap'; }).forEach(function(m) {
@@ -1095,48 +1086,93 @@ function wizardAP(onDone) {
                 if (existingAps >= 1) {
                     opt.disabled = true;
                     opt.text += ' — at limit';
+                    _capBlocked[opt.value] = true;
                 }
             });
             var firstFree = Array.from(radioSel.options).find(function(o) { return !o.disabled; });
             if (firstFree) { radioSel.value = firstFree.value; } else { _apAllBlocked = true; }
         })();
+
+        var currentRadio = (_data.radios || []).filter(function(r) { return r.id === radioSel.value; })[0];
+        var modeSel = selectEl(WIFI_MODE_OPTS, wifiModeFromHtmode(currentRadio && currentRadio.htmode));
+        var encSel = selectEl(encOptionsFor(radioSel.value), 'sae-mixed');
+        if (radioBandKey(radioSel.value) === '6g')
+            encSel.value = 'sae';
+
+        body.appendChild(formRow('SSID', ssidIn));
+        body.appendChild(formRow('Password', pwdWrap(passIn)));
+        body.appendChild(formRow('Security', encSel));
+        body.appendChild(formRow('Mode', modeSel));
+        body.appendChild(errDiv);
+
+        // Advanced collapsible
         var chanSel  = selectEl(channelOptionsFor(radioSel.value), 'auto');
-        var widthSel = selectEl(widthOptionsFor(radioSel.value), 'auto');
+        var widthSel = selectEl(widthOptionsFor(radioSel.value, modeSel.value), 'auto');
+        var chanRow  = formRow('Channel', chanSel);
+        var widthRow = formRow('Channel width', widthSel);
+        widthRow.style.display = widthSel.options.length ? '' : 'none';
         var ifaceSel = networkSel('lan');
         var isoIn    = checkbox(false);
         var hidIn    = checkbox(false);
         var wdsCbAP  = checkbox(false);
         var maxIn    = inputField('', 'unlimited');
+        var modeTouched = false;
 
         var dfsNote = node('div', { style: 'color:var(--wm-warn);font-size:11px;margin-top:3px;display:none' },
             'DFS channels (52+) require ~60 s CAC scan — network appears after restart');
+        dfsNote.style.display = radioBandKey(radioSel.value) === '5g' ? '' : 'none';
 
         function refreshApEnc() {
             var curEnc = encSel.value;
-            var eOpts = encOptionsFor(radioSel.value, ifaceEncRole(modeSel.value));
+            var eOpts = encOptionsFor(radioSel.value);
             while (encSel.firstChild) encSel.removeChild(encSel.firstChild);
             eOpts.forEach(function(o) { encSel.appendChild(node('option', { value: o[0] }, o[1])); });
             if (eOpts.some(function(o) { return o[0] === curEnc; })) encSel.value = curEnc;
         }
-        radioSel.onchange = function() {
-            var opts = channelOptionsFor(radioSel.value);
-            while (chanSel.firstChild) chanSel.removeChild(chanSel.firstChild);
-            opts.forEach(function(o) { chanSel.appendChild(node('option', { value: o[0] }, o[1])); });
-            var wOpts = widthOptionsFor(radioSel.value);
-            while (widthSel.firstChild) widthSel.removeChild(widthSel.firstChild);
-            wOpts.forEach(function(o) { widthSel.appendChild(node('option', { value: o[0] }, o[1])); });
+        function syncRadioAvailability() {
+            var mode = modeSel.value;
+            Array.from(radioSel.options).forEach(function(opt) {
+                opt.disabled = !!_capBlocked[opt.value] || !wifiModeSupportsBand(mode, radioBandKey(opt.value));
+            });
+            var selOpt = radioSel.options[radioSel.selectedIndex];
+            if (!selOpt || selOpt.disabled) {
+                var alt = Array.from(radioSel.options).find(function(o) { return !o.disabled; });
+                if (alt) radioSel.value = alt.value;
+            }
+        }
+        function refreshChannelOptions() {
+            var cur = chanSel.value;
+            var opts = wifiModeSupportsBand(modeSel.value, radioBandKey(radioSel.value))
+                ? channelOptionsFor(radioSel.value)
+                : [['auto', 'auto']];
+            var next = opts.some(function(o) { return o[0] === cur; }) ? cur : 'auto';
+            applySelectOptions(chanSel, opts, next);
+        }
+        function refreshWidthOptions() {
+            var cur = widthSel.value;
+            var opts = widthOptionsFor(radioSel.value, modeSel.value);
+            var next = opts.some(function(o) { return o[0] === cur; }) ? cur : 'auto';
+            applySelectOptions(widthSel, opts, next);
+            widthRow.style.display = opts.length ? '' : 'none';
+        }
+        function refreshApOptions() {
+            syncRadioAvailability();
+            refreshChannelOptions();
+            refreshWidthOptions();
             refreshApEnc();
             dfsNote.style.display = radioBandKey(radioSel.value) === '5g' ? '' : 'none';
-        };
+        }
+        radioSel.onchange = refreshApOptions;
         modeSel.onchange = function() {
-            ifaceSel._setForSTA(modeSel.value === 'sta');
-            refreshApEnc();
+            modeTouched = true;
+            refreshApOptions();
         };
+
         var advBody = node('div', { style: 'margin-top:4px' });
         advBody.appendChild(formRow('Radio', radioSel));
         advBody.appendChild(dfsNote);
-        advBody.appendChild(formRow('Channel', chanSel));
-        advBody.appendChild(formRow('Width', widthSel));
+        advBody.appendChild(chanRow);
+        advBody.appendChild(widthRow);
         advBody.appendChild(formRow('Network', ifaceSel));
         advBody.appendChild(formRow('Isolate clients', isoIn));
         advBody.appendChild(sp('Blocks direct traffic between connected clients — useful for guest networks.', 'color:var(--wm-muted);font-size:11px;display:block;margin:-4px 0 4px'));
@@ -1147,36 +1183,40 @@ function wizardAP(onDone) {
 
         var goBtn = btn('Add Network', null, function() {
             if (_apAllBlocked) return;
-            var mode = modeSel.value;
             var ssid = ssidIn.value.trim();
             while (errDiv.firstChild) errDiv.removeChild(errDiv.firstChild);
-            if (mode !== 'monitor' && !ssid) { errDiv.appendChild(inlineErr('SSID is required')); return; }
+            if (!ssid) { errDiv.appendChild(inlineErr('SSID is required')); return; }
             var rid = radioSel.value;
             if (radioSel.options[radioSel.selectedIndex] && radioSel.options[radioSel.selectedIndex].disabled) {
                 errDiv.appendChild(inlineErr('Selected radio is at capacity — choose a different radio or remove an existing network first.')); return;
             }
-            var p = {};
-            if (mode !== 'monitor') {
-                p.ssid = ssid;
-                p.encryption = encSel.value;
-                if (passIn.value)   p.key     = passIn.value;
-                if (isoIn.checked)   p.isolate = '1';
-                if (hidIn.checked)   p.hidden  = '1';
-                if (wdsCbAP.checked) p.wds     = '1';
-                if (parseInt(maxIn.value) > 0) p.maxassoc = maxIn.value;
-                p.network = ifaceSel._getValue();
-            }
+            var mode = modeSel.value;
+            var p = { ssid: ssid, encryption: encSel.value };
+            if (passIn.value)   p.key     = passIn.value;
+            if (isoIn.checked)   p.isolate = '1';
+            if (hidIn.checked)   p.hidden  = '1';
+            if (wdsCbAP.checked) p.wds     = '1';
+            if (parseInt(maxIn.value) > 0) p.maxassoc = maxIn.value;
+            p.network = ifaceSel._getValue();
 
             applyFlow(applyDiv, function() {
                 var rp = {};
-                if (chanSel.value  !== 'auto') rp.channel = chanSel.value;
-                if (widthSel.value !== 'auto') rp.htmode  = 'EHT' + widthSel.value;
+                if (chanSel.value !== 'auto') rp.channel = chanSel.value;
+                var radioInfo = (_data.radios || []).filter(function(r) { return r.id === rid; })[0] || {};
+                var currentMode = wifiModeFromHtmode(radioInfo.htmode);
+                if (mode === 'legacy') {
+                    rp.htmode = 'NOHT';
+                } else if (widthSel.value !== 'auto') {
+                    rp.htmode = wifiModeHtmode(mode, widthSel.value);
+                } else if (modeTouched && mode !== currentMode) {
+                    rp.htmode = wifiModeHtmode(mode, 'auto');
+                }
                 var radioPromise = Object.keys(rp).length
                     ? wireless.radio_set(rid, rp)
                     : Promise.resolve({ ok: true, errors: [] });
                 return radioPromise.then(function(rR) {
                     if (!rR.ok) return { ok: false, errors: rR.errors || ['Radio settings failed'], restartRequired: 'none' };
-                    return wizard.wizard_iface(rid, mode, p);
+                    return wizard.wizard_ap(rid, p);
                 });
             }, function() { close(); if (onDone) onDone(); }, setCloseable);
         });
@@ -1195,14 +1235,12 @@ function wizardMLO(onDone) {
     openModal('Add WiFi 7 Network', function(body, close, setCloseable) {
         var ssidIn   = inputField('', 'Network name (SSID)');
         var passIn   = inputField('', 'Password (min 8 chars)', 'password');
-        var modeSel  = selectEl([['ap','Access point'],['sta','Station']], 'ap');
         var applyDiv = node('div', {});
 
         body.appendChild(node('div', { style: 'color:var(--wm-warn);font-size:12px;margin-bottom:12px;padding:8px;background:var(--wm-warn-soft);border-radius:4px;border-left:3px solid var(--wm-warn)' },
             'WPA3 will be used automatically. Select at least 2 bands.'));
         body.appendChild(formRow('SSID', ssidIn));
         body.appendChild(formRow('Password', pwdWrap(passIn)));
-        body.appendChild(formRow('Mode', modeSel));
 
         // Link toggle buttons
         var linkActive = {};
@@ -1270,9 +1308,6 @@ function wizardMLO(onDone) {
         var ifaceSel    = networkSel('lan');
         var isoIn       = checkbox(false);
         var emlDisableIn = checkbox(false);
-        modeSel.addEventListener('change', function() {
-            ifaceSel._setForSTA(modeSel.value === 'sta');
-        });
         advBody.appendChild(formRow('Network', ifaceSel));
         advBody.appendChild(formRow('Isolate clients', isoIn));
         advBody.appendChild(sp('Blocks direct traffic between connected clients — useful for guest networks.', 'color:var(--wm-muted);font-size:11px;display:block;margin:-4px 0 4px'));
@@ -1280,7 +1315,6 @@ function wizardMLO(onDone) {
         body.appendChild(collapsible('wiz_mlo_adv', 'Advanced parameters', function() { return advBody; }, false));
 
         var goBtn = btn('Create WiFi 7 Network', null, function() {
-            var mode = modeSel.value;
             var ssid = ssidIn.value.trim();
             if (!ssid) { body.appendChild(inlineErr('SSID is required')); return; }
             if (_mloBlocked) return;
@@ -1288,16 +1322,8 @@ function wizardMLO(onDone) {
             if (rids.length < 2) { body.appendChild(inlineErr('Select at least 2 bands')); return; }
             var p = { ssid: ssid, encryption: 'sae', network: ifaceSel._getValue() };
             if (passIn.value) p.key = passIn.value;
-            if (mode === 'ap') {
-                if (isoIn.checked) p.isolate = '1';
-                if (emlDisableIn.checked) p.eml_disable = '1';
-            } else {
-                var assocRid = rids.filter(function(r) { return radioBandKey(r) === '5g'; })[0] || rids[0];
-                var assocKey = radioBandKey(assocRid);
-                p.mlo = '1';
-                p.mld_assoc_phy = assocKey === '2g' ? 0 : assocKey === '5g' ? 1 : 2;
-                p.mld_allowed_phy_bitmap = 7;
-            }
+            if (isoIn.checked) p.isolate = '1';
+            if (emlDisableIn.checked) p.eml_disable = '1';
 
             applyFlow(applyDiv, function() {
                 return rids.reduce(function(chain, rid) {
@@ -1311,7 +1337,6 @@ function wizardMLO(onDone) {
                     });
                 }, Promise.resolve({ ok: true, errors: [] })).then(function(last) {
                     if (!last.ok) return { ok: false, errors: last.errors || ['Radio set failed'], restartRequired: 'none' };
-                    if (mode === 'sta') return wizard.wizard_sta(radioForBandKey('5g'), p);
                     return wizard.wizard_mlo(rids, p);
                 });
             }, function() { close(); if (onDone) onDone(); }, setCloseable);
@@ -1331,7 +1356,6 @@ function wizardStation(onDone) {
         var ssidIn   = inputField('', 'Upstream SSID');
         var passIn   = inputField('', 'Password', 'password');
         var mloCb    = checkbox(false);
-        var modeSel  = selectEl(IFACE_MODE_OPTS, 'sta');
         var bandSel  = selectEl(radioOptions(false), radioForBandKey('5g'));
         var assocOpts = [['1','5 GHz'],['0','2.4 GHz']];
         if (allRadioIds().some(function(r) { return radioBandKey(r) === '6g'; }))
@@ -1443,7 +1467,6 @@ function wizardStation(onDone) {
         body.appendChild(formRow('SSID', ssidRow));
         body.appendChild(scanErrDiv);
         body.appendChild(formRow('Password', pwdWrap(passIn)));
-        body.appendChild(formRow('Mode', modeSel));
         body.appendChild(mloRow);
         body.appendChild(mloHint);
         body.appendChild(mloConflictNote);
@@ -1481,16 +1504,6 @@ function wizardStation(onDone) {
         }
         bandSel.addEventListener('change', function() { updateStaEnc(); if (typeof updateBandNote === 'function') updateBandNote(); });
         mloCb.addEventListener('change', updateStaEnc);
-        modeSel.addEventListener('change', function() {
-            var isSta = modeSel.value === 'sta';
-            mloRow.style.display = isSta ? '' : 'none';
-            mloHint.style.display = isSta ? '' : 'none';
-            if (!isSta && mloCb.checked) {
-                mloCb.checked = false;
-                mloCb.dispatchEvent(new Event('change'));
-            }
-            ifaceSel._setForSTA(isSta);
-        });
 
         var advBody = node('div', { style: 'margin-top:4px' });
         advBody.appendChild(formRow('IP mode', ipSel));
@@ -1501,26 +1514,20 @@ function wizardStation(onDone) {
         body.appendChild(collapsible('wiz_sta_adv', 'Advanced parameters', function() { return advBody; }, false));
 
         var goBtn = btn('Add Station', null, function() {
-            var mode = modeSel.value;
             var ssid = ssidIn.value.trim();
-            if (mode !== 'monitor' && !ssid) { body.appendChild(inlineErr('SSID is required')); return; }
-            var isMlo = mode === 'sta' && mloCb.checked;
-            var p = {};
-            if (mode !== 'monitor') {
-                p.ssid = ssid;
-                p.network = ifaceSel._getValue();
-                if (passIn.value)            p.key        = passIn.value;
-                if (bssidIn.value.trim())    p.bssid      = bssidIn.value.trim();
-                if (encSel.value !== 'auto') p.encryption = encSel.value;
-                if (wdsCb.checked)           p.wds        = '1';
-            }
+            if (!ssid) { body.appendChild(inlineErr('SSID is required')); return; }
+            var isMlo = mloCb.checked;
+            var p = { ssid: ssid, network: ifaceSel._getValue() };
+            if (passIn.value)            p.key        = passIn.value;
+            if (bssidIn.value.trim())    p.bssid      = bssidIn.value.trim();
+            if (encSel.value !== 'auto') p.encryption = encSel.value;
+            if (wdsCb.checked)           p.wds        = '1';
             if (isMlo) {
                 p.mlo                    = '1';
                 p.mld_assoc_phy          = parseInt(assocSel.value);
                 p.mld_allowed_phy_bitmap = 7;
             }
             applyFlow(applyDiv, function() {
-                if (mode !== 'sta') return wizard.wizard_iface(bandSel.value, mode, p);
                 return wizard.wizard_sta(isMlo ? radioForBandKey('5g') : bandSel.value, p);
             }, function() { close(); if (onDone) onDone(); }, setCloseable);
         });
@@ -1536,7 +1543,6 @@ function wizardWDS(onDone) {
         var remoteMac = inputField('', 'AA:BB:CC:DD:EE:FF (optional)');
         var bandSel   = selectEl(radioOptions(false), radioForBandKey('5g'));
         var typeSel   = selectEl([['wds','WDS (4-address)'],['relayd','relayd (ARP proxy)']], 'wds');
-        var modeSel   = selectEl(IFACE_MODE_OPTS, 'sta');
         var applyDiv  = node('div', {});
 
         var _wdsMloRids = new Set();
@@ -1650,25 +1656,17 @@ function wizardWDS(onDone) {
         body.appendChild(formRow('SSID', ssidRow));
         body.appendChild(wdsErrDiv);
         body.appendChild(formRow('Password', pwdWrap(passIn)));
-        body.appendChild(formRow('Mode', modeSel));
         body.appendChild(formRow('Band', bandSel));
-        var wdsTypeRow = formRow('Bridge type', typeSel);
-        body.appendChild(wdsTypeRow);
+        body.appendChild(formRow('Bridge type', typeSel));
         body.appendChild(sp('WDS: L2 bridge, clients share upstream subnet — upstream AP must also have WDS/4-address mode enabled. relayd: ARP proxy, similar result, no AP-side config needed.', 'color:var(--wm-muted);font-size:11px;display:block;margin:-4px 0 4px'));
 
         var relaydNote = node('div', { style: 'display:none;margin:6px 0 2px;padding:8px 10px;background:var(--wm-warn-soft);border-left:3px solid var(--wm-warn);border-radius:3px;font-size:12px;color:var(--wm-warn)' },
             'Requires the', ' ', node('b', {}, 'relayd'), ' ', 'package on this router (apk add relayd).');
         body.appendChild(relaydNote);
         function updateWdsModeUi() {
-            var isSta = modeSel.value === 'sta';
-            wdsTypeRow.style.display = isSta ? '' : 'none';
-            relaydNote.style.display = (isSta && typeSel.value === 'relayd') ? '' : 'none';
+            relaydNote.style.display = typeSel.value === 'relayd' ? '' : 'none';
         }
         typeSel.addEventListener('change', updateWdsModeUi);
-        modeSel.addEventListener('change', function() {
-            ifaceSel._setForSTA(modeSel.value === 'sta');
-            updateWdsModeUi();
-        });
 
         var advBody = node('div', { style: 'margin-top:4px' });
         advBody.appendChild(formRow('Remote AP MAC', remoteMac));
@@ -1687,22 +1685,10 @@ function wizardWDS(onDone) {
             if (bandSel.options[bandSel.selectedIndex] && bandSel.options[bandSel.selectedIndex].disabled) {
                 body.appendChild(inlineErr('Selected band is part of an MLO group — choose a different band.')); return;
             }
-            var mode = modeSel.value;
             var ssid = ssidIn.value.trim();
-            if (mode !== 'monitor' && !ssid) { body.appendChild(inlineErr('SSID is required')); return; }
-            var useRelayd = mode === 'sta' && typeSel.value === 'relayd';
+            if (!ssid) { body.appendChild(inlineErr('SSID is required')); return; }
+            var useRelayd = typeSel.value === 'relayd';
             applyFlow(applyDiv, function() {
-                if (mode !== 'sta') {
-                    var q = {};
-                    if (mode !== 'monitor') {
-                        q.ssid = ssid;
-                        q.encryption = encSel.value;
-                        q.network = ifaceSel._getValue();
-                        if (passIn.value) q.key = passIn.value;
-                        if (remoteMac.value.trim()) q.bssid = remoteMac.value.trim();
-                    }
-                    return wizard.wizard_iface(bandSel.value, mode, q);
-                }
                 if (useRelayd) {
                     var p = { ssid: ssid, encryption: encSel.value };
                     if (passIn.value) p.key = passIn.value;
@@ -1725,7 +1711,6 @@ function wizardWDS(onDone) {
 function wizardRepeater(onDone) {
     openModal('Set Up Repeater', function(body, close, setCloseable) {
         var uplinkRadioSel = selectEl(radioOptions(false), radioForBandKey('5g'));
-        var modeSel = selectEl([['repeater','Repeater (station + access point)']], 'repeater');
         var scanErrDiv = node('div', {});
         var scanArea   = node('div', {});
         var step2      = node('div', { style: 'display:none' });
@@ -1883,7 +1868,6 @@ function wizardRepeater(onDone) {
             ' ', 'Clients get this router\'s LAN IP address.'));
         if (_repBlocked) body.appendChild(node('div', { style: 'color:var(--wm-danger);font-size:12px;margin-bottom:10px;padding:8px;background:var(--wm-danger-soft);border-radius:4px;border-left:3px solid var(--wm-danger)' },
             'Both uplink radios (2.4 GHz and 5 GHz) are part of an MLO group — Repeater is not possible. Remove the MLO network first.'));
-        body.appendChild(formRow('Mode', modeSel));
         body.appendChild(formRow('Uplink band', uplinkRadioSel));
         body.appendChild(node('div', { style: 'margin:8px 0' }, scanBtn));
         body.appendChild(scanErrDiv);
@@ -3037,26 +3021,23 @@ function renderRadios(data) {
     };
     var topCard = node('div', { 'class': 'wm-radio-top' },
         node('div', { 'class': 'wm-radio-country-row' },
-            node('div', {},
-                spClass(tr('Country'), 'wm-muted-inline'),
-                node('span', { 'class': 'wm-radio-country' }, country),
-                spClass(tr('— reboot required to change'), 'wm-hint-inline')
+            node('div', { 'class': 'wm-radio-country-info' },
+                spClass(tr('Country'), 'wm-radio-country-label'),
+                node('div', { 'class': 'wm-radio-country-value' },
+                    node('span', { 'class': 'wm-radio-country' }, country),
+                    spClass(tr('— reboot required to change'), 'wm-hint-inline')
+                )
             ),
             btn(tr('Change'), '#1e2a3a', function() { wizardCountry(_onApplied); })
         )
     );
-    if (sysinfo.chipset || sysinfo.driver) {
-        topCard.appendChild(node('div', { 'class': 'wm-device-line' },
-            spClass(tr('Device'), 'wm-field-label'),
-            spClass((sysinfo.chipset || '—') + (sysinfo.driver ? ' · ' + sysinfo.driver : ''), 'wm-device-value')));
-    }
     if (showTxMode) {
         topCard.appendChild(formRow('TX power mode', txModeSel));
         topCard.appendChild(modeHintEl);
         topCard.appendChild(node('div', { 'class': 'wm-actions' }, applyTxBtn));
         topCard.appendChild(sysApplyDiv);
     }
-    el.appendChild(card(topCard));
+    el.appendChild(card(spClass('GLOBAL SETTINGS', 'wm-card-title'), topCard));
 
     radios.forEach(function(r) {
         var applyDiv = node('div', {});
