@@ -13,12 +13,13 @@
 
 // Load all tab data in parallel. Returns a flat data object for the view.
 async function load_all() {
-    const [radiosRes, ifacesRes, mldsRes, clientsRes, uplinksRes, sysinfoRes, relaydRes] =
+    const [radiosRes, ifacesRes, mldsRes, clientsRes, meshesRes, uplinksRes, sysinfoRes, relaydRes] =
         await Promise.all([
             wireless.radio_get_all(),
             wireless.iface_get_all(),
             wireless.mld_get_all(),
             wireless.clients_get_all(),
+            wireless.mesh_get_all(),
             wireless.uplink_get_all(),
             wireless.system_get_info(),
             wireless.relayd_get()
@@ -28,6 +29,7 @@ async function load_all() {
         ifaces:  ifacesRes.ok  ? ifacesRes.data  : [],
         mlds:    mldsRes.ok    ? mldsRes.data     : [],
         clients: clientsRes.ok ? clientsRes.data  : [],
+        meshes:  meshesRes.ok  ? meshesRes.data   : [],
         uplinks: uplinksRes.ok ? uplinksRes.data  : [],
         sysinfo: sysinfoRes.ok ? sysinfoRes.data  : null,
         relayd:  relaydRes.ok  ? relaydRes.data   : { active: false, uplink_net: null },
@@ -36,6 +38,7 @@ async function load_all() {
             !ifacesRes.ok  ? 'iface_get_all: '  + ifacesRes.error : null,
             !mldsRes.ok    ? 'mld_get_all: '    + mldsRes.error   : null,
             !clientsRes.ok ? 'clients_get_all: '+ clientsRes.error: null,
+            !meshesRes.ok  ? 'mesh_get_all: '   + meshesRes.error : null,
         ].filter(Boolean)
     };
 }

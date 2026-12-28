@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Networks**, **Radios**, **Diagnostics** and **Link Policy**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
 
-Current version: **1.0.7**.
+Current version: **1.0.8**.
 
 ## Installation
 

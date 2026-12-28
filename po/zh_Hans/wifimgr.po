@@ -1792,3 +1792,63 @@ msgstr "■ 停止"
 
 msgid "▶ Resume"
 msgstr "▶ 继续"
+
+msgid "DEVICE / FIRMWARE"
+msgstr "设备 / 固件"
+
+msgid "Mesh Point"
+msgstr "Mesh 点"
+
+msgid "mesh point"
+msgstr "Mesh 点"
+
+msgid "mesh points"
+msgstr "Mesh 点"
+
+msgid "peer"
+msgstr "对端"
+
+msgid "peers"
+msgstr "对端"
+
+msgid "Peer"
+msgstr "对端"
+
+msgid "Peers"
+msgstr "对端"
+
+msgid "Mesh ID"
+msgstr "Mesh ID"
+
+msgid "Mesh forwarding"
+msgstr "Mesh 转发"
+
+msgid "Multicast rate"
+msgstr "组播速率"
+
+msgid "RSSI threshold"
+msgstr "RSSI 阈值"
+
+msgid "TTL"
+msgstr "TTL"
+
+msgid "No mesh peers connected."
+msgstr "未连接 Mesh 对端。"
+
+msgid "Connected peers"
+msgstr "已连接对端"
+
+msgid "Airtime metric"
+msgstr "空口时间度量"
+
+msgid "Connected to gate"
+msgstr "连接到网关"
+
+msgid "Authorized"
+msgstr "已授权"
+
+msgid "Authenticated"
+msgstr "已认证"
+
+msgid "Associated"
+msgstr "已关联"

@@ -458,7 +458,7 @@ async function iface_get_all() {
 
         const device = toArray(sec.device);
         const mode   = sec.mode || 'ap';
-        const ifname = ubusMap[sid] || null;
+        const ifname = ubusMap[sid] || sec.ifname || null;
 
         // Runtime status from hostapd / wpa_cli, with ubus and kernel-interface fallbacks
         const disabled = sec.disabled === '1';
@@ -491,7 +491,12 @@ async function iface_get_all() {
             wds:        sec.wds === '1',
             repeater:   sec.repeater === '1',
             ifname,
-            ssid:       sec.ssid       || null,
+            ssid:       sec.ssid || sec.mesh_id || null,
+            mesh_id:    sec.mesh_id || null,
+            mesh_fwding: sec.mesh_fwding !== undefined ? uciBool(sec.mesh_fwding) : null,
+            mesh_rssi_threshold: sec.mesh_rssi_threshold !== undefined ? uciInt(sec.mesh_rssi_threshold) : null,
+            mesh_ttl:   sec.mesh_ttl !== undefined ? uciInt(sec.mesh_ttl) : null,
+            mcast_rate: sec.mcast_rate !== undefined ? uciInt(sec.mcast_rate) : null,
             encryption: sec.encryption || 'none',
             key:        sec.key        || null,
             network:    sec.network    || null,
@@ -965,6 +970,118 @@ async function clients_get_all() {
     }
 
     return l2ok(clients);
+}
+
+// --- BLOCK 4b: mesh points ---
+
+function parseYesNo(v) {
+    if (v === true) return true;
+    if (v === false) return false;
+    const s = String(v == null ? '' : v).trim().toLowerCase();
+    return s === 'yes' || s === '1' || s === 'true';
+}
+
+function parseSignalNumber(v) {
+    if (typeof v === 'number' && !isNaN(v)) return v;
+    const m = String(v == null ? '' : v).match(/(-?\d+)/);
+    return m ? parseInt(m[1], 10) : null;
+}
+
+async function mesh_get_all() {
+    const [uciRes, ubusRes, iwDevRes] = await Promise.all([
+        system.uci_read('wireless'),
+        system.ubus_wireless_status(),
+        system.iw_dev()
+    ]);
+    if (!uciRes.ok) return l2err('uci_read failed');
+
+    const wData   = uciRes.data.wireless || {};
+    const ubusMap = ubusRes.ok ? buildIfnameMap(ubusRes.data) : {};
+    const iwIfaces = {};
+    if (iwDevRes.ok) {
+        for (const phyData of Object.values(iwDevRes.data.interfaces || {}))
+            for (const [iname, idata] of Object.entries(phyData.interfaces || {}))
+                iwIfaces[iname] = idata;
+    }
+
+    const meshes = [];
+    for (const [sid, sec] of Object.entries(wData)) {
+        if (sec['.type'] !== 'wifi-iface' || sec.mode !== 'mesh') continue;
+
+        const device   = toArray(sec.device);
+        const disabled = sec.disabled === '1';
+        const ifname   = ubusMap[sid] || sec.ifname || null;
+        const iwIf     = ifname ? iwIfaces[ifname] : null;
+        let status     = disabled ? 'DISABLED' : (!ifname ? 'INIT_FAILED' : 'DISABLED');
+        let iwinfo     = {};
+        let peersRaw   = [];
+
+        if (ifname && !disabled) {
+            const [infoRes, dumpRes] = await Promise.all([
+                system.ubus_iwinfo_info(ifname),
+                system.iw_station_dump(ifname)
+            ]);
+            if (infoRes.ok && infoRes.data) iwinfo = infoRes.data;
+            if (dumpRes.ok && Array.isArray(dumpRes.data)) peersRaw = dumpRes.data;
+            if (infoRes.ok || iwIf) status = 'ENABLED';
+        }
+
+        const chanRaw = String((iwIf && iwIf.channel) || '');
+        const chanM   = chanRaw.match(/(\d+)\s*\((\d+)\s*MHz\)/);
+        const bwM     = chanRaw.match(/width:\s*(\d+)\s*MHz/);
+        const txM     = String((iwIf && iwIf.txpower) || '').match(/^(\d+(?:\.\d+)?)/);
+
+        const peers = peersRaw.map(function(sta) {
+            return {
+                mac:               sta.mac || null,
+                ifname:            sta.iface || ifname,
+                llid:              sta['mesh llid'] != null ? sta['mesh llid'] : null,
+                plid:              sta['mesh plid'] != null ? sta['mesh plid'] : null,
+                plink:             sta['mesh plink'] || null,
+                airtime_metric:    sta['mesh airtime link metric'] != null
+                    ? parseInt(sta['mesh airtime link metric'], 10) : null,
+                connected_to_gate: parseYesNo(sta['mesh connected to gate']),
+                connected_to_auth: parseYesNo(sta['mesh connected to auth server']),
+                authorized:        parseYesNo(sta.authorized),
+                authenticated:     parseYesNo(sta.authenticated),
+                associated:        parseYesNo(sta.associated),
+                signal:            parseSignalNumber(sta.signal),
+                signal_avg:        parseSignalNumber(sta['signal avg']),
+                tx_bitrate:        sta['tx bitrate'] || null,
+                rx_bitrate:        sta['rx bitrate'] || null,
+                connected_time:    sta['connected time'] != null
+                    ? parseInt(sta['connected time'], 10) : null
+            };
+        }).filter(function(p) { return !!p.mac; });
+
+        const meshId = sec.mesh_id || sec.ssid || null;
+        meshes.push({
+            sid,
+            device,
+            ifname,
+            mesh_id:             meshId,
+            ssid:                iwinfo.ssid || meshId,
+            encryption:          sec.encryption || 'none',
+            key:                 sec.key || null,
+            network:             sec.network || null,
+            disabled,
+            status,
+            mesh_fwding:         sec.mesh_fwding !== undefined ? uciBool(sec.mesh_fwding) : null,
+            mesh_rssi_threshold: sec.mesh_rssi_threshold !== undefined ? uciInt(sec.mesh_rssi_threshold) : null,
+            mesh_ttl:            sec.mesh_ttl !== undefined ? uciInt(sec.mesh_ttl) : null,
+            mcast_rate:          sec.mcast_rate !== undefined ? uciInt(sec.mcast_rate) : null,
+            channel:             iwinfo.channel != null ? iwinfo.channel : (chanM ? parseInt(chanM[1], 10) : null),
+            freq:                iwinfo.frequency != null ? iwinfo.frequency : (chanM ? parseInt(chanM[2], 10) : null),
+            width_mhz:           bwM ? parseInt(bwM[1], 10) : null,
+            htmode:              iwinfo.htmode || null,
+            txpower:             iwinfo.txpower != null ? iwinfo.txpower : (txM ? parseFloat(txM[1]) : null),
+            signal:              iwinfo.signal != null ? iwinfo.signal : null,
+            noise:               iwinfo.noise != null ? iwinfo.noise : null,
+            peers
+        });
+    }
+
+    return l2ok(meshes);
 }
 
 function extractClientFlags(staData) {
@@ -1695,6 +1812,8 @@ const Wireless = {
     mld_get_all, mld_get, mld_set, mld_add, mld_remove,
     // clients
     clients_get_all, clients_get_by_iface, clients_deauth,
+    // mesh
+    mesh_get_all,
     // uplink
     uplink_get_all, uplink_scan, uplink_scan_all, uplink_connect, uplink_disconnect, uplink_get_status,
     // system

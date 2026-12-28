@@ -817,6 +817,10 @@
 		padding: 0.65rem 0.75rem;
 	}
 
+	.wm-linkpolicy-section {
+		padding: 0 0.75rem;
+	}
+
 	.wm-modal-overlay {
 		align-items: flex-end;
 		padding: 0;
@@ -958,8 +962,22 @@
 
 .wm-linkpolicy-title {
 	color: var(--wm-accent);
+	font-family: inherit;
 	font-weight: 700;
 	font-size: 0.85rem;
+	letter-spacing: 0;
+	line-height: 1.3;
+}
+
+.wm-linkpolicy .wm-section-label {
+	display: block;
+	color: var(--wm-accent);
+	font-family: inherit;
+	font-size: 0.85rem;
+	font-weight: 700;
+	letter-spacing: 0;
+	line-height: 1.3;
+	margin: 0 0 0.45rem;
 }
 
 .wm-linkpolicy-row {
@@ -998,6 +1016,7 @@
 
 .wm-linkpolicy-section {
 	min-width: 0;
+	padding: 0 0.9rem;
 }
 
 .wm-linkpolicy-table {
@@ -1020,6 +1039,10 @@
 .wm-linkpolicy-td {
 	padding: 0.3rem 0.5rem;
 	color: var(--wm-text);
+}
+
+.wm-linkpolicy-td:first-child {
+	padding-left: 0;
 }
 
 .wm-linkpolicy-tr {
@@ -1202,6 +1225,7 @@
 	flex-wrap: wrap;
 	gap: 0.5rem;
 	margin-bottom: 0.75rem;
+	padding-left: 0.5rem;
 }
 
 .wm-section-title {
@@ -1275,10 +1299,16 @@
 .wm-card-title {
 	display: block;
 	color: var(--wm-muted);
+	font-family: inherit;
 	font-size: 0.7rem;
 	font-weight: 700;
 	letter-spacing: 0.06em;
-	margin-bottom: 0.55rem;
+	line-height: 1.3;
+	margin-bottom: 0.7rem;
+}
+
+.wm-collapsible-hdr .wm-card-title {
+	margin-bottom: 0;
 }
 
 .wm-diag-meta {

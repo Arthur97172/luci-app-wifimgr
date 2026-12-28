@@ -1792,3 +1792,63 @@ msgstr ""
 
 msgid "▶ Resume"
 msgstr ""
+
+msgid "DEVICE / FIRMWARE"
+msgstr ""
+
+msgid "Mesh Point"
+msgstr ""
+
+msgid "mesh point"
+msgstr ""
+
+msgid "mesh points"
+msgstr ""
+
+msgid "peer"
+msgstr ""
+
+msgid "peers"
+msgstr ""
+
+msgid "Peer"
+msgstr ""
+
+msgid "Peers"
+msgstr ""
+
+msgid "Mesh ID"
+msgstr ""
+
+msgid "Mesh forwarding"
+msgstr ""
+
+msgid "Multicast rate"
+msgstr ""
+
+msgid "RSSI threshold"
+msgstr ""
+
+msgid "TTL"
+msgstr ""
+
+msgid "No mesh peers connected."
+msgstr ""
+
+msgid "Connected peers"
+msgstr ""
+
+msgid "Airtime metric"
+msgstr ""
+
+msgid "Connected to gate"
+msgstr ""
+
+msgid "Authorized"
+msgstr ""
+
+msgid "Authenticated"
+msgstr ""
+
+msgid "Associated"
+msgstr ""
