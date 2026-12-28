@@ -980,6 +980,9 @@ msgstr ""
 msgid "Network (L3)"
 msgstr ""
 
+msgid "Network Management"
+msgstr ""
+
 msgid "Network name"
 msgstr ""
 
@@ -1143,6 +1146,9 @@ msgid "RX"
 msgstr ""
 
 msgid "Radio"
+msgstr ""
+
+msgid "Radio Management"
 msgstr ""
 
 msgid "Radio set failed"

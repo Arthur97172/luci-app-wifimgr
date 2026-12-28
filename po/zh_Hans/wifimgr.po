@@ -980,6 +980,9 @@ msgstr "网络"
 msgid "Network (L3)"
 msgstr "网络 (三层)"
 
+msgid "Network Management"
+msgstr "网络管理"
+
 msgid "Network name"
 msgstr "网络名称"
 
@@ -1144,6 +1147,9 @@ msgstr "接收"
 
 msgid "Radio"
 msgstr "射频"
+
+msgid "Radio Management"
+msgstr "射频管理"
 
 msgid "Radio set failed"
 msgstr "射频设置失败"

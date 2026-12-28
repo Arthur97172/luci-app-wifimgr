@@ -68,8 +68,8 @@ var _luciUpdate = { checked: false, latest: null, busy: false, status: '' };
 // Networks (including connected Clients) | Radios | Diagnostics | Running Logs
 
 var TAB_DEFS = [
-    { id: 'networks',    label: 'Networks' },
-    { id: 'radios',      label: 'Radios' },
+    { id: 'networks',    label: 'Network Management' },
+    { id: 'radios',      label: 'Radio Management' },
     { id: 'diagnostics', label: 'Diagnostics' },
     { id: 'logs',        label: 'Running Logs' }
 ];
