@@ -147,11 +147,116 @@ function radioForBandKey(key) {
     return def;
 }
 
-function channelOptionsFor(rid) {
+var _channelListCache = {}; // 'rid|country' → parsed iw channels
+
+function channelCacheKey(rid, country) {
+    return rid + '|' + (country || '');
+}
+
+function radioCountryFor(rid) {
+    var radios = (_data && _data.radios) || [];
+    var r = radios.find(function(x) { return x.id === rid; });
+    if (r && r.country) return r.country;
+    return (radios[0] && radios[0].country) || '';
+}
+
+function channelBandFromFreq(freq) {
+    freq = Number(freq);
+    if (freq >= 2400 && freq < 2500) return '2g';
+    if (freq >= 5150 && freq < 5925) return '5g';
+    if (freq >= 5925 && freq <= 7125) return '6g';
+    return 'other';
+}
+
+function channelsForBand(rid, list) {
+    var band = radioBandKey(rid);
+    var out = [], seen = {};
+    (list || []).forEach(function(c) {
+        if (!c || c.channel == null) return;
+        if (c.freq != null && channelBandFromFreq(c.freq) !== band) return;
+        if (c.dfs_state === 'disabled') return;
+        var n = parseInt(c.channel, 10);
+        if (!isFinite(n) || seen[n]) return;
+        seen[n] = true;
+        // iw prints radar/DFS details on indented lines after the channel line,
+        // which parseIwChannels may not capture; derive 5 GHz DFS from frequency.
+        var isDfs = !!c.dfs || (band === '5g' && c.freq >= 5260 && c.freq <= 5720);
+        out.push({ channel: n, dfs: isDfs });
+    });
+    out.sort(function(a, b) { return a.channel - b.channel; });
+    return out;
+}
+
+function channelOptsFromList(rid, list, current) {
+    var out = [['auto', 'auto']];
+    var seen = { auto: true };
+    channelsForBand(rid, list).forEach(function(c) {
+        var v = String(c.channel);
+        if (seen[v]) return;
+        seen[v] = true;
+        out.push([v, v + (c.dfs ? ' (DFS)' : '')]);
+    });
+    if (current && current !== 'auto' && !seen[current]) out.push([current, current]);
+    return out;
+}
+
+function staticChannelOptionsFor(rid) {
     var b = radioBandKey(rid);
-    if (b === '2g') return [['auto','auto'],['1','1'],['6','6'],['11','11']];
-    if (b === '6g') return [['auto','auto'],['1','1'],['5','5'],['9','9'],['33','33'],['37','37'],['69','69']];
-    return [['auto','auto'],['36','36'],['40','40'],['44','44'],['48','48'],['52','52 (DFS)'],['56','56 (DFS)'],['60','60 (DFS)'],['64','64 (DFS)'],['100','100 (DFS)'],['104','104 (DFS)'],['108','108 (DFS)'],['112','112 (DFS)'],['116','116 (DFS)'],['120','120 (DFS)'],['124','124 (DFS)'],['128','128 (DFS)'],['132','132 (DFS)'],['136','136 (DFS)'],['140','140 (DFS)'],['144','144 (DFS)'],['149','149'],['153','153'],['157','157'],['161','161'],['165','165']];
+    var out = [['auto', 'auto']];
+    if (b === '2g') {
+        for (var i = 1; i <= 13; i++) out.push([String(i), String(i)]);
+        return out;
+    }
+    if (b === '6g') {
+        for (var c = 1; c <= 233; c += 4) out.push([String(c), String(c)]);
+        return out;
+    }
+    [36,40,44,48,52,56,60,64,100,104,108,112,116,120,124,128,132,136,140,144,149,153,157,161,165].forEach(function(c) {
+        out.push([String(c), String(c) + (c >= 52 && c <= 144 ? ' (DFS)' : '')]);
+    });
+    return out;
+}
+
+function channelOptionsFor(rid) {
+    var key = channelCacheKey(rid, radioCountryFor(rid));
+    var cached = _channelListCache[key];
+    if (Array.isArray(cached) && cached.length) return channelOptsFromList(rid, cached, null);
+    return staticChannelOptionsFor(rid);
+}
+
+function applySelectOptions(sel, opts, value) {
+    while (sel.firstChild) sel.removeChild(sel.firstChild);
+    opts.forEach(function(o) {
+        var op = node('option', { value: o[0] }, o[1]);
+        if (o[0] === value) op.setAttribute('selected', 'selected');
+        sel.appendChild(op);
+    });
+    if (value != null) sel.value = value;
+}
+
+function loadChannelsForRadio(rid, country, onDone) {
+    var key = channelCacheKey(rid, country);
+    var cached = _channelListCache[key];
+    if (Array.isArray(cached)) { onDone(cached); return; }
+    if (cached && typeof cached.then === 'function') { cached.then(onDone); return; }
+    var p = layer2.radio_get_channels(rid).then(function(res) {
+        var list = (res && res.ok && Array.isArray(res.data)) ? res.data : [];
+        if (list.length) _channelListCache[key] = list;
+        else delete _channelListCache[key];
+        return list;
+    }).catch(function() {
+        delete _channelListCache[key];
+        return [];
+    });
+    _channelListCache[key] = p;
+    p.then(onDone);
+}
+
+function fallbackChannelOptions(rid, current) {
+    var opts = staticChannelOptionsFor(rid);
+    if (current && current !== 'auto' && !opts.some(function(o) { return o[0] === current; }))
+        opts.push([current, current]);
+    return opts;
 }
 
 function widthOptionsFor(rid) {
@@ -2483,7 +2588,8 @@ function renderRadios(data) {
     var el     = node('div', {});
 
     // Country + TX power mode card — both system-wide settings
-    var country = (radios.length ? radios[0].country : null) || '—';
+    var countryCode = (radios.length ? radios[0].country : null) || '';
+    var country = countryCode || '—';
     var curTxMode = (radios.length ? radios[0].txpower_mode : null) || 'regdb';
     var TX_MODES = [['regdb','Regulatory (country regdb)'],['efuse_max','eFuse max (hardware maximum)'],['manual','Manual (per-radio dBm)']];
     var txModeSel = selectEl(TX_MODES, _pendingTxMode || curTxMode);
@@ -2561,7 +2667,26 @@ function renderRadios(data) {
                 ? [['EHT160','160 MHz (EHT)'],['EHT80','80 MHz'],['EHT40','40 MHz'],['EHT20','20 MHz'],['VHT160','160 MHz (VHT)']]
                 : [['EHT40','40 MHz (EHT)'],['EHT20','20 MHz'],['HT40+','HT40+'],['HT40-','HT40-'],['HT20','20 MHz (HT)']];
 
-        var chIn   = inputField(r.channel === 'auto' || r.channel == null ? 'auto' : String(r.channel), 'auto or channel number');
+        var chCur = r.channel === 'auto' || r.channel == null ? 'auto' : String(r.channel);
+        var chInitial = [['auto', 'auto']];
+        if (chCur !== 'auto') chInitial.push([chCur, chCur]);
+        var chSel  = selectEl(chInitial, chCur);
+        var chChannels = [];
+        var chCountry  = r.country || countryCode || '';
+        var chCacheKey = channelCacheKey(r.id, chCountry);
+        var chCached   = _channelListCache[chCacheKey];
+        var chLoaded   = function(list) {
+            if (list && list.length) {
+                chChannels = list;
+                var val = chSel.value || chCur;
+                applySelectOptions(chSel, channelOptsFromList(r.id, list, val), val);
+            } else {
+                var fval = chSel.value || chCur;
+                applySelectOptions(chSel, fallbackChannelOptions(r.id, fval), fval);
+            }
+        };
+        if (Array.isArray(chCached) && chCached.length) chLoaded(chCached);
+        else loadChannelsForRadio(r.id, chCountry, chLoaded);
         var htSel  = selectEl(htOpts, r.htmode);
         var txIn   = inputField(r.txpower_uci != null ? String(r.txpower_uci) : '', '1–30 dBm');
         radioTxInputs.push({ rid: r.id, txIn: txIn });
@@ -2685,12 +2810,16 @@ function renderRadios(data) {
                         advResult.appendChild(sp('No networks found.', 'color:var(--wm-faint);font-size:11px'));
                         return;
                     }
-                    // Candidate channels per band
-                    var cands = rb === '2g'
-                        ? [1,2,3,4,5,6,7,8,9,10,11,12,13]
-                        : rb === '6g'
-                            ? [1,5,9,13,17,21,25,29,33,37,41,45,49,53,57,61,65,69,73,77,81,85,89,93]
-                            : [36,40,44,48,52,56,60,64,100,104,108,112,116,120,124,128,132,136,140,144,149,153,157,161,165];
+                    // Candidate channels per band — prefer the channels matched to
+                    // the current country regulatory domain, fall back to defaults.
+                    var matched = channelsForBand(r.id, chChannels).map(function(c) { return c.channel; });
+                    var cands = matched.length
+                        ? matched
+                        : (rb === '2g'
+                            ? [1,2,3,4,5,6,7,8,9,10,11,12,13]
+                            : rb === '6g'
+                                ? [1,5,9,13,17,21,25,29,33,37,41,45,49,53,57,61,65,69,73,77,81,85,89,93]
+                                : [36,40,44,48,52,56,60,64,100,104,108,112,116,120,124,128,132,136,140,144,149,153,157,161,165]);
                     var is2g = rb === '2g';
                     // Score: lower = less interference
                     var scores = {};
@@ -2724,7 +2853,7 @@ function renderRadios(data) {
                             style: 'background:var(--wm-surface-2);border:1px solid ' + color + ';color:' + color +
                                    ';font-size:11px;padding:1px 8px;border-radius:3px;cursor:pointer'
                         }, 'CH ' + ch);
-                        chBtn.onclick = function() { chIn.value = String(ch); };
+                        chBtn.onclick = function() { chSel.value = String(ch); };
                         wrap.appendChild(chBtn);
                         if (i < 2) wrap.appendChild(sp('·', 'color:var(--wm-border-strong);font-size:11px'));
                     });
@@ -2739,7 +2868,7 @@ function renderRadios(data) {
             advBtn.style.cssText += ';padding:2px 10px;font-size:11px';
 
             var chWrap = node('div', {});
-            chWrap.appendChild(node('div', { 'class': 'wm-channel-row' }, chIn, advBtn));
+            chWrap.appendChild(node('div', { 'class': 'wm-channel-row' }, chSel, advBtn));
             chWrap.appendChild(advResult);
             if (rb === '5g') chWrap.appendChild(sp('DFS channels (CAC ~60s): 52–144', 'display:block;color:var(--wm-muted);font-size:11px;margin-top:3px'));
             b.appendChild(formRow('Channel', chWrap));
@@ -2773,7 +2902,7 @@ function renderRadios(data) {
                     if (disIn.checked && !r.disabled) {
                         if (!confirm(tr('WARNING: Disabling this radio changes the WiFi 7 topology. Re-enabling requires a power cycle. Continue?'))) return;
                     }
-                    var p = { channel: chIn.value.trim() || 'auto', htmode: htSel.value,
+                    var p = { channel: chSel.value || 'auto', htmode: htSel.value,
                               background_radar: bgIn.checked ? '1' : '0',
                               noscan: nsIn.checked ? '1' : '0',
                               disabled: disIn.checked ? '1' : '0' };
