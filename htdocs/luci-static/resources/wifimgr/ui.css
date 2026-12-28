@@ -1101,7 +1101,7 @@
 }
 
 .wm-linkpolicy-sub {
-	margin-left: 0.25rem;
+	margin: 0.45rem 0 0 0.25rem;
 }
 
 .wm-linkpolicy-name {
@@ -1445,7 +1445,24 @@
 	}
 }
 
+.wm-section-head > .wm-actions {
+	padding-right: 0.5rem;
+}
+
 /* Channel row and network row actions — keep controls readable and un-squeezed */
+.wm-channel-form-row {
+	align-items: flex-start;
+}
+
+.wm-channel-form-row .wm-form-label {
+	padding-top: 0.4rem;
+}
+
+.wm-radio-select {
+	width: 10rem;
+	max-width: 100%;
+}
+
 .wm-channel-row {
 	display: flex;
 	align-items: center;
@@ -1454,15 +1471,32 @@
 	min-width: 0;
 }
 
-.wm-channel-row .wm-input,
-.wm-channel-row .wm-select {
+.wm-channel-row .wm-input {
 	flex: 1 1 7rem;
 	width: auto;
 	min-width: 5.5rem;
 }
 
+.wm-channel-row .wm-select,
+.wm-channel-row .wm-radio-select {
+	flex: 0 1 auto;
+	width: 10rem;
+	min-width: 0;
+	max-width: 100%;
+}
+
 .wm-channel-row .wm-btn {
 	flex: 0 0 auto;
+}
+
+@media (max-width: 640px) {
+	.wm-channel-form-row {
+		align-items: stretch;
+	}
+
+	.wm-channel-form-row .wm-form-label {
+		padding-top: 0;
+	}
 }
 
 .wm-net-actions {

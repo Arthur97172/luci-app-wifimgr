@@ -1141,6 +1141,16 @@ async function system_logs() {
     }
 }
 
+async function system_clear_logs() {
+    try {
+        const res = await fs.exec('/bin/sh', ['-c', '/etc/init.d/log restart >/dev/null 2>&1']);
+        if (res.code !== 0) return mkErr('exec_failed');
+        return ok(null);
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
 async function system_exec(cmd, args) {
     try {
         const res = await fs.exec(cmd, Array.isArray(args) ? args : []);
@@ -1327,6 +1337,7 @@ const System = {
     system_wifi_reload,
     system_reboot,
     system_logs,
+    system_clear_logs,
     system_exec,
     wireless_backup,
     wireless_restore,

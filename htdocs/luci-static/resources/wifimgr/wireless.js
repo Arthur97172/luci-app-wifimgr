@@ -1612,6 +1612,11 @@ async function system_get_logs() {
     return res.ok ? res.data : null;
 }
 
+async function system_clear_logs() {
+    const res = await system.system_clear_logs();
+    return res.ok ? l2ok(null) : l2err(res.error);
+}
+
 async function system_get_txpower_info(band) {
     const res = await system.sysfs_txpower_info(band);
     return res.ok ? res.data : null;
@@ -1693,7 +1698,7 @@ const Wireless = {
     // uplink
     uplink_get_all, uplink_scan, uplink_scan_all, uplink_connect, uplink_disconnect, uplink_get_status,
     // system
-    system_get_info, system_apply, system_apply_poll, system_all_up, system_get_logs, system_get_txpower_info,
+    system_get_info, system_apply, system_apply_poll, system_all_up, system_get_logs, system_clear_logs, system_get_txpower_info,
     // relayd
     relayd_setup, relayd_remove, relayd_get, fw_wan_add_network, repeater_fw_remove,
     // passthrough

@@ -1,0 +1,53 @@
+#!/bin/sh
+# Cold-boot TX power fix for MediaTek MT7996 / MT7995 / MT7992 family (mt76).
+# On affected MT79xx firmware the driver sets phy->txpower=20 at probe and
+# mac80211 skips BSS_CHANGED_TXPOWER when info->txpower == phy->txpower, so
+# TMAC stays 0 (3 dBm). Nudge txpower to 19 dBm (mismatch triggers the MCU
+# call), then restore the configured value. Other WiFi devices are untouched.
+
+[ "$ACTION" = "add" ] || exit 0
+
+fix_phy() {
+	local mt76_dir="$1"
+	local phy="$2"
+	local lock="/tmp/.mt76-txpower-fix-${phy}"
+
+	(
+		# One worker per PHY; several AP interfaces can raise add events.
+		mkdir "$lock" 2>/dev/null || exit 0
+		trap 'rmdir "$lock" 2>/dev/null' EXIT HUP INT TERM
+
+		i=0
+		while [ "$(cat "$mt76_dir/sku_disable" 2>/dev/null)" != "0" ]; do
+			i=$((i + 1))
+			[ "$i" -ge 120 ] && exit 0
+			sleep 1
+		done
+
+		# Apply to every band directory exposed by this mt76 PHY.
+		for bd in "$mt76_dir"/band*; do
+			[ -d "$bd" ] || continue
+			band=$(basename "$bd")
+			idx=${band#band}
+			case "$idx" in
+				''|*[!0-9]*) continue ;;
+			esac
+			txpower=$(uci -q get "wireless.radio${idx}.txpower")
+			iw phy "$phy" set txpower fixed 1900 radio "$idx" 2>/dev/null
+			sleep 1
+			if [ -n "$txpower" ]; then
+				iw phy "$phy" set txpower fixed "${txpower}00" radio "$idx" 2>/dev/null
+			else
+				iw phy "$phy" set txpower auto radio "$idx" 2>/dev/null
+			fi
+		done
+	) >/dev/null 2>&1 &
+}
+
+for d in /sys/kernel/debug/ieee80211/phy*/mt76; do
+	[ -r "$d/sku_disable" ] || continue
+	phy=$(basename "$(dirname "$d")")
+	case "$INTERFACE" in
+		"${phy}"-ap*|"${phy}".*-ap*) fix_phy "$d" "$phy" ;;
+	esac
+done

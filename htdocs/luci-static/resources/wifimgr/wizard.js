@@ -56,6 +56,10 @@ async function load_diag() {
     };
 }
 
+async function clear_logs() {
+    return wireless.system_clear_logs();
+}
+
 // Load channel list (for Radios tab ACS/channel selector).
 async function load_channels() {
     const ids = await wireless.radio_ids();
@@ -245,6 +249,7 @@ async function steerd_set_mode(mode) {
 
 const Wizard = {
     load_all, load_diag, load_channels, scan,
+    clear_logs,
     start_apply, poll_apply,
     wizard_ap, wizard_mlo, wizard_sta, wizard_relayd, wizard_repeater, wizard_country,
     load_steerd, steerd_start, steerd_stop, steerd_set_mode

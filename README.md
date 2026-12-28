@@ -4,9 +4,9 @@
 
 一个面向 OpenWrt / LuCI 的通用 WiFi 管理插件：集中管理无线网络、客户端、射频参数、多链路（MLO / WiFi 7）配置与诊断信息。前端使用 LuCI JavaScript 编写，后端通过 rpcd 调用 `uci`、`ubus`、`iw`、`hostapd_cli`、`wpa_cli` 等系统工具，不依赖额外运行时，也不绑定特定主板或无线芯片。
 
-插件入口位于 **网络 → WiFi Manager**（`admin/network/wifimgr`），包含「网络」「射频」「诊断」「链路策略」四个标签页；已连接客户端显示在「网络」页下方的「Clients」区域。
+插件入口位于 **网络 → WiFi管家**（`admin/network/wifimgr`），包含「网络」「射频」「诊断」「链路策略」四个标签页；已连接客户端显示在「网络」页下方的「Clients」区域。
 
-当前版本：**1.0.5**。
+当前版本：**1.0.6**。
 
 ## 安装
 
@@ -33,7 +33,7 @@
    apk add --allow-untrusted /tmp/luci-i18n-wifimgr-zh-cn-*.apk
    ```
 
-3. 刷新 LuCI，入口出现在「网络 → WiFi Manager」。
+3. 刷新 LuCI，入口出现在「网络 → WiFi管家」。
 
 > 未安装语言包时界面显示英文。界面语言跟随 LuCI 的当前语言：LuCI 为简体中文时显示中文，为英文时显示英文。安装包架构为 `all`，ARM / x86 / MIPS 等平台通用。
 
@@ -136,8 +136,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 
 ## 附加组件
 
-- **首次启动默认配置**（`/etc/init.d/wifimgr-defaults`）：首次启动时为所有无线射频设置国家码，并为出厂 SSID（如 `OpenWrt`、`OpenWrt-*`、`MT76_AP_MLD`）设置默认密码与 WPA3 加密。只执行一次，之后的修改不会在升级时被覆盖。
-- **MT7996 系列开机 TX 功率修正**（`/etc/hotplug.d/net/10-mt76-txpower-fix`）：仅在检测到 mt76 `sku_disable` 调试接口时生效，修正冷启动后 MT7996 / MT7995 / MT7992 系列部分频段发射功率异常的问题；其他设备不执行任何操作。
+- **MT7996 系列开机 TX 功率修正**（`/etc/hotplug.d/net/99-mt76-txpower-fix`）：仅在检测到 mt76 `sku_disable` 调试接口时生效，修正冷启动后 MT7996 / MT7995 / MT7992 系列部分频段发射功率异常的问题；其他设备不执行任何操作。同一 PHY 只运行一个修正任务，并带超时保护。
 - **mlo-steerd**：可选的 MLO 链路引导守护进程，不由本插件捆绑；如已安装则插件会自动启用并展示「链路策略」控制。
 
 ## 安全说明
@@ -165,8 +164,7 @@ luci-app-wifimgr/
 │   ├── templates/wifimgr.pot                 # 翻译模板
 │   └── zh_Hans/wifimgr.po                    # 简体中文翻译
 ├── root/
-│   ├── etc/hotplug.d/net/10-mt76-txpower-fix
-│   ├── etc/init.d/wifimgr-defaults
+│   ├── etc/hotplug.d/net/99-mt76-txpower-fix
 │   └── usr/share/
 │       ├── luci/menu.d/                      # 菜单与隐藏原无线页面的配置
 │       └── rpcd/acl.d/                       # rpcd 权限定义

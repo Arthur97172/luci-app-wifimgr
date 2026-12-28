@@ -341,6 +341,9 @@ msgstr ""
 msgid "Christmas Island"
 msgstr ""
 
+msgid "Clear logs"
+msgstr ""
+
 msgid "Client isolation"
 msgstr ""
 
@@ -479,10 +482,10 @@ msgstr ""
 msgid "Downlink"
 msgstr ""
 
-msgid "Download .txt"
+msgid "Download backup"
 msgstr ""
 
-msgid "Download backup"
+msgid "Download logs"
 msgstr ""
 
 msgid "Downloaded — %s"
@@ -1173,6 +1176,9 @@ msgid "Restored — wifi reloading…"
 msgstr ""
 
 msgid "Romania"
+msgstr ""
+
+msgid "Router will reboot after changing the country (~60 seconds to reconnect)."
 msgstr ""
 
 msgid "Russia"

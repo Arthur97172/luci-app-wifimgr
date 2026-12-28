@@ -2671,6 +2671,7 @@ function renderRadios(data) {
         var chInitial = [['auto', 'auto']];
         if (chCur !== 'auto') chInitial.push([chCur, chCur]);
         var chSel  = selectEl(chInitial, chCur);
+        chSel.classList.add('wm-radio-select');
         var chChannels = [];
         var chCountry  = r.country || countryCode || '';
         var chCacheKey = channelCacheKey(r.id, chCountry);
@@ -2688,6 +2689,7 @@ function renderRadios(data) {
         if (Array.isArray(chCached) && chCached.length) chLoaded(chCached);
         else loadChannelsForRadio(r.id, chCountry, chLoaded);
         var htSel  = selectEl(htOpts, r.htmode);
+        htSel.classList.add('wm-radio-select');
         var txIn   = inputField(r.txpower_uci != null ? String(r.txpower_uci) : '', '1–30 dBm');
         radioTxInputs.push({ rid: r.id, txIn: txIn });
         var bgIn   = checkbox(r.background_radar);
@@ -2871,7 +2873,9 @@ function renderRadios(data) {
             chWrap.appendChild(node('div', { 'class': 'wm-channel-row' }, chSel, advBtn));
             chWrap.appendChild(advResult);
             if (rb === '5g') chWrap.appendChild(sp('DFS channels (CAC ~60s): 52–144', 'display:block;color:var(--wm-muted);font-size:11px;margin-top:3px'));
-            b.appendChild(formRow('Channel', chWrap));
+            var chRow = formRow('Channel', chWrap);
+            chRow.classList.add('wm-channel-form-row');
+            b.appendChild(chRow);
             b.appendChild(formRow('Channel width', htSel));
             var txRow = formRow('TX power (dBm)', txIn);
             txRow.className = 'txpower-manual-row';
@@ -3238,19 +3242,38 @@ function renderDiagnostics(diag) {
     }
 
     // Logs
-    if (diag.logs) {
+    if (diag.logs != null) {
         el.appendChild(card(collapsible('diag_logs', 'System Logs', function() {
-            var tail = diag.logs.split('\n').slice(-100).join('\n');
-            var dlBtn = btnSecondary('Download .txt', function() {
-                var blob = new Blob([diag.logs], { type: 'text/plain' });
+            var logText = diag.logs || '';
+            var tail = logText.split('\n').slice(-100).join('\n');
+            var dlBtn = btnSecondary('Download logs', function() {
+                var blob = new Blob([logText], { type: 'text/plain' });
                 var a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);
                 a.download = 'wifimgr-syslog.txt';
                 a.click();
             });
-            dlBtn.style.cssText = 'margin-bottom:6px;font-size:11px;padding:2px 10px';
+            dlBtn.style.cssText = 'font-size:11px;padding:2px 10px';
+            var logStatus = sp('', 'font-size:11px;color:var(--wm-muted);margin-left:6px');
+            var clearBtn = btnSecondary('Clear logs', function() {
+                if (clearBtn.disabled) return;
+                clearBtn.disabled = true;
+                clearBtn.style.opacity = '0.6';
+                logStatus.textContent = '';
+                wizard.clear_logs().then(function(res) {
+                    clearBtn.disabled = false;
+                    clearBtn.style.opacity = '';
+                    if (!res.ok) {
+                        logStatus.textContent = tfmt('Error: %s', res.error || tr('failed'));
+                        return;
+                    }
+                    loadDiag();
+                });
+            });
+            clearBtn.style.cssText = 'font-size:11px;padding:2px 10px';
+            var btnRow = node('div', { style: 'display:flex;align-items:center;flex-wrap:wrap;gap:6px' }, dlBtn, clearBtn, logStatus);
             var wrap = node('div', { style: 'margin-top:6px' });
-            wrap.appendChild(dlBtn);
+            wrap.appendChild(btnRow);
             wrap.appendChild(node('pre', { style: 'color:var(--wm-muted);font-size:11px;max-height:280px;overflow-y:auto;margin:6px 0 0;white-space:pre-wrap' }, tail));
             return wrap;
         }, false)));

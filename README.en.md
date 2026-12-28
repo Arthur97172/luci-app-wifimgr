@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Networks**, **Radios**, **Diagnostics** and **Link Policy**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
 
-Current version: **1.0.5**.
+Current version: **1.0.6**.
 
 ## Installation
 
@@ -136,8 +136,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 ## Bundled helpers
 
-- **First-boot defaults** (`/etc/init.d/wifimgr-defaults`): on first boot sets a country code on all radios and applies a default password and WPA3 encryption to factory SSIDs (`OpenWrt`, `OpenWrt-*`, `MT76_AP_MLD`). It runs once, so later user changes survive upgrades.
-- **MT7996-family boot-time TX power fix** (`/etc/hotplug.d/net/10-mt76-txpower-fix`): only acts when the mt76 `sku_disable` debugfs entry is present, fixing low TX power on some radios after cold boot on MT7996 / MT7995 / MT7992 family devices; it does nothing on other devices.
+- **MT7996-family boot-time TX power fix** (`/etc/hotplug.d/net/99-mt76-txpower-fix`): only acts when the mt76 `sku_disable` debugfs entry is present, fixing low TX power on some radios after cold boot on MT7996 / MT7995 / MT7992 family devices; it does nothing on other devices. One worker per PHY with a timeout guard.
 - **mlo-steerd**: optional MLO link steering daemon, not bundled with this plugin; if installed, the plugin enables it and exposes controls in the Link Policy tab.
 
 ## Security notes
@@ -165,8 +164,7 @@ luci-app-wifimgr/
 │   ├── templates/wifimgr.pot                 # Translation template
 │   └── zh_Hans/wifimgr.po                    # Simplified Chinese translation
 ├── root/
-│   ├── etc/hotplug.d/net/10-mt76-txpower-fix
-│   ├── etc/init.d/wifimgr-defaults
+│   ├── etc/hotplug.d/net/99-mt76-txpower-fix
 │   └── usr/share/
 │       ├── luci/menu.d/                      # Menu and hide-original-wireless config
 │       └── rpcd/acl.d/                       # rpcd permissions

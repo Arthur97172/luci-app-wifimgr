@@ -341,6 +341,9 @@ msgstr "选择上级网络"
 msgid "Christmas Island"
 msgstr "圣诞岛"
 
+msgid "Clear logs"
+msgstr "清空日志"
+
 msgid "Client isolation"
 msgstr "客户端隔离"
 
@@ -479,11 +482,11 @@ msgstr "已关闭"
 msgid "Downlink"
 msgstr "下行"
 
-msgid "Download .txt"
-msgstr "下载 .txt"
-
 msgid "Download backup"
 msgstr "下载备份"
+
+msgid "Download logs"
+msgstr "下载日志"
 
 msgid "Downloaded — %s"
 msgstr "已下载 — %s"
@@ -1175,6 +1178,9 @@ msgstr "已恢复 — 正在重载无线配置…"
 msgid "Romania"
 msgstr "罗马尼亚"
 
+msgid "Router will reboot after changing the country (~60 seconds to reconnect)."
+msgstr "更改国家后路由器将重启（重新连接约需 60 秒）。"
+
 msgid "Russia"
 msgstr "俄罗斯"
 
@@ -1614,7 +1620,7 @@ msgid "WiFi 7 setup requires at least 2 radios."
 msgstr "WiFi 7 设置至少需要 2 个射频。"
 
 msgid "WiFi Manager"
-msgstr "WiFi 管理器"
+msgstr "WiFi管家"
 
 msgid "WiFi gen."
 msgstr "WiFi 代际"
