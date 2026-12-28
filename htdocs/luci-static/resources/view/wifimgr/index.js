@@ -423,10 +423,10 @@ function div(style) {
     return el;
 }
 
-function bandPill(radio_id) {
+function bandPill(radio_id, extraClass) {
     var band = radioBandKey(radio_id);
     return node('span', {
-        'class': 'wm-band-pill wm-band-' + band,
+        'class': 'wm-band-pill wm-band-' + band + (extraClass ? ' ' + extraClass : ''),
         style: 'margin-right:4px'
     }, radioBandLabel(radio_id));
 }
@@ -2864,7 +2864,14 @@ function renderRadios(data) {
     var curTxMode = (radios.length ? radios[0].txpower_mode : null) || 'regdb';
     var TX_MODES = [['regdb','Regulatory (country regdb)'],['efuse_max','eFuse max (hardware maximum)'],['manual','Manual (per-radio dBm)']];
     var txModeSel = selectEl(TX_MODES, _pendingTxMode || curTxMode);
-    var radioTxInputs = []; // populated in radios.forEach below; used by system Apply button
+    var radioTxSelects = []; // populated in radios.forEach below; used by system Apply button
+    function txPowerOptions(cur) {
+        var opts = [['', '—']];
+        for (var dbm = 1; dbm <= 30; dbm++) opts.push([String(dbm), dbm + ' dBm']);
+        var curNum = cur != null && String(cur).trim() !== '' ? parseInt(cur, 10) : NaN;
+        if (!isNaN(curNum) && (curNum < 1 || curNum > 30)) opts.push([String(curNum), curNum + ' dBm']);
+        return opts;
+    }
     var sysApplyDiv = node('div', {});
     var modeHints = {
         regdb:     'Regulatory: country SKU table enforced — stays within legal limits.',
@@ -2877,9 +2884,9 @@ function renderRadios(data) {
             var mode = txModeSel.value;
             var modeChanged = mode !== curTxMode;
             if (!modeChanged && mode === 'manual') {
-                var txPromises = radioTxInputs
-                    .filter(function(item) { return item.txIn.value.trim(); })
-                    .map(function(item) { return wireless.radio_set(item.rid, { txpower: item.txIn.value.trim() }); });
+                var txPromises = radioTxSelects
+                    .filter(function(item) { return item.txSel.value.trim(); })
+                    .map(function(item) { return wireless.radio_set(item.rid, { txpower: item.txSel.value.trim() }); });
                 if (!txPromises.length) return Promise.resolve({ ok: true, restartRequired: 'reboot', errors: [] });
                 return Promise.all(txPromises).then(function() {
                     _pendingTxMode = null;
@@ -2890,9 +2897,9 @@ function renderRadios(data) {
                 if (!modeRes.ok) return modeRes;
                 _pendingTxMode = null;
                 if (mode !== 'manual') return modeRes;
-                var txPromises = radioTxInputs
-                    .filter(function(item) { return item.txIn.value.trim(); })
-                    .map(function(item) { return wireless.radio_set(item.rid, { txpower: item.txIn.value.trim() }); });
+                var txPromises = radioTxSelects
+                    .filter(function(item) { return item.txSel.value.trim(); })
+                    .map(function(item) { return wireless.radio_set(item.rid, { txpower: item.txSel.value.trim() }); });
                 if (!txPromises.length) return modeRes;
                 return Promise.all(txPromises).then(function() { return modeRes; });
             });
@@ -2961,8 +2968,9 @@ function renderRadios(data) {
         else loadChannelsForRadio(r.id, chCountry, chLoaded);
         var htSel  = selectEl(htOpts, r.htmode);
         htSel.classList.add('wm-radio-select');
-        var txIn   = inputField(r.txpower_uci != null ? String(r.txpower_uci) : '', '1–30 dBm');
-        radioTxInputs.push({ rid: r.id, txIn: txIn });
+        var txSel  = selectEl(txPowerOptions(r.txpower_uci), r.txpower_uci != null ? String(r.txpower_uci) : '');
+        txSel.classList.add('wm-radio-select');
+        radioTxSelects.push({ rid: r.id, txSel: txSel });
         var bgIn   = checkbox(r.background_radar);
         var nsIn   = checkbox(r.noscan);
         var disIn  = checkbox(r.disabled);
@@ -3149,8 +3157,8 @@ function renderRadios(data) {
             chRow.classList.add('wm-channel-form-row');
             b.appendChild(chRow);
             b.appendChild(formRow('Channel width', htSel));
-            var txRow = formRow('TX power (dBm)', txIn);
-            txRow.className = 'txpower-manual-row';
+            var txRow = formRow('TX power (dBm)', txSel);
+            txRow.classList.add('txpower-manual-row');
             txRow.style.display = (!showTxMode || r.txpower_mode === 'manual' || txModeSel.value === 'manual') ? '' : 'none';
             b.appendChild(txRow);
             b.appendChild(formRow('Background radar', bgIn));
@@ -3181,7 +3189,7 @@ function renderRadios(data) {
                               background_radar: bgIn.checked ? '1' : '0',
                               noscan: nsIn.checked ? '1' : '0',
                               disabled: disIn.checked ? '1' : '0' };
-                    if (txIn.value.trim()) p.txpower = txIn.value.trim();
+                    if (txSel.value.trim()) p.txpower = txSel.value.trim();
                     if (lpiPsdIn  !== null) p.lpi_psd         = lpiPsdIn.checked  ? '1' : '0';
                     if (lpiEnhIn  !== null) p.lpi_bcn_enhance  = lpiEnhIn.checked  ? '1' : '0';
                     if (lpiSkuIn  !== null && lpiSkuIn.value.trim()) p.lpi_sku_idx = lpiSkuIn.value.trim();
@@ -3207,7 +3215,7 @@ function renderRadios(data) {
         };
 
         var hdrEl = node('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
-            bandPill(r.id),
+            bandPill(r.id, 'wm-radio-title'),
             sp('CH ' + (r.channel || '?') + ' · ' + (r.htmode || '?') + ' · TX ' + (r.txpower_actual != null ? r.txpower_actual + ' dBm' : '?'), 'color:var(--wm-muted);font-size:12px'),
             statusBadge(r.disabled ? 'DOWN' : (r.up ? 'UP' : 'DOWN')),
             tpEl
