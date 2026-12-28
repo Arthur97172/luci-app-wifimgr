@@ -3260,16 +3260,13 @@ function renderRadios(data) {
                 (function(bi) {
                     var active = !((r.pp_bitmap || 0) & (1 << bi));
                     var btn = node('button', {
-                        style: 'width:32px;height:26px;font-size:10px;border-radius:3px;cursor:pointer;border:1px solid;' +
-                               (active ? 'background:var(--wm-ok-soft);border-color:var(--wm-ok-border);color:var(--wm-ok)' : 'background:var(--wm-danger-soft);border-color:var(--wm-danger-border);color:var(--wm-danger)')
+                        'class': 'wm-pp-bit' + (active ? ' wm-pp-active' : '')
                     }, String(bi));
                     btn.title = active ? 'Active (click to puncture)' : 'Punctured (click to restore)';
                     btn._ppActive = active;
                     btn.onclick = function() {
                         btn._ppActive = !btn._ppActive;
-                        btn.style.background    = btn._ppActive ? 'var(--wm-ok-soft)' : 'var(--wm-danger-soft)';
-                        btn.style.borderColor   = btn._ppActive ? 'var(--wm-ok-border)' : 'var(--wm-danger-border)';
-                        btn.style.color         = btn._ppActive ? 'var(--wm-ok)'    : 'var(--wm-danger)';
+                        btn.classList.toggle('wm-pp-active', btn._ppActive);
                         btn.title = btn._ppActive ? 'Active (click to puncture)' : 'Punctured (click to restore)';
                     };
                     ppBitButtons.push(btn);
