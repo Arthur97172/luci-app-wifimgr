@@ -247,27 +247,16 @@ async function wizard_country(country) {
 
 // --- STEERD ---
 
-async function load_steerd(clients) {
-    const [statusRes, noiseRes, modeRes] = await Promise.all([
+async function load_steerd() {
+    const [statusRes, modeRes] = await Promise.all([
         wireless.steerd_get_status(),
-        wireless.iw_survey_noise(),
         wireless.steerd_get_mode()
     ]);
     const sd = statusRes.ok
         ? statusRes.data
-        : { running: false, pid: null, log: [], script_present: false };
-    const noise = noiseRes.ok ? noiseRes.data : {};
+        : { running: false, pid: null, log: [], script_present: false, config_present: false };
     const mode = modeRes.ok ? modeRes.data : 'auto';
-
-    // Fetch Neg-TTLM for each MLMR client (max_simul_links > 1) in parallel
-    const mlmrClients = (clients || []).filter(function(c) { return c.is_mld && c.max_simul_links > 1; });
-    const neg_ttlm = {};
-    await Promise.all(mlmrClients.map(async function(c) {
-        const res = await wireless.hostapd_get_neg_ttlm('ap-mld-1', c.mac);
-        neg_ttlm[c.mac] = res.ok ? res.data : { active: false, tids: [] };
-    }));
-
-    return Object.assign({}, sd, { noise, neg_ttlm, mode });
+    return Object.assign({}, sd, { mode });
 }
 
 async function steerd_start() {

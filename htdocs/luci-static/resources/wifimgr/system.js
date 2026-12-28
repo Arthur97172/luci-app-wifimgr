@@ -1193,6 +1193,13 @@ async function wireless_restore(content) {
 
 // --- GROUP 8: mlo-steerd daemon control ---
 
+const STEERD_SCRIPT = '/root/mlo-steerd.sh';
+const STEERD_MODES = ['auto', 'all_on', '5g_only'];
+// Match only the daemon process (command or first arg is the script path).
+// Using ps fields avoids matching the `sh -c ...` wrapper that contains the
+// script path/pattern, which made `pgrep -f mlo-steerd` match itself.
+const STEERD_PIDS_SH = "ps w | awk '$5 == \"" + STEERD_SCRIPT + "\" || $6 == \"" + STEERD_SCRIPT + "\" {print $1}'";
+
 // Returns Neg-TTLM TID mapping for a given client MAC from hostapd.
 // { active: bool, tids: [ { tid, uplink, downlink } ] }
 async function hostapd_get_neg_ttlm(ifname, mac) {
@@ -1214,17 +1221,19 @@ async function hostapd_get_neg_ttlm(ifname, mac) {
 
 async function steerd_status() {
     try {
-        const [pidRes, logRes, scriptRes] = await Promise.all([
-            fs.exec('/bin/sh', ['-c', 'pgrep -f mlo-steerd | head -1']),
+        const [pidRes, logRes, scriptRes, modeRes] = await Promise.all([
+            fs.exec('/bin/sh', ['-c', STEERD_PIDS_SH + ' | head -1']),
             fs.exec('/bin/sh', ['-c', 'tail -25 /tmp/steerd.log 2>/dev/null || true']),
-            fs.exec('/bin/sh', ['-c', 'test -f /root/mlo-steerd.sh && echo yes || echo no'])
+            fs.exec('/bin/sh', ['-c', 'test -f ' + STEERD_SCRIPT + ' && echo yes || echo no']),
+            fs.exec('/sbin/uci', ['-q', 'get', 'mlo-steerd.global.mode'])
         ]);
         const pid = (pidRes.stdout || '').trim();
         return ok({
             running:         pid !== '',
             pid:             pid ? parseInt(pid) : null,
             log:             (logRes.stdout || '').trim().split('\n').filter(Boolean),
-            script_present:  (scriptRes.stdout || '').trim() === 'yes'
+            script_present:  (scriptRes.stdout || '').trim() === 'yes',
+            config_present:  modeRes.code === 0 && (modeRes.stdout || '').trim() !== ''
         });
     } catch(e) {
         return mkErr('exec_failed');
@@ -1233,9 +1242,10 @@ async function steerd_status() {
 
 async function steerd_start() {
     try {
-        const res = await fs.exec('/bin/sh', ['-c',
-            '(sh /root/mlo-steerd.sh </dev/null >/tmp/steerd.log 2>&1 &); sleep 1; pgrep -f mlo-steerd >/dev/null'
-        ]);
+        const hasPid = 'test -n "$(' + STEERD_PIDS_SH + ')"';
+        const cmd = 'sh ' + STEERD_SCRIPT + ' </dev/null >/tmp/steerd.log 2>&1 & ' +
+            'i=0; while [ $i -lt 5 ]; do ' + hasPid + ' && exit 0; sleep 1; i=$((i+1)); done; exit 1';
+        const res = await fs.exec('/bin/sh', ['-c', cmd]);
         return res.code === 0 ? ok(null) : mkErr('start_failed');
     } catch(e) {
         return mkErr('exec_failed');
@@ -1244,7 +1254,9 @@ async function steerd_start() {
 
 async function steerd_stop() {
     try {
-        await fs.exec('/bin/sh', ['-c', 'kill $(pgrep -f mlo-steerd) 2>/dev/null; true']);
+        const cmd = 'pids=$(' + STEERD_PIDS_SH + '); [ -z "$pids" ] || kill $pids 2>/dev/null; ' +
+            'i=0; while [ $i -lt 5 ]; do pids=$(' + STEERD_PIDS_SH + '); [ -z "$pids" ] && break; sleep 1; i=$((i+1)); done; true';
+        await fs.exec('/bin/sh', ['-c', cmd]);
         return ok(null);
     } catch(e) {
         return mkErr('exec_failed');
@@ -1254,8 +1266,8 @@ async function steerd_stop() {
 async function steerd_get_mode() {
     try {
         const res = await fs.exec('/sbin/uci', ['-q', 'get', 'mlo-steerd.global.mode']);
-        const mode = (res.stdout || '').trim();
-        return ok(mode || 'auto');
+        const raw = (res.stdout || '').trim();
+        return ok(STEERD_MODES.includes(raw) ? raw : 'auto');
     } catch(e) {
         return ok('auto');
     }
@@ -1263,10 +1275,19 @@ async function steerd_get_mode() {
 
 async function steerd_set_mode(mode) {
     try {
+        if (!STEERD_MODES.includes(mode)) return mkErr('invalid_mode');
         const res = await fs.exec('/bin/sh', ['-c',
             `/sbin/uci set 'mlo-steerd.global.mode=${mode}' && /sbin/uci commit mlo-steerd`
         ]);
-        return res.code === 0 ? ok(null) : mkErr('uci_failed');
+        if (res.code !== 0) return mkErr('uci_failed');
+        // Restart a running daemon so the new mode takes effect immediately.
+        const pidRes = await fs.exec('/bin/sh', ['-c', STEERD_PIDS_SH + ' | head -1']);
+        if ((pidRes.stdout || '').trim()) {
+            await steerd_stop();
+            const started = await steerd_start();
+            if (!started.ok) return mkErr('restart_failed');
+        }
+        return ok(null);
     } catch(e) {
         return mkErr('exec_failed');
     }

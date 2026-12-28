@@ -858,10 +858,6 @@
 		padding: 0.65rem 0.75rem;
 	}
 
-	.wm-linkpolicy-section {
-		padding: 0 0.75rem;
-	}
-
 	.wm-modal-overlay {
 		align-items: flex-end;
 		padding: 0;
@@ -1013,140 +1009,65 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* link policy tab                                                     */
+/* mlo-steerd card (Running Logs) + Neg-TTLM (client details)          */
 /* ------------------------------------------------------------------ */
 
-.wm-linkpolicy {
-	display: flex;
-	flex-direction: column;
-	gap: 0.75rem;
+.wm-steerd {
+	min-width: 0;
 }
 
-.wm-linkpolicy-title {
-	color: var(--wm-accent);
-	font-family: inherit;
-	font-weight: 700;
-	font-size: 0.85rem;
-	letter-spacing: 0;
-	line-height: 1.3;
-}
-
-.wm-linkpolicy .wm-section-label {
-	display: block;
-	color: var(--wm-accent);
-	font-family: inherit;
-	font-size: 0.85rem;
-	font-weight: 700;
-	letter-spacing: 0;
-	line-height: 1.3;
-	margin: 0 0 0.45rem;
-}
-
-.wm-linkpolicy-row {
+.wm-steerd-row {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
 	flex-wrap: wrap;
 }
 
-.wm-linkpolicy-wrap {
+.wm-steerd-mode-row {
 	align-items: flex-start;
+	margin-top: 0.45rem;
 }
 
-.wm-linkpolicy-label {
+.wm-steerd-name {
+	margin-right: 0.2rem;
 	flex-shrink: 0;
 }
 
-.wm-linkpolicy-deploy {
-	margin-left: 0.25rem;
-	font-size: 0.75rem;
+.wm-steerd-deploy {
+	margin-left: 0.1rem;
+	font-size: 0.72rem;
 }
 
-.wm-linkpolicy-btn-end {
+.wm-steerd-btn-end {
 	margin-left: auto;
 }
 
-.wm-linkpolicy-modes {
+.wm-steerd-modes {
 	display: flex;
 	gap: 0.4rem;
 	flex-wrap: wrap;
 }
 
-.wm-linkpolicy-mode-active {
+.wm-steerd-mode-active {
 	cursor: default;
 }
 
-.wm-linkpolicy-section {
-	min-width: 0;
-	padding: 0 0.9rem;
-}
-
-.wm-linkpolicy-table {
-	border-collapse: collapse;
+.wm-steerd-btn {
+	padding: 0.25rem 0.65rem;
 	font-size: 0.75rem;
 }
 
-.wm-linkpolicy-table-full {
-	width: 100%;
+.wm-steerd .wm-section-label {
+	color: var(--wm-accent);
+	font-size: 0.75rem;
+	margin: 0.6rem 0 0.3rem;
 }
 
-.wm-linkpolicy-th {
-	color: var(--wm-faint);
-	padding: 0.2rem 0.6rem 0.2rem 0;
-	font-size: 0.68rem;
-	white-space: nowrap;
-	text-align: left;
+.wm-ttlm {
+	margin-top: 0.65rem;
 }
 
-.wm-linkpolicy-td {
-	padding: 0.3rem 0.5rem;
-	color: var(--wm-text);
-}
-
-.wm-linkpolicy-td:first-child {
-	padding-left: 0;
-}
-
-.wm-linkpolicy-tr {
-	border-bottom: 1px solid var(--wm-border);
-}
-
-.wm-linkpolicy-mono {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-	font-size: 0.7rem;
-}
-
-.wm-linkpolicy-strong {
-	font-weight: 700;
-}
-
-.wm-linkpolicy-detail {
-	padding: 0.15rem 0.5rem 0.4rem 1.25rem;
-}
-
-.wm-linkpolicy-links {
-	display: flex;
-	gap: 0.6rem;
-	flex-wrap: wrap;
-	align-items: center;
-}
-
-.wm-linkpolicy-link {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.3rem;
-}
-
-.wm-linkpolicy-link-sig {
-	font-size: 0.7rem;
-	color: var(--wm-muted);
-}
-
-.wm-linkpolicy-ttlm {
-	margin-top: 0.15rem;
-}
-
-.wm-linkpolicy-ttlm-title {
+.wm-ttlm-title {
 	color: var(--wm-accent);
 	font-size: 0.7rem;
 	font-weight: 700;
@@ -1154,22 +1075,29 @@
 	margin-bottom: 0.25rem;
 }
 
-.wm-linkpolicy-ttlm-table {
+.wm-ttlm-table {
+	border-collapse: collapse;
 	font-size: 0.7rem;
 }
 
-.wm-linkpolicy-ttlm-th {
+.wm-ttlm-th {
 	color: var(--wm-faint);
 	padding: 0.05rem 0.6rem 0.05rem 0;
 	font-size: 0.65rem;
 	text-align: left;
 }
 
-.wm-linkpolicy-ttlm-val {
-	color: var(--wm-accent);
+.wm-ttlm-td {
+	padding: 0.12rem 0.6rem 0.12rem 0;
+	color: var(--wm-text);
 }
 
-.wm-linkpolicy-ac {
+.wm-ttlm-val {
+	color: var(--wm-accent);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.wm-ttlm-ac {
 	display: inline-block;
 	padding: 0.05rem 0.3rem;
 	border-radius: 2px;
@@ -1179,27 +1107,16 @@
 	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-.wm-linkpolicy-italic {
+.wm-ttlm-hint {
+	color: var(--wm-faint);
 	font-style: italic;
 	font-size: 0.7rem;
 }
 
 @media (max-width: 640px) {
-	.wm-linkpolicy-btn-end {
+	.wm-steerd-btn-end {
 		margin-left: 0;
-		width: 100%;
 	}
-	.wm-linkpolicy-table-full {
-		min-width: 480px;
-	}
-}
-
-.wm-linkpolicy-sub {
-	margin: 0.45rem 0 0 0.25rem;
-}
-
-.wm-linkpolicy-name {
-	margin-right: 0.25rem;
 }
 
 /* ------------------------------------------------------------------ */

@@ -4,9 +4,9 @@
 
 A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless networks, clients, radio parameters, multi-link (MLO / WiFi 7) configuration and diagnostics in one place. The frontend is written in LuCI JavaScript; the backend uses rpcd to call `uci`, `ubus`, `iw`, `hostapd_cli`, `wpa_cli` and other system tools. No extra runtime is required and it is not tied to a specific board or wireless chip.
 
-The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has five tabs: **Networks**, **Radios**, **Diagnostics**, **Link Policy** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
+The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Networks**, **Radios**, **Diagnostics** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Networks tab.
 
-Current version: **1.1.5**.
+Current version: **1.1.6**.
 
 ## Installation
 
@@ -98,15 +98,10 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
 - Wireless config backup / restore (download a `.txt` backup, upload to restore and reload WiFi automatically).
 
-### Link Policy
-
-- Controls the `mlo-steerd` dynamic MLO link steering daemon (when `/root/mlo-steerd.sh` or an `mlo-steerd` service is installed).
-- Steering modes: Auto (SNR-weighted), All links ON and 5G only.
-- Shows per-band noise floor, MLO client links, Neg-TTLM negotiation results and daemon log.
-
 ### Running Logs
 
 - View, download and clear the system log; the log is always displayed without expanding, and the log area stays visible after clearing.
+- If the optional `mlo-steerd` dynamic MLO link steering daemon is installed (script `/root/mlo-steerd.sh`, running process or UCI config present), an extra `mlo-steerd` card appears on this tab with daemon start/stop, steering mode (Auto / All links ON / 5G only) and daemon log; it is hidden when the daemon is not installed.
 
 ## Device compatibility
 
@@ -141,7 +136,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 ## Bundled helpers
 
 - **MT7996-family boot-time TX power fix** (`/etc/hotplug.d/net/99-mt76-txpower-fix`): only acts when the mt76 `sku_disable` debugfs entry is present, fixing low TX power on some radios after cold boot on MT7996 / MT7995 / MT7992 family devices; it does nothing on other devices. One worker per PHY with a timeout guard.
-- **mlo-steerd**: optional MLO link steering daemon, not bundled with this plugin; if installed, the plugin enables it and exposes controls in the Link Policy tab.
+- **mlo-steerd**: optional MLO link steering daemon, not bundled with this plugin; if installed, the plugin shows a control card on the Running Logs tab.
 
 ## Security notes
 
@@ -156,12 +151,11 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 luci-app-wifimgr/
 ├── Makefile                                  # OpenWrt / LuCI packaging
 ├── htdocs/luci-static/resources/
-│   ├── view/wifimgr/index.js                 # Main view (Networks + Clients / Radios / Diagnostics / Link Policy)
+│   ├── view/wifimgr/index.js                 # Main view (Networks + Clients / Radios / Diagnostics / Running Logs)
 │   └── wifimgr/
 │       ├── system.js                         # System access layer (uci / ubus / iw / sysfs / commands)
 │       ├── wireless.js                       # Wireless configuration logic
 │       ├── wizard.js                         # Business logic and wizards
-│       ├── linkpolicy.js                     # Link Policy tab
 │       ├── theme.js                          # LuCI light / dark theme bridge
 │       └── ui.css                            # Theme-variable styles and mobile layout
 ├── po/

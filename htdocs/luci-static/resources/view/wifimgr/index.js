@@ -6,7 +6,6 @@
 'require poll';
 'require wifimgr/wireless as wireless';
 'require wifimgr/wizard as wizard';
-'require wifimgr/linkpolicy as linkpolicy';
 'require wifimgr/theme as theme';
 
 // ── BAND METADATA ────────────────────────────────────────────────────────────
@@ -57,18 +56,18 @@ var _pendingTxMode  = null; // user-selected TX mode not yet saved to UCI — su
 var _signalHistory  = {}; // ifname → Array<number|null> ring buffer (last 20 samples)
 var _utilHistory    = {}; // radio_id → Array<number|null> ring buffer (last 20 samples)
 var _tpBufs        = {}; // radio_id → { rx:[], tx:[], prev:null } — survives poll re-renders
-var _steerdData    = null; // cached steerd status { running, pid, log[] }
+var _steerdData    = null; // cached steerd status { running, pid, log[], script_present, config_present, mode }
+var _negTtlmCache  = {}; // client MAC → { ts, data } — lazy Neg-TTLM cache
 var _rssiMloBufs   = {}; // ifname → { link_id: Array<number|null> } — per-link RSSI history
 var _updateStatus  = null; // updates collapsible status header on poll
 
 // ── STATIC TAB LIST ───────────────────────────────────────────────────────────
-// Networks (including connected Clients) | Radios | Diagnostics | Link Policy
+// Networks (including connected Clients) | Radios | Diagnostics | Running Logs
 
 var TAB_DEFS = [
     { id: 'networks',    label: 'Networks' },
     { id: 'radios',      label: 'Radios' },
     { id: 'diagnostics', label: 'Diagnostics' },
-    { id: 'link-policy', label: 'Link Policy' },
     { id: 'logs',        label: 'Running Logs' }
 ];
 
@@ -658,6 +657,119 @@ function clientLinkBand(ifname, link_id, data) {
     var apLink = (mld.links || []).find(function(l) { return l.link_id === link_id; });
     if (!apLink || !apLink.freq) return null;
     return radioForBandKey(apLink.freq < 3000 ? '2g' : apLink.freq < 5925 ? '5g' : '6g');
+}
+
+// ── NEG-TTLM (MLO client details) ─────────────────────────────────────────────
+
+var NEG_TTLM_BANDS = { 0: '2.4G', 1: '5G', 2: '6G' };
+var NEG_TTLM_AC_GROUPS = [
+    { label: 'Background', short: 'BK', tids: [1, 2] },
+    { label: 'Best Effort', short: 'BE', tids: [0, 3] },
+    { label: 'Video',       short: 'VI', tids: [4, 5] },
+    { label: 'Voice',       short: 'VO', tids: [6, 7] }
+];
+
+function ttlmBitmaskToLinks(mask) {
+    var n = parseInt(mask, 10);
+    if (!isFinite(n) || n <= 0) return '—';
+    var parts = [];
+    for (var i = 0; i < 16; i++) {
+        if (n & (1 << i)) parts.push(NEG_TTLM_BANDS[i] || ('L' + i));
+    }
+    return parts.length ? parts.join('+') : '—';
+}
+
+function buildNegTtlmTable(ttlm) {
+    if (!ttlm || !ttlm.active || !ttlm.tids || !ttlm.tids.length) return null;
+
+    var tidMap = {};
+    ttlm.tids.forEach(function(t) {
+        if (t && t.tid != null) tidMap[t.tid] = t;
+    });
+
+    var tbl = node('table', { 'class': 'wm-ttlm-table' });
+    tbl.appendChild(node('tr', {},
+        node('td', { 'class': 'wm-ttlm-th' }, 'AC'),
+        node('td', { 'class': 'wm-ttlm-th' }, 'Uplink'),
+        node('td', { 'class': 'wm-ttlm-th' }, 'Downlink')
+    ));
+
+    var rowsAdded = 0;
+    function addRow(label, uplink, downlink) {
+        rowsAdded++;
+        tbl.appendChild(node('tr', {},
+            node('td', { 'class': 'wm-ttlm-td' },
+                node('span', { 'class': 'wm-ttlm-ac' }, label)),
+            node('td', { 'class': 'wm-ttlm-td wm-ttlm-val' }, ttlmBitmaskToLinks(uplink)),
+            node('td', { 'class': 'wm-ttlm-td wm-ttlm-val' }, ttlmBitmaskToLinks(downlink))
+        ));
+    }
+
+    NEG_TTLM_AC_GROUPS.forEach(function(ac) {
+        var entries = ac.tids.map(function(tid) { return tidMap[tid]; }).filter(Boolean);
+        if (!entries.length) return;
+        var unique = {};
+        entries.forEach(function(t) {
+            unique[String(t.uplink) + '|' + String(t.downlink)] = true;
+        });
+        if (Object.keys(unique).length === 1) {
+            addRow(ac.short, entries[0].uplink, entries[0].downlink);
+        } else {
+            entries.forEach(function(t) {
+                addRow(ac.short + ' ' + t.tid, t.uplink, t.downlink);
+            });
+        }
+    });
+
+    return rowsAdded ? tbl : null;
+}
+
+// Lazy Neg-TTLM block for an MLMR client. Uses the client's own hostapd interface
+// and caches results briefly so 10s polling does not call hostapd_cli continuously.
+function renderNegTtlm(c, data) {
+    var wrap = node('div', { 'class': 'wm-ttlm' });
+    wrap.appendChild(spClass('Neg-TTLM', 'wm-ttlm-title'));
+    var bodyEl = node('div', {});
+    wrap.appendChild(bodyEl);
+
+    function show(ttlm) {
+        while (bodyEl.firstChild) bodyEl.removeChild(bodyEl.firstChild);
+        var tbl = buildNegTtlmTable(ttlm);
+        if (!tbl) {
+            bodyEl.appendChild(spClass('Neg-TTLM inactive', 'wm-ttlm-hint'));
+            return;
+        }
+        bodyEl.appendChild(node('div', { 'class': 'wm-table-wrap' }, tbl));
+    }
+
+    var ifname = c.ifname;
+    if (!ifname) {
+        var mld = ((data && data.mlds) || []).find(function(m) {
+            return m.mode === 'ap' && m.ifname;
+        });
+        ifname = mld && mld.ifname;
+    }
+    if (!ifname) {
+        bodyEl.appendChild(spClass('Neg-TTLM inactive', 'wm-ttlm-hint'));
+        return wrap;
+    }
+
+    var cached = _negTtlmCache[c.mac];
+    if (cached) show(cached.data);
+    else bodyEl.appendChild(spClass('Loading…', 'wm-faint'));
+
+    if (!cached || Date.now() - cached.ts > 30000) {
+        wireless.hostapd_get_neg_ttlm(ifname, c.mac).then(function(res) {
+            var d = (res && res.ok && res.data) ? res.data : { active: false, tids: [] };
+            _negTtlmCache[c.mac] = { ts: Date.now(), data: d };
+            show(d);
+        }).catch(function() {
+            var d = { active: false, tids: [] };
+            _negTtlmCache[c.mac] = { ts: Date.now(), data: d };
+            show(d);
+        });
+    }
+    return wrap;
 }
 
 // Parse iw bitrate string → {speed:'2402 Mbit/s', detail:'EHT MCS11 NSS2'}
@@ -2853,6 +2965,11 @@ function renderClients(data) {
                 b.appendChild(node('div', { 'class': 'wm-table-wrap' }, tbl));
             }
 
+            // Neg-TTLM is only negotiated by multi-link multi-radio (MLMR) clients.
+            if (c.is_mld && c.max_simul_links != null && c.max_simul_links > 1) {
+                b.appendChild(renderNegTtlm(c, data));
+            }
+
             b.appendChild(node('div', { style: 'margin-top:10px' },
                 btnDanger('Disconnect client', function() {
                     if (!confirm(tfmt('Disconnect %s?', c.mac))) return;
@@ -3675,47 +3792,132 @@ function renderDiagnostics(diag) {
 
 // ── RUNNING LOGS TAB ──────────────────────────────────────────────────────────
 
+var STEERD_MODES = [
+    { key: 'auto',    label: 'Auto',        desc: 'SNR-weighted algorithm' },
+    { key: 'all_on',  label: 'All links ON', desc: 'All bands always active' },
+    { key: '5g_only', label: '5G only',      desc: 'Force 5 GHz link' }
+];
+
+// Optional mlo-steerd daemon card — only rendered when the script, process or
+// UCI config exists, so devices without mlo-steerd keep the log tab unchanged.
+function renderSteerdCard(sd) {
+    if (!sd) return null;
+    if (!(sd.script_present || sd.running || sd.config_present)) return null;
+
+    var running = !!sd.running;
+    var body = node('div', { 'class': 'wm-steerd' });
+
+    var row = node('div', { 'class': 'wm-steerd-row' });
+    row.appendChild(sp('●', 'color:' + (running ? 'var(--wm-ok)' : 'var(--wm-faint)') + ';font-size:10px;flex-shrink:0'));
+    row.appendChild(spClass('mlo-steerd:', 'wm-muted wm-steerd-name'));
+    row.appendChild(spClass(running ? tfmt('running — PID %s', sd.pid) : 'stopped',
+        running ? 'wm-success' : 'wm-faint'));
+
+    if (sd.script_present || running) {
+        var sbtn = node('button', {
+            type: 'button',
+            'class': 'wm-btn wm-btn-secondary wm-steerd-btn wm-steerd-btn-end'
+        }, running ? 'Stop' : 'Start');
+        sbtn.onclick = function() {
+            sbtn.disabled = true;
+            sbtn.textContent = tr(running ? 'Stopping…' : 'Starting…');
+            (running ? wizard.steerd_stop() : wizard.steerd_start()).then(function() {
+                loadSteerd();
+            });
+        };
+        row.appendChild(sbtn);
+    }
+    if (!sd.script_present && !running) {
+        row.appendChild(spClass('not installed on this device', 'wm-faint'));
+        row.appendChild(spClass('— deploy /root/mlo-steerd.sh on the AP router', 'wm-faint wm-steerd-deploy'));
+    }
+    body.appendChild(row);
+
+    if (sd.script_present) {
+        var mode = sd.mode || 'auto';
+        var mrow = node('div', { 'class': 'wm-steerd-row wm-steerd-mode-row' });
+        mrow.appendChild(spClass('Steering mode:', 'wm-muted'));
+        var mbtns = node('div', { 'class': 'wm-steerd-modes' });
+        STEERD_MODES.forEach(function(m) {
+            var active = mode === m.key;
+            var mb = node('button', {
+                type: 'button',
+                title: m.desc,
+                'class': 'wm-btn wm-steerd-btn ' + (active
+                    ? 'wm-btn-primary wm-steerd-mode-active'
+                    : 'wm-btn-secondary')
+            }, m.label);
+            if (!active) {
+                mb.onclick = function() {
+                    mb.disabled = true;
+                    wizard.steerd_set_mode(m.key).then(function() {
+                        loadSteerd();
+                    });
+                };
+            }
+            mbtns.appendChild(mb);
+        });
+        mrow.appendChild(mbtns);
+        body.appendChild(mrow);
+    }
+
+    body.appendChild(spClass('Daemon log', 'wm-section-label'));
+    if (!sd.log || !sd.log.length) {
+        body.appendChild(spClass('No log — start the daemon or check /tmp/steerd.log on the router.', 'wm-faint'));
+    } else {
+        var box = node('div', { 'class': 'wm-log-box' });
+        sd.log.forEach(function(line) { box.appendChild(node('div', {}, line)); });
+        setTimeout(function() { box.scrollTop = box.scrollHeight; }, 0);
+        body.appendChild(box);
+    }
+
+    return card(spClass('mlo-steerd', 'wm-card-title'), body);
+}
+
 function renderLogs(diag) {
     var el = node('div', {});
     if (!diag) {
         el.appendChild(node('div', { style: 'color:var(--wm-muted);padding:20px 0' }, 'Loading diagnostics...'));
-        return el;
-    }
-    var logText = diag.logs != null ? String(diag.logs) : '';
-    var tail = logText.split('\n').slice(-100).join('\n');
-    var dlBtn = btnSecondary('Download logs', function() {
-        var blob = new Blob([logText], { type: 'text/plain' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'wifimgr-syslog.txt';
-        a.click();
-    });
-    dlBtn.style.cssText = 'font-size:11px;padding:2px 10px';
-    var logStatus = sp('', 'font-size:11px;color:var(--wm-muted);margin-left:6px');
-    var logPre = node('pre', { style: 'color:var(--wm-muted);font-size:11px;max-height:280px;overflow-y:auto;margin:6px 0 0;white-space:pre-wrap' }, tail);
-    var clearBtn = btnSecondary('Clear logs', function() {
-        if (clearBtn.disabled) return;
-        clearBtn.disabled = true;
-        clearBtn.style.opacity = '0.6';
-        logStatus.textContent = '';
-        wizard.clear_logs().then(function(res) {
-            clearBtn.disabled = false;
-            clearBtn.style.opacity = '';
-            if (!res.ok) {
-                logStatus.textContent = tfmt('Error: %s', res.error || tr('failed'));
-                return;
-            }
-            // Keep the log card and clear its contents immediately; refresh data in background.
-            diag.logs = '';
-            logPre.textContent = '';
-            logStatus.textContent = tr('Logs cleared');
-            loadDiag();
+    } else {
+        var logText = diag.logs != null ? String(diag.logs) : '';
+        var tail = logText.split('\n').slice(-100).join('\n');
+        var dlBtn = btnSecondary('Download logs', function() {
+            var blob = new Blob([logText], { type: 'text/plain' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'wifimgr-syslog.txt';
+            a.click();
         });
-    });
-    clearBtn.style.cssText = 'font-size:11px;padding:2px 10px';
-    var btnRow = node('div', { style: 'display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:2px' }, dlBtn, clearBtn, logStatus);
-    var body = node('div', {}, btnRow, logPre);
-    el.appendChild(card(spClass('System Logs', 'wm-card-title'), body));
+        dlBtn.style.cssText = 'font-size:11px;padding:2px 10px';
+        var logStatus = sp('', 'font-size:11px;color:var(--wm-muted);margin-left:6px');
+        var logPre = node('pre', { style: 'color:var(--wm-muted);font-size:11px;max-height:280px;overflow-y:auto;margin:6px 0 0;white-space:pre-wrap' }, tail);
+        var clearBtn = btnSecondary('Clear logs', function() {
+            if (clearBtn.disabled) return;
+            clearBtn.disabled = true;
+            clearBtn.style.opacity = '0.6';
+            logStatus.textContent = '';
+            wizard.clear_logs().then(function(res) {
+                clearBtn.disabled = false;
+                clearBtn.style.opacity = '';
+                if (!res.ok) {
+                    logStatus.textContent = tfmt('Error: %s', res.error || tr('failed'));
+                    return;
+                }
+                // Keep the log card and clear its contents immediately; refresh data in background.
+                diag.logs = '';
+                logPre.textContent = '';
+                logStatus.textContent = tr('Logs cleared');
+                loadDiag();
+            });
+        });
+        clearBtn.style.cssText = 'font-size:11px;padding:2px 10px';
+        var btnRow = node('div', { style: 'display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:2px' }, dlBtn, clearBtn, logStatus);
+        var body = node('div', {}, btnRow, logPre);
+        el.appendChild(card(spClass('System Logs', 'wm-card-title'), body));
+    }
+
+    var steerdCard = renderSteerdCard(_steerdData);
+    if (steerdCard) el.appendChild(steerdCard);
     return el;
 }
 
@@ -3724,9 +3926,9 @@ function renderLogs(diag) {
 // tabDefs replaced by static TAB_DEFS constant defined in module state section
 
 function loadSteerd() {
-    wizard.load_steerd(_data ? _data.clients : []).then(function(d) {
+    wizard.load_steerd().then(function(d) {
         _steerdData = d;
-        if (_tab === 'link-policy') refreshTab('link-policy');
+        if (_tab === 'logs') refreshTab('logs');
     });
 }
 
@@ -3735,7 +3937,6 @@ function renderTab(id, data) {
         case 'networks':    return renderNetworks(data);
         case 'radios':      return renderRadios(data);
         case 'diagnostics': return renderDiagnostics(_diag);
-        case 'link-policy': return linkpolicy.render(_steerdData, data, loadSteerd);
         case 'logs':        return renderLogs(_diag);
     }
     return node('div', {});
@@ -3751,13 +3952,10 @@ function activateTab(id) {
         _tabContainers[k].style.display = k === id ? 'block' : 'none';
     });
     if ((id === 'diagnostics' || id === 'logs') && !_diag) loadDiag();
+    if (id === 'logs') loadSteerd();
 }
 
 function refreshNav(data) {
-    var hasMloAp = ((data && data.mlds) || []).some(function(m) { return m.mode === 'ap'; });
-    var lpBtn = _tabNavBtns['link-policy'];
-    if (lpBtn) lpBtn.style.display = hasMloAp ? '' : 'none';
-    if (_tab === 'link-policy' && !hasMloAp) activateTab('networks');
     if (!TAB_DEFS.some(function(t) { return t.id === _tab; })) activateTab('networks');
 }
 
@@ -3794,6 +3992,8 @@ return view.extend({
         _data          = data;
         _diag          = null;
         _diagTs        = 0;
+        _steerdData    = null;
+        _negTtlmCache  = {};
         _tabContainers = {};
         _tabNavBtns    = {};
         _tab           = 'networks';
@@ -3908,7 +4108,7 @@ return view.extend({
                     (Date.now() - _lastFormTouch < 15000);
                 if (!editing) refreshTab(_tab);
                 if ((_tab === 'diagnostics' || _tab === 'logs') && (_diagTs === 0 || Date.now() - _diagTs > 90000)) loadDiag();
-                if (_tab === 'link-policy') loadSteerd();
+                if (_tab === 'logs') loadSteerd();
             });
         }, 10);
 
