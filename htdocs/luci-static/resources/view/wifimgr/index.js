@@ -60,6 +60,9 @@ var _steerdData    = null; // cached steerd status { running, pid, log[], script
 var _negTtlmCache  = {}; // client MAC → { ts, data } — lazy Neg-TTLM cache
 var _rssiMloBufs   = {}; // ifname → { link_id: Array<number|null> } — per-link RSSI history
 var _updateStatus  = null; // updates collapsible status header on poll
+var WIFIMGR_VERSION = '@@PKG_VERSION@@';
+var LUCI_UPDATE_URL = 'https://github.com/Arthur97172/luci-app-wifimgr';
+var _luciUpdate = { checked: false, latest: null, busy: false, status: '' };
 
 // ── STATIC TAB LIST ───────────────────────────────────────────────────────────
 // Networks (including connected Clients) | Radios | Diagnostics | Running Logs
@@ -3492,6 +3495,192 @@ function renderRadios(data) {
 
 // ── DIAGNOSTICS TAB ───────────────────────────────────────────────────────────
 
+function parseUpdateVersion(v) {
+    var s = String(v || '').trim().replace(/^v/i, '');
+    var m = s.match(/^(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/);
+    if (!m) return null;
+    return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10), m[4] ? parseInt(m[4], 10) : 0];
+}
+
+function compareUpdateVersion(a, b) {
+    var pa = parseUpdateVersion(a);
+    var pb = parseUpdateVersion(b);
+    if (!pa || !pb) return 0;
+    for (var i = 0; i < 4; i++) {
+        if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
+    }
+    return 0;
+}
+
+function luciUpdateErrorText(err, detail) {
+    var map = {
+        network: 'Unable to reach GitHub',
+        invalid_release: 'Invalid release information',
+        asset_missing: 'No matching package found in latest release',
+        unsupported_pm: 'Unsupported package manager',
+        busy: 'Update already in progress',
+        no_update: 'Already up to date',
+        invalid_version: 'Invalid version',
+        invalid_action: 'Invalid update action',
+        tmp_failed: 'Unable to create temporary directory',
+        download_failed: 'Download failed',
+        checksum_failed: 'Checksum verification failed',
+        install_failed: 'Package installation failed',
+        exec_failed: 'Update command failed'
+    };
+    var msg = tr(map[err] || err || 'failed');
+    return detail ? msg + ' — ' + detail : msg;
+}
+
+function renderLuciUpdateCard() {
+    var st = _luciUpdate;
+    var installedEl = spClass(WIFIMGR_VERSION, 'wm-diag-meta-value wm-update-installed');
+    var latestEl = spClass(st.latest || '', 'wm-diag-meta-value wm-update-latest');
+    var statusEl = spClass(st.status || '', 'wm-update-status');
+    var linkEl = node('a', {
+        'class': 'wm-update-link',
+        href: LUCI_UPDATE_URL,
+        target: '_blank',
+        rel: 'noopener noreferrer'
+    }, LUCI_UPDATE_URL);
+
+    var checkBtn = btn('Check update', null, null);
+    var installBtn = btn('Install update', null, null);
+    var reinstallBtn = btn('Reinstall', 'var(--wm-warn)', null);
+    checkBtn.classList.add('wm-update-btn-check');
+    installBtn.classList.add('wm-update-btn-install');
+    reinstallBtn.classList.add('wm-update-btn-reinstall');
+
+    function syncButtons() {
+        var busy = !!st.busy;
+        checkBtn.disabled = busy;
+        reinstallBtn.disabled = busy;
+        var hasNewer = st.checked && st.latest &&
+            (compareUpdateVersion(st.latest, WIFIMGR_VERSION) > 0);
+        installBtn.disabled = busy || !hasNewer;
+    }
+    function setStatus(text) {
+        st.status = text ? tr(text) : '';
+        statusEl.textContent = st.status;
+    }
+
+    checkBtn.onclick = function() {
+        if (st.busy) return;
+        st.checked = false;
+        st.latest = null;
+        st.busy = true;
+        latestEl.textContent = '';
+        setStatus('Checking for update…');
+        syncButtons();
+        wireless.update_check().then(function(res) {
+            st.busy = false;
+            if (!res || !res.ok) {
+                st.checked = false;
+                st.latest = null;
+                latestEl.textContent = '';
+                setStatus(tfmt('Error: %s', luciUpdateErrorText(res && res.error, res && res.detail)));
+                syncButtons();
+                return;
+            }
+            st.checked = true;
+            st.latest = (res.data && res.data.latest) || null;
+            latestEl.textContent = st.latest || '';
+            if (st.latest && compareUpdateVersion(st.latest, WIFIMGR_VERSION) > 0)
+                setStatus('Update available');
+            else
+                setStatus('Already up to date');
+            syncButtons();
+        }).catch(function() {
+            st.busy = false;
+            st.checked = false;
+            st.latest = null;
+            latestEl.textContent = '';
+            setStatus(tfmt('Error: %s', luciUpdateErrorText('exec_failed')));
+            syncButtons();
+        });
+    };
+
+    installBtn.onclick = function() {
+        if (st.busy || installBtn.disabled) return;
+        st.busy = true;
+        setStatus('Updating…');
+        syncButtons();
+        wireless.update_install(WIFIMGR_VERSION).then(function(res) {
+            if (!res || !res.ok) {
+                st.busy = false;
+                setStatus(tfmt('Error: %s', luciUpdateErrorText(res && res.error, res && res.detail)));
+                syncButtons();
+                return;
+            }
+            setStatus('Update installed — reloading…');
+            setTimeout(function() {
+                try { window.location.reload(); } catch (e) {}
+            }, 1200);
+        }).catch(function() {
+            st.busy = false;
+            setStatus(tfmt('Error: %s', luciUpdateErrorText('exec_failed')));
+            syncButtons();
+        });
+    };
+
+    function startReinstall(allowDowngrade) {
+        if (st.busy) return;
+        st.busy = true;
+        setStatus('Updating…');
+        syncButtons();
+        wireless.update_reinstall(WIFIMGR_VERSION, !!allowDowngrade).then(function(res) {
+            if (res && !res.ok && res.error === 'downgrade_required') {
+                st.busy = false;
+                if (res.latest) {
+                    st.checked = true;
+                    st.latest = res.latest;
+                    latestEl.textContent = res.latest;
+                }
+                syncButtons();
+                if (confirm(tr('Current version is newer than latest release. Downgrade and reinstall?'))) {
+                    startReinstall(true);
+                } else {
+                    setStatus('');
+                }
+                return;
+            }
+            if (!res || !res.ok) {
+                st.busy = false;
+                setStatus(tfmt('Error: %s', luciUpdateErrorText(res && res.error, res && res.detail)));
+                syncButtons();
+                return;
+            }
+            setStatus('Reinstall complete — reloading…');
+            setTimeout(function() {
+                try { window.location.reload(); } catch (e) {}
+            }, 1200);
+        }).catch(function() {
+            st.busy = false;
+            setStatus(tfmt('Error: %s', luciUpdateErrorText('exec_failed')));
+            syncButtons();
+        });
+    }
+    reinstallBtn.onclick = function() { startReinstall(false); };
+
+    syncButtons();
+
+    var meta = node('div', { 'class': 'wm-diag-meta wm-update-meta' },
+        node('div', { 'class': 'wm-diag-meta-row' },
+            spClass(tr('Installed version'), 'wm-diag-meta-label'), installedEl),
+        node('div', { 'class': 'wm-diag-meta-row' },
+            spClass(tr('Latest version'), 'wm-diag-meta-label'), latestEl),
+        node('div', { 'class': 'wm-diag-meta-row' },
+            spClass(tr('Project URL'), 'wm-diag-meta-label'), linkEl)
+    );
+
+    return card(
+        spClass('LUCI UPDATE', 'wm-card-title'),
+        meta,
+        node('div', { 'class': 'wm-update-actions' },
+            checkBtn, installBtn, reinstallBtn, statusEl)
+    );
+}
+
 function renderDiagnostics(diag) {
     var el  = node('div', {});
 
@@ -3675,6 +3864,9 @@ function renderDiagnostics(diag) {
                 'Before sysupgrade: download config. After sysupgrade: upload & restore.')
         ));
     })();
+
+    // LuCI self-update (GitHub Releases)
+    el.appendChild(renderLuciUpdateCard());
 
     // MLO internals
     var mlds = (_data && _data.mlds) || [];
@@ -3994,6 +4186,8 @@ return view.extend({
         _diagTs        = 0;
         _steerdData    = null;
         _negTtlmCache  = {};
+        _updateStatus  = null;
+        _luciUpdate    = { checked: false, latest: null, busy: false, status: '' };
         _tabContainers = {};
         _tabNavBtns    = {};
         _tab           = 'networks';
@@ -4037,7 +4231,7 @@ return view.extend({
             node('summary', { 'class': 'wm-status-summary' },
                 node('div', { 'class': 'wm-status-summary-main' },
                     node('span', { 'class': 'wm-status-caption' }, 'WiFi Manager'),
-                    sp('v@@PKG_VERSION@@', 'color:var(--wm-faint);font-size:11px'),
+                    sp('v' + WIFIMGR_VERSION, 'color:var(--wm-faint);font-size:11px'),
                     statusCaption
                 ),
                 chevronEl('wm-status-chevron')));

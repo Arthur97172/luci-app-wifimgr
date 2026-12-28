@@ -1191,6 +1191,62 @@ async function wireless_restore(content) {
     }
 }
 
+const UPDATE_SCRIPT = '/usr/libexec/wifimgr-update';
+
+function parseUpdateResponse(stdout, code) {
+    const info = {};
+    let okFlag = false;
+    (stdout || '').split('\n').forEach(function(line) {
+        line = line.trim();
+        if (!line) return;
+        if (line === 'OK') { okFlag = true; return; }
+        const eq = line.indexOf('=');
+        if (eq > 0) info[line.substring(0, eq)] = line.substring(eq + 1);
+    });
+    if (code === 0 && okFlag) {
+        return {
+            ok: true, status: 'OK', verified: true, error: null,
+            data: {
+                pm: info.PM || null,
+                latest: info.LATEST || null,
+                i18nInstalled: info.I18N === '1'
+            }
+        };
+    }
+    return {
+        ok: false, status: 'ERROR', verified: true,
+        data: null,
+        error: info.ERROR || 'exec_failed',
+        detail: info.DETAIL || '',
+        latest: info.LATEST || null
+    };
+}
+
+async function system_update_run(action, extraArgs) {
+    try {
+        const res = await fs.exec('/bin/sh', [UPDATE_SCRIPT, action].concat(extraArgs || []));
+        return parseUpdateResponse(res.stdout, res.code);
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
+async function system_update_check() {
+    return system_update_run('check', []);
+}
+
+async function system_update_install(currentVersion) {
+    const v = String(currentVersion || '');
+    if (!/^[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$/.test(v)) return mkErr('invalid_version');
+    return system_update_run('install', [v]);
+}
+
+async function system_update_reinstall(currentVersion, allowDowngrade) {
+    const v = String(currentVersion || '');
+    if (!/^[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$/.test(v)) return mkErr('invalid_version');
+    return system_update_run('reinstall', [v, allowDowngrade ? '1' : '0']);
+}
+
 // --- GROUP 8: mlo-steerd daemon control ---
 
 const STEERD_SCRIPT = '/root/mlo-steerd.sh';
@@ -1362,6 +1418,9 @@ const System = {
     system_exec,
     wireless_backup,
     wireless_restore,
+    system_update_check,
+    system_update_install,
+    system_update_reinstall,
     // GROUP 8: mlo-steerd
     hostapd_get_neg_ttlm,
     steerd_status,

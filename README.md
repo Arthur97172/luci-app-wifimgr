@@ -6,7 +6,7 @@
 
 插件入口位于 **网络 → WiFi管家**（`admin/network/wifimgr`），包含「网络」「射频」「诊断」「运行日志」四个标签页；已连接客户端显示在「网络」页下方的「Clients」区域。
 
-当前版本：**1.1.7**。
+当前版本：**1.1.8-r1**。
 
 ## 安装
 
@@ -97,6 +97,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 - 射频统计（含各射频实际 / 配置发射功率）与近期吞吐量曲线。
 - MLO / WiFi 7 内部信息与各链路状态；在 MT7996 平台显示 MLD 能力详情，其他平台隐藏 MT7996 专用说明。
 - 无线配置备份 / 恢复（下载 `.txt` 配置，上传恢复后自动重载 WiFi）。
+- LuCI 更新：显示完整已安装版本（`1.1.8-r1`），从 GitHub Releases 检查最新版本；仅在存在更高版本时允许安装更新，也支持强制重新安装或确认后降级到最新 Release。自动识别 `.apk` / `.ipk`，同步更新已安装的中文语言包，并在 GitHub 提供摘要时用 SHA-256 校验下载文件。
 
 ### 运行日志
 
@@ -144,6 +145,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 - 所有接口都要求 LuCI 会话与 CSRF token；权限通过 rpcd ACL 限制为所需的 `uci`、`ubus`、`iw`、`hostapd_cli`、`wpa_cli` 与调试文件路径。
 - 密码等输入框默认隐藏显示；危险操作（移除网络、断开客户端、禁用射频、切换国家等）都会先确认。
 - 无线配置备份仅在浏览器本地下载，恢复内容直接通过 UCI 写入，不经过第三方服务。
+- 自更新仅从固定 GitHub Releases 仓库通过 HTTPS 下载安装包，严格校验版本号和资源名称，并以 root 权限执行 `apk` / `opkg` 安装。
 
 ## 项目结构
 
@@ -163,6 +165,7 @@ luci-app-wifimgr/
 │   └── zh_Hans/wifimgr.po                    # 简体中文翻译
 ├── root/
 │   ├── etc/hotplug.d/net/99-mt76-txpower-fix
+│   ├── usr/libexec/wifimgr-update           # GitHub Releases 自更新辅助脚本
 │   └── usr/share/
 │       ├── luci/menu.d/                      # 菜单与隐藏原无线页面的配置
 │       └── rpcd/acl.d/                       # rpcd 权限定义

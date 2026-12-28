@@ -8,7 +8,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-wifimgr
-PKG_VERSION:=1.1.7
+PKG_VERSION:=1.1.8
 PKG_RELEASE:=1
 
 PKG_LICENSE:=GPL-3.0-only
@@ -18,7 +18,7 @@ PKG_MAINTAINER:=Arthur97172 <Arthur97172@users.noreply.github.com>
 
 LUCI_TITLE:=LuCI WiFi Manager
 LUCI_DESCRIPTION:=LuCI WiFi manager for OpenWrt Manager.
-LUCI_DEPENDS:=+luci-base
+LUCI_DEPENDS:=+luci-base +curl +jsonfilter
 LUCI_PKGARCH:=all
 PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)
 
@@ -26,7 +26,7 @@ define Package/luci-app-wifimgr/postinst
 #!/bin/sh
 # Stamp the package version into the WebUI top-bar label.
 # Single source of truth = PKG_VERSION above; bumping it updates the UI automatically.
-sed -i 's/@@PKG_VERSION@@/$(PKG_VERSION)/' \
+sed -i 's/@@PKG_VERSION@@/$(PKG_VERSION)-r$(PKG_RELEASE)/' \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/wifimgr/index.js" 2>/dev/null
 [ -x "$${IPKG_INSTROOT}/etc/init.d/mlo-steerd" ] && \
 	"$${IPKG_INSTROOT}/etc/init.d/mlo-steerd" enable

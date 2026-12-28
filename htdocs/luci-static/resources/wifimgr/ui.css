@@ -1320,6 +1320,46 @@
 	word-break: break-word;
 }
 
+.wm-update-meta {
+	margin-bottom: 0.55rem;
+}
+
+.wm-update-link {
+	color: var(--wm-accent);
+	font-size: 0.78rem;
+	font-weight: 500;
+	word-break: break-all;
+	text-decoration: none;
+}
+
+.wm-update-link:hover {
+	text-decoration: underline;
+}
+
+.wm-update-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.wm-update-actions .wm-btn {
+	font-size: 12px;
+	padding: 3px 12px;
+}
+
+.wm-update-btn-install:disabled {
+	background: var(--wm-surface-2);
+	color: var(--wm-faint);
+	border-color: var(--wm-border);
+	opacity: 1;
+}
+
+.wm-update-status {
+	color: var(--wm-muted);
+	font-size: 12px;
+}
+
 .wm-diag-fw {
 	display: flex;
 	align-items: baseline;

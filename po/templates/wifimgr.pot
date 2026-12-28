@@ -1891,3 +1891,81 @@ msgstr ""
 
 msgid "N"
 msgstr ""
+
+msgid "LUCI UPDATE"
+msgstr ""
+
+msgid "Installed version"
+msgstr ""
+
+msgid "Latest version"
+msgstr ""
+
+msgid "Project URL"
+msgstr ""
+
+msgid "Check update"
+msgstr ""
+
+msgid "Install update"
+msgstr ""
+
+msgid "Reinstall"
+msgstr ""
+
+msgid "Checking for update…"
+msgstr ""
+
+msgid "Update available"
+msgstr ""
+
+msgid "Already up to date"
+msgstr ""
+
+msgid "Updating…"
+msgstr ""
+
+msgid "Update installed — reloading…"
+msgstr ""
+
+msgid "Current version is newer than latest release. Downgrade and reinstall?"
+msgstr ""
+
+msgid "Reinstall complete — reloading…"
+msgstr ""
+
+msgid "Unable to reach GitHub"
+msgstr ""
+
+msgid "Invalid release information"
+msgstr ""
+
+msgid "No matching package found in latest release"
+msgstr ""
+
+msgid "Unsupported package manager"
+msgstr ""
+
+msgid "Update already in progress"
+msgstr ""
+
+msgid "Invalid version"
+msgstr ""
+
+msgid "Invalid update action"
+msgstr ""
+
+msgid "Unable to create temporary directory"
+msgstr ""
+
+msgid "Download failed"
+msgstr ""
+
+msgid "Checksum verification failed"
+msgstr ""
+
+msgid "Package installation failed"
+msgstr ""
+
+msgid "Update command failed"
+msgstr ""

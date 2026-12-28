@@ -1801,6 +1801,18 @@ async function hostapd_get_neg_ttlm(ifname, mac) {
     return system.hostapd_get_neg_ttlm(ifname, mac);
 }
 
+async function update_check() {
+    return system.system_update_check();
+}
+
+async function update_install(currentVersion) {
+    return system.system_update_install(currentVersion);
+}
+
+async function update_reinstall(currentVersion, allowDowngrade) {
+    return system.system_update_reinstall(currentVersion, allowDowngrade);
+}
+
 // --- MODULE EXPORT ---
 
 const Wireless = {
@@ -1824,6 +1836,7 @@ const Wireless = {
     iface_stats:      system.iface_stats,
     wireless_backup:  system.wireless_backup,
     wireless_restore: system.wireless_restore,
+    update_check, update_install, update_reinstall,
     // steerd
     steerd_get_status, steerd_start, steerd_stop,
     steerd_get_mode, steerd_set_mode,
