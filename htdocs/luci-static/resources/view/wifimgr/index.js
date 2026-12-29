@@ -3510,6 +3510,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             var ftCb = checkbox(!!iface.ieee80211r);
             var mdIn = inputField(iface.mobility_domain || '', '4 hex digits (optional)');
             mdIn.maxLength = 4;
+            mdIn.classList.add('wm-input-short');
             var ftDsCb = checkbox(iface.ft_over_ds !== false);
             var ftRow = formRow('802.11r fast roaming', ftCb);
             var mdRow = formRow('Mobility domain', mdIn);
