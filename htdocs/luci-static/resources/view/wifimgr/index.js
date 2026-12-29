@@ -64,6 +64,9 @@ var WIFIMGR_VERSION = '@@PKG_VERSION@@';
 var LUCI_UPDATE_URL = 'https://github.com/Arthur97172/luci-app-wifimgr';
 var _luciUpdate = { checked: false, latest: null, busy: false, status: '' };
 var _formTouchBound = false; // document-level change/input listeners registered once
+var _clientUi = { q: '', ssid: '', radio: '', sort: 'signal-desc' }; // client filter/sort state — survives polls
+var _clientRatePrev = {}; // MAC → { ts, tx, rx } previous sample
+var _clientRates = {};    // MAC → { down, up, ts } bytes/second
 
 // ── STATIC TAB LIST ───────────────────────────────────────────────────────────
 // Networks (including connected Clients) | Radios | Network Diagnostics | Running Logs
@@ -556,6 +559,7 @@ function spClass(text, cls) { return node('span', { 'class': cls || '' }, text);
 var WM_ICON_PATHS = {
     chevron: 'M6 9l6 6 6-6',
     trash: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5',
+    edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z',
     power: 'M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0'
 };
 
@@ -956,6 +960,60 @@ function fmtBytes(v) {
     if (i === 0) return Math.round(v) + ' B';
     var digits = v >= 100 ? 0 : (v >= 10 ? 1 : 2);
     return v.toFixed(digits) + ' ' + units[i];
+}
+
+function fmtRate(bps) {
+    if (bps == null || !isFinite(bps) || bps < 0) return '—';
+    return fmtBytes(bps) + '/s';
+}
+
+// Estimate per-client throughput from cumulative byte counters between polls.
+function applyClientRates(clients) {
+    var now = Date.now();
+    var nextPrev = {};
+    var nextRates = {};
+    (clients || []).forEach(function(c) {
+        if (!c || !c.mac) return;
+        if (c.tx_bytes == null && c.rx_bytes == null) return;
+        var key = String(c.mac).toLowerCase();
+        var prev = _clientRatePrev[key];
+        var cur = {
+            ts: now,
+            tx: c.tx_bytes != null ? Number(c.tx_bytes) : null,
+            rx: c.rx_bytes != null ? Number(c.rx_bytes) : null
+        };
+        var down = null, up = null;
+        if (prev && now > prev.ts) {
+            var dt = (now - prev.ts) / 1000;
+            if (cur.tx != null && prev.tx != null && cur.tx >= prev.tx)
+                down = (cur.tx - prev.tx) / dt;
+            if (cur.rx != null && prev.rx != null && cur.rx >= prev.rx)
+                up = (cur.rx - prev.rx) / dt;
+        }
+        nextPrev[key] = cur;
+        nextRates[key] = { down: down, up: up, ts: now };
+    });
+    _clientRatePrev = nextPrev;
+    _clientRates = nextRates;
+}
+
+function clientRadioIds(c, data) {
+    var ids = [];
+    function add(rid) { if (rid && ids.indexOf(rid) < 0) ids.push(rid); }
+    if (c.links && c.links.length) {
+        c.links.forEach(function(lk) {
+            add(clientLinkBand(c.ifname, lk.link_id, data));
+        });
+    }
+    if (!ids.length && c.ifname) {
+        var iface = (data.ifaces || []).find(function(f) { return f.ifname === c.ifname; });
+        if (iface && iface.device) sortedRadioIds(iface.device).forEach(add);
+        if (!ids.length) {
+            var mld = (data.mlds || []).find(function(m) { return m.ifname === c.ifname; });
+            if (mld && mld.radios) mld.radios.forEach(add);
+        }
+    }
+    return ids;
 }
 
 function drawSparkline(canvas, rxBuf, txBuf) {
@@ -2986,7 +3044,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
     }
     row.appendChild(meta);
 
-    var editBtn = btn('Edit', null, function(e) {
+    var editBtn = iconBtn('edit', 'Edit', function(e) {
         e.stopPropagation();
         expanded = true; editMode = true; refresh();
     });
@@ -3028,7 +3086,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             return prom.then(function(r) { return Object.assign({ restartRequired: 'reboot' }, r); });
         }, _onApplied);
     }, 'wm-icon-btn-danger wm-net-delete');
-    var rowActions = node('div', { 'class': 'wm-net-actions' }, editBtn, toggleBtn, removeBtn);
+    var rowActions = node('div', { 'class': 'wm-net-actions' }, toggleBtn, removeBtn, editBtn);
     row.appendChild(rowActions);
 
     var chevron = chevronEl(expanded ? 'is-open' : '');
@@ -3654,14 +3712,15 @@ function renderClients(data) {
     var sigs = clients.map(function(c) { return bestClientSignal(c); }).filter(function(s) { return s != null; });
     var avg  = sigs.length ? Math.round(sigs.reduce(function(a,b){ return a+b; }, 0) / sigs.length) : null;
 
-    var summary = tfmt('Total: %s', clients.length + (clients.length === 1 ? ' client' : ' clients'));
-    if (eht) summary += ' ' + tfmt('· WiFi 7: %s', eht);
-    if (avg != null) summary += ' ' + tfmt('· Average signal: %s dBm', avg);
+    var baseSummary = tfmt('Total: %s', clients.length + (clients.length === 1 ? ' client' : ' clients'));
+    if (eht) baseSummary += ' ' + tfmt('· WiFi 7: %s', eht);
+    if (avg != null) baseSummary += ' ' + tfmt('· Average signal: %s dBm', avg);
 
+    var summarySpan = spClass(baseSummary, 'wm-section-sub');
     var head = node('div', { 'class': 'wm-section-head wm-clients-head' },
         node('div', { 'class': 'wm-section-title' },
             spClass('Clients', 'wm-section-title-text'),
-            spClass(summary, 'wm-section-sub')
+            summarySpan
         )
     );
     el.appendChild(head);
@@ -3671,154 +3730,304 @@ function renderClients(data) {
         return el;
     }
 
-    var cliList = node('div', { 'class': 'wm-client-list' });
+    function mkSelect(options, current, cls) {
+        var sel = node('select', { 'class': 'wm-select' + (cls ? ' ' + cls : '') });
+        options.forEach(function(o) {
+            var op = document.createElement('option');
+            op.value = o[0];
+            op.textContent = o[1];
+            sel.appendChild(op);
+        });
+        sel.value = current;
+        if (sel.value !== current && options.length) sel.value = options[0][0];
+        return sel;
+    }
 
+    var ssidOptions = [['', tr('All SSIDs')]];
+    var seenSsid = {};
     clients.forEach(function(c) {
-        var mac_key = c.mac.replace(/:/g, '');
-
-        // ── HEADER (always visible) ───────────────────────────────────────
-        var hdrEl = node('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' });
-        hdrEl.appendChild(sp(c.mac, 'color:var(--wm-strong);font-family:monospace;font-size:13px'));
-        if (c.hostname) hdrEl.appendChild(sp(c.hostname, 'color:var(--wm-strong);font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'));
-        if (c.ip_address) hdrEl.appendChild(sp(c.ip_address, 'color:var(--wm-info);font-size:12px;font-family:monospace'));
-        if (c.tx_bytes != null || c.rx_bytes != null) {
-            var trafficEl = sp('↓ ' + fmtBytes(c.tx_bytes || 0) + ' ↑ ' + fmtBytes(c.rx_bytes || 0),
-                'color:var(--wm-muted);font-size:11px;font-family:monospace;white-space:nowrap');
-            trafficEl.title = tr('Cumulative traffic since association');
-            hdrEl.appendChild(trafficEl);
-        }
-
-        // WiFi gen badge
-        var mb = modeBadge((c.tx_bitrate || '') + ' ' + (c.rx_bitrate || ''), c.is_mld);
-        if (mb) hdrEl.appendChild(mb);
-
-        // Band pills per active link (or from iface for legacy)
-        if (c.links && c.links.length) {
-            c.links.forEach(function(lk) {
-                var rid = clientLinkBand(c.ifname, lk.link_id, data);
-                if (rid) hdrEl.appendChild(bandPill(rid));
-            });
-        } else {
-            var iface = (data.ifaces || []).find(function(f) { return f.ifname === c.ifname; });
-            if (iface && iface.device) hdrEl.appendChild(bandPill(Array.isArray(iface.device) ? iface.device[0] : iface.device));
-        }
-
-        // Signal (best per-link for MLO — iw top-level is 0 for MLO)
-        hdrEl.appendChild(signalBars(bestClientSignal(c)));
-
-        // Best speed
-        var spd = bestClientSpeed(c);
-        if (spd) hdrEl.appendChild(muted(spd));
-        var det = bestClientDetail(c);
-        if (det) hdrEl.appendChild(sp(det, 'font-size:11px;color:var(--wm-muted);font-family:monospace'));
-
-        // Connected time
-        if (c.connected_time) hdrEl.appendChild(muted(formatDuration(c.connected_time)));
-
-        // SSID
-        if (c.ifname) {
-            var cSsid = ssidMap[c.ifname];
-            if (cSsid) hdrEl.appendChild(sp('"' + cSsid + '"', 'color:var(--wm-info);font-size:12px'));
-        }
-
-        // ── BODY (expanded) ───────────────────────────────────────────────
-        var deauthDiv = node('div', {});
-        var bodyFn = function() {
-            var b = node('div', { style: 'margin-top:8px' });
-
-            if (c.flags && c.flags.length) {
-                var flags = node('div', { style: 'margin-bottom:8px' });
-                c.flags.forEach(function(f) {
-                    flags.appendChild(sp(f, 'font-size:11px;padding:1px 6px;background:var(--wm-chip-bg);color:var(--wm-info);border-radius:3px;margin-right:4px'));
-                });
-                b.appendChild(flags);
-            }
-
-            if (c.hostname || c.ip_address) {
-                b.appendChild(rowEl(lbl('Hostname'), val(c.hostname || '—')));
-                b.appendChild(rowEl(lbl('IP address'), val(c.ip_address || '—')));
-            }
-            if (c.tx_bytes != null || c.rx_bytes != null) {
-                b.appendChild(rowEl(lbl('Traffic (down / up)'),
-                    val('↓ ' + fmtBytes(c.tx_bytes || 0) + ' / ↑ ' + fmtBytes(c.rx_bytes || 0))));
-            }
-
-            // For legacy (non-MLO) show TX/RX as plain text; for MLO the per-link table has the real data
-            if (!c.is_mld) {
-                b.appendChild(rowEl(lbl('TX / RX'), val((c.tx_bitrate || '?') + ' / ' + (c.rx_bitrate || '?'))));
-            }
-
-            // Per-link table
-            if (c.links && c.links.length) {
-                b.appendChild(sp('Per-link', 'display:block;color:var(--wm-muted);font-size:12px;margin:8px 0 4px'));
-                var tbl = node('table', { style: 'width:100%;border-collapse:collapse;font-size:12px' });
-                var th = node('tr', { style: 'color:var(--wm-muted)' });
-                ['Band', 'Signal', '↓ Download', '↑ Upload'].forEach(function(h) {
-                    th.appendChild(node('th', { style: 'text-align:left;padding:2px 6px;font-weight:normal' }, h));
-                });
-                tbl.appendChild(th);
-                c.links.forEach(function(lk) {
-                    var tr = node('tr', { style: 'color:var(--wm-text);vertical-align:top' });
-                    // Band
-                    var bandTd = node('td', { style: 'padding:4px 6px' });
-                    var rid = clientLinkBand(c.ifname, lk.link_id, data);
-                    if (rid) bandTd.appendChild(bandPill(rid)); else bandTd.appendChild(document.createTextNode(tr('—')));
-                    tr.appendChild(bandTd);
-                    // Signal — 0 means unmeasured/idle
-                    var sigTd = node('td', { style: 'padding:4px 6px;white-space:nowrap' });
-                    var lkSig = (typeof lk.signal === 'number' && lk.signal < 0) ? lk.signal : null;
-                    var _lkRadio = rid ? (data.radios || []).find(function(r) { return r.id === rid; }) : null;
-                    var _lkNoise = _lkRadio && _lkRadio.noise != null ? _lkRadio.noise : null;
-                    if (lkSig != null) {
-                        var sc = lkSig >= -65 ? 'var(--wm-ok)' : lkSig >= -75 ? 'var(--wm-warn)' : 'var(--wm-danger)';
-                        sigTd.appendChild(sp(lkSig + (_lkNoise != null ? ' / ' + _lkNoise : '') + ' dBm', 'color:' + sc));
-                    } else {
-                        sigTd.appendChild(sp('—', 'color:var(--wm-faint)'));
-                    }
-                    tr.appendChild(sigTd);
-                    // RX (download) then TX (upload) — speed + detail on two lines
-                    [lk.rx_bitrate, lk.tx_bitrate].forEach(function(bitrateStr) {
-                        var td = node('td', { style: 'padding:4px 6px' });
-                        var p = parseBitrate(bitrateStr);
-                        if (p && p.speed) {
-                            td.appendChild(node('div', {}, p.speed));
-                            if (p.detail) td.appendChild(node('div', { style: 'color:var(--wm-muted);font-size:11px;margin-top:1px' }, p.detail));
-                        } else {
-                            td.appendChild(sp('—', 'color:var(--wm-faint)'));
-                        }
-                        tr.appendChild(td);
-                    });
-                    tbl.appendChild(tr);
-                });
-                b.appendChild(node('div', { 'class': 'wm-table-wrap' }, tbl));
-            }
-
-            // Neg-TTLM is only negotiated by multi-link multi-radio (MLMR) clients.
-            if (c.is_mld && c.max_simul_links != null && c.max_simul_links > 1) {
-                b.appendChild(renderNegTtlm(c, data));
-            }
-
-            b.appendChild(node('div', { style: 'margin-top:10px' },
-                btnDanger('Disconnect client', function() {
-                    if (!confirm(tfmt('Disconnect %s?', c.mac))) return;
-                    wireless.clients_deauth(c.ifname, c.mac).then(function(r) {
-                        while (deauthDiv.firstChild) deauthDiv.removeChild(deauthDiv.firstChild);
-                        deauthDiv.appendChild(r && r.ok ? successBadge('Disconnected') : inlineErr('Failed: ' + humanError((r && r.error) || 'unknown error')));
-                    }).catch(function(e) {
-                        while (deauthDiv.firstChild) deauthDiv.removeChild(deauthDiv.firstChild);
-                        deauthDiv.appendChild(inlineErr('Failed: ' + humanError(e && e.message ? e.message : String(e || ''))));
-                    });
-                }),
-                deauthDiv
-            ));
-            return b;
-        };
-
-        // MLO clients open by default — per-link info is the interesting part
-        cliList.appendChild(card(collapsible('cli_' + mac_key, hdrEl, bodyFn, c.is_mld)));
+        var s = ssidMap[c.ifname];
+        if (s && !seenSsid[s]) { seenSsid[s] = true; ssidOptions.push([s, s]); }
     });
-    el.appendChild(cliList);
+    var radioOptions = [['', tr('All radios')]];
+    var seenRadio = {};
+    clients.forEach(function(c) {
+        clientRadioIds(c, data).forEach(function(rid) {
+            if (seenRadio[rid]) return;
+            seenRadio[rid] = true;
+            radioOptions.push([rid, radioBandLabel(rid) + ' (' + rid + ')']);
+        });
+    });
+    radioOptions.slice(1).sort(function(a, b) {
+        return radioSortIndex(a[0]) - radioSortIndex(b[0]);
+    });
+    var sortOptions = [
+        ['signal-desc', tr('Signal (strongest)')],
+        ['rate-desc', tr('Speed (highest)')],
+        ['traffic-desc', tr('Traffic (highest)')],
+        ['connected-desc', tr('Connected time')],
+        ['hostname-asc', tr('Hostname (A–Z)')],
+        ['ssid-asc', tr('SSID (A–Z)')],
+        ['ip-asc', tr('IP address')],
+        ['mac-asc', tr('MAC address')]
+    ];
 
+    var searchIn = inputField(_clientUi.q, 'Search MAC / hostname / IP / SSID');
+    searchIn.classList.add('wm-client-search');
+    searchIn.setAttribute('aria-label', tr('Search clients'));
+    searchIn.value = _clientUi.q || '';
+    var ssidSel = mkSelect(ssidOptions, _clientUi.ssid || '', 'wm-client-ssid-filter');
+    var radioSel = mkSelect(radioOptions, _clientUi.radio || '', 'wm-client-radio-filter');
+    var sortSel = mkSelect(sortOptions, _clientUi.sort || 'signal-desc', 'wm-client-sort');
+    ssidSel.setAttribute('aria-label', tr('Filter by SSID'));
+    radioSel.setAttribute('aria-label', tr('Filter by radio'));
+    sortSel.setAttribute('aria-label', tr('Sort clients'));
+
+    var filters = node('div', { 'class': 'wm-client-filters' },
+        searchIn, ssidSel, radioSel, sortSel);
+    el.appendChild(filters);
+
+    var listHost = node('div', {});
+
+    function clientSsid(c) { return ssidMap[c.ifname] || ''; }
+    function clientRateSum(c) {
+        var r = _clientRates[String(c.mac).toLowerCase()];
+        return r ? ((r.down || 0) + (r.up || 0)) : 0;
+    }
+    function ipNum(ip) {
+        if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(String(ip || ''))) return null;
+        return String(ip).split('.').reduce(function(a, p) { return (a * 256) + parseInt(p, 10); }, 0);
+    }
+    var sorters = {
+        'signal-desc': function(a, b) {
+            var as = bestClientSignal(a), bs = bestClientSignal(b);
+            if (as == null && bs == null) return 0;
+            if (as == null) return 1;
+            if (bs == null) return -1;
+            return bs - as;
+        },
+        'rate-desc': function(a, b) { return clientRateSum(b) - clientRateSum(a); },
+        'traffic-desc': function(a, b) {
+            return ((b.tx_bytes || 0) + (b.rx_bytes || 0)) - ((a.tx_bytes || 0) + (a.rx_bytes || 0));
+        },
+        'connected-desc': function(a, b) { return (b.connected_time || 0) - (a.connected_time || 0); },
+        'hostname-asc': function(a, b) {
+            var ah = String(a.hostname || ''), bh = String(b.hostname || '');
+            if (!ah && !bh) return 0;
+            if (!ah) return 1;
+            if (!bh) return -1;
+            return ah.localeCompare(bh, undefined, { sensitivity: 'base' });
+        },
+        'ssid-asc': function(a, b) {
+            return clientSsid(a).localeCompare(clientSsid(b), undefined, { sensitivity: 'base' });
+        },
+        'ip-asc': function(a, b) {
+            var an = ipNum(a.ip_address), bn = ipNum(b.ip_address);
+            if (an == null && bn == null) return 0;
+            if (an == null) return 1;
+            if (bn == null) return -1;
+            return an - bn;
+        },
+        'mac-asc': function(a, b) { return String(a.mac).localeCompare(String(b.mac)); }
+    };
+
+    function paint() {
+        var q = String(_clientUi.q || '').trim().toLowerCase();
+        var visible = clients.filter(function(c) {
+            if (q) {
+                var hay = [c.mac, c.hostname, c.ip_address, clientSsid(c)]
+                    .concat(clientRadioIds(c, data).map(function(rid) {
+                        return rid + ' ' + radioBandLabel(rid);
+                    })).join(' ').toLowerCase();
+                if (hay.indexOf(q) < 0) return false;
+            }
+            if (_clientUi.ssid && clientSsid(c) !== _clientUi.ssid) return false;
+            if (_clientUi.radio && clientRadioIds(c, data).indexOf(_clientUi.radio) < 0) return false;
+            return true;
+        });
+        var sorter = sorters[_clientUi.sort] || sorters['signal-desc'];
+        visible.sort(function(a, b) {
+            var d = sorter(a, b);
+            return d || String(a.mac).localeCompare(String(b.mac));
+        });
+
+        var filtered = !!q || !!_clientUi.ssid || !!_clientUi.radio;
+        summarySpan.textContent = baseSummary +
+            (filtered ? ' ' + tfmt('· Showing %s of %s', visible.length, clients.length) : '');
+
+        while (listHost.firstChild) listHost.removeChild(listHost.firstChild);
+        if (!visible.length) {
+            listHost.appendChild(node('div', { 'class': 'wm-empty' }, tr('No matching clients.')));
+            return;
+        }
+        var cliList = node('div', { 'class': 'wm-client-list' });
+
+        visible.forEach(function(c) {
+            var mac_key = c.mac.replace(/:/g, '');
+
+            // ── HEADER (always visible) ───────────────────────────────────────
+            var hdrEl = node('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' });
+            hdrEl.appendChild(sp(c.mac, 'color:var(--wm-strong);font-family:monospace;font-size:13px'));
+            if (c.hostname) hdrEl.appendChild(sp(c.hostname, 'color:var(--wm-strong);font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'));
+            if (c.ip_address) hdrEl.appendChild(sp(c.ip_address, 'color:var(--wm-info);font-size:12px;font-family:monospace'));
+            if (c.tx_bytes != null || c.rx_bytes != null) {
+                var trafficEl = sp('↓ ' + fmtBytes(c.tx_bytes || 0) + ' ↑ ' + fmtBytes(c.rx_bytes || 0),
+                    'color:var(--wm-muted);font-size:11px;font-family:monospace;white-space:nowrap');
+                trafficEl.title = tr('Cumulative traffic since association');
+                hdrEl.appendChild(trafficEl);
+            }
+            var live = _clientRates[String(c.mac).toLowerCase()];
+            if (live && (live.down != null || live.up != null)) {
+                var active = (live.down || 0) + (live.up || 0) > 0.5;
+                var liveEl = sp('↓ ' + fmtRate(live.down) + ' ↑ ' + fmtRate(live.up),
+                    'color:' + (active ? 'var(--wm-ok)' : 'var(--wm-muted)') +
+                    ';font-size:11px;font-family:monospace;white-space:nowrap');
+                liveEl.title = tr('Current throughput (sampled every 10 s)');
+                hdrEl.appendChild(liveEl);
+            }
+
+            // WiFi gen badge
+            var mb = modeBadge((c.tx_bitrate || '') + ' ' + (c.rx_bitrate || ''), c.is_mld);
+            if (mb) hdrEl.appendChild(mb);
+
+            // Band pills per active link (or from iface for legacy)
+            if (c.links && c.links.length) {
+                c.links.forEach(function(lk) {
+                    var rid = clientLinkBand(c.ifname, lk.link_id, data);
+                    if (rid) hdrEl.appendChild(bandPill(rid));
+                });
+            } else {
+                var iface = (data.ifaces || []).find(function(f) { return f.ifname === c.ifname; });
+                if (iface && iface.device) hdrEl.appendChild(bandPill(Array.isArray(iface.device) ? iface.device[0] : iface.device));
+            }
+
+            // Signal (best per-link for MLO — iw top-level is 0 for MLO)
+            hdrEl.appendChild(signalBars(bestClientSignal(c)));
+
+            // Best speed
+            var spd = bestClientSpeed(c);
+            if (spd) hdrEl.appendChild(muted(spd));
+            var det = bestClientDetail(c);
+            if (det) hdrEl.appendChild(sp(det, 'font-size:11px;color:var(--wm-muted);font-family:monospace'));
+
+            // Connected time
+            if (c.connected_time) hdrEl.appendChild(muted(formatDuration(c.connected_time)));
+
+            // SSID
+            if (c.ifname) {
+                var cSsid = ssidMap[c.ifname];
+                if (cSsid) hdrEl.appendChild(sp('"' + cSsid + '"', 'color:var(--wm-info);font-size:12px'));
+            }
+
+            // ── BODY (expanded) ───────────────────────────────────────────────
+            var deauthDiv = node('div', {});
+            var bodyFn = function() {
+                var b = node('div', { style: 'margin-top:8px' });
+
+                if (c.flags && c.flags.length) {
+                    var flags = node('div', { style: 'margin-bottom:8px' });
+                    c.flags.forEach(function(f) {
+                        flags.appendChild(sp(f, 'font-size:11px;padding:1px 6px;background:var(--wm-chip-bg);color:var(--wm-info);border-radius:3px;margin-right:4px'));
+                    });
+                    b.appendChild(flags);
+                }
+
+                if (c.hostname || c.ip_address) {
+                    b.appendChild(rowEl(lbl('Hostname'), val(c.hostname || '—')));
+                    b.appendChild(rowEl(lbl('IP address'), val(c.ip_address || '—')));
+                }
+                if (c.tx_bytes != null || c.rx_bytes != null) {
+                    b.appendChild(rowEl(lbl('Traffic (down / up)'),
+                        val('↓ ' + fmtBytes(c.tx_bytes || 0) + ' / ↑ ' + fmtBytes(c.rx_bytes || 0))));
+                    var lr = _clientRates[String(c.mac).toLowerCase()];
+                    b.appendChild(rowEl(lbl('Live rate (down / up)'),
+                        val('↓ ' + fmtRate(lr ? lr.down : null) + ' / ↑ ' + fmtRate(lr ? lr.up : null))));
+                }
+
+                // For legacy (non-MLO) show TX/RX as plain text; for MLO the per-link table has the real data
+                if (!c.is_mld) {
+                    b.appendChild(rowEl(lbl('TX / RX'), val((c.tx_bitrate || '?') + ' / ' + (c.rx_bitrate || '?'))));
+                }
+
+                // Per-link table
+                if (c.links && c.links.length) {
+                    b.appendChild(sp('Per-link', 'display:block;color:var(--wm-muted);font-size:12px;margin:8px 0 4px'));
+                    var tbl = node('table', { style: 'width:100%;border-collapse:collapse;font-size:12px' });
+                    var th = node('tr', { style: 'color:var(--wm-muted)' });
+                    ['Band', 'Signal', '↓ Download', '↑ Upload'].forEach(function(h) {
+                        th.appendChild(node('th', { style: 'text-align:left;padding:2px 6px;font-weight:normal' }, h));
+                    });
+                    tbl.appendChild(th);
+                    c.links.forEach(function(lk) {
+                        var trEl = node('tr', { style: 'color:var(--wm-text);vertical-align:top' });
+                        // Band
+                        var bandTd = node('td', { style: 'padding:4px 6px' });
+                        var rid = clientLinkBand(c.ifname, lk.link_id, data);
+                        if (rid) bandTd.appendChild(bandPill(rid)); else bandTd.appendChild(document.createTextNode(tr('—')));
+                        trEl.appendChild(bandTd);
+                        // Signal — 0 means unmeasured/idle
+                        var sigTd = node('td', { style: 'padding:4px 6px;white-space:nowrap' });
+                        var lkSig = (typeof lk.signal === 'number' && lk.signal < 0) ? lk.signal : null;
+                        var _lkRadio = rid ? (data.radios || []).find(function(r) { return r.id === rid; }) : null;
+                        var _lkNoise = _lkRadio && _lkRadio.noise != null ? _lkRadio.noise : null;
+                        if (lkSig != null) {
+                            var sc = lkSig >= -65 ? 'var(--wm-ok)' : lkSig >= -75 ? 'var(--wm-warn)' : 'var(--wm-danger)';
+                            sigTd.appendChild(sp(lkSig + (_lkNoise != null ? ' / ' + _lkNoise : '') + ' dBm', 'color:' + sc));
+                        } else {
+                            sigTd.appendChild(sp('—', 'color:var(--wm-faint)'));
+                        }
+                        trEl.appendChild(sigTd);
+                        // RX (download) then TX (upload) — speed + detail on two lines
+                        [lk.rx_bitrate, lk.tx_bitrate].forEach(function(bitrateStr) {
+                            var td = node('td', { style: 'padding:4px 6px' });
+                            var p = parseBitrate(bitrateStr);
+                            if (p && p.speed) {
+                                td.appendChild(node('div', {}, p.speed));
+                                if (p.detail) td.appendChild(node('div', { style: 'color:var(--wm-muted);font-size:11px;margin-top:1px' }, p.detail));
+                            } else {
+                                td.appendChild(sp('—', 'color:var(--wm-faint)'));
+                            }
+                            trEl.appendChild(td);
+                        });
+                        tbl.appendChild(trEl);
+                    });
+                    b.appendChild(node('div', { 'class': 'wm-table-wrap' }, tbl));
+                }
+
+                // Neg-TTLM is only negotiated by multi-link multi-radio (MLMR) clients.
+                if (c.is_mld && c.max_simul_links != null && c.max_simul_links > 1) {
+                    b.appendChild(renderNegTtlm(c, data));
+                }
+
+                b.appendChild(node('div', { style: 'margin-top:10px' },
+                    btnDanger('Disconnect client', function() {
+                        if (!confirm(tfmt('Disconnect %s?', c.mac))) return;
+                        wireless.clients_deauth(c.ifname, c.mac).then(function(r) {
+                            while (deauthDiv.firstChild) deauthDiv.removeChild(deauthDiv.firstChild);
+                            deauthDiv.appendChild(r && r.ok ? successBadge('Disconnected') : inlineErr('Failed: ' + humanError((r && r.error) || 'unknown error')));
+                        }).catch(function(e) {
+                            while (deauthDiv.firstChild) deauthDiv.removeChild(deauthDiv.firstChild);
+                            deauthDiv.appendChild(inlineErr('Failed: ' + humanError(e && e.message ? e.message : String(e || ''))));
+                        });
+                    }),
+                    deauthDiv
+                ));
+                return b;
+            };
+
+            // MLO clients open by default — per-link info is the interesting part
+            cliList.appendChild(card(collapsible('cli_' + mac_key, hdrEl, bodyFn, c.is_mld)));
+        });
+        listHost.appendChild(cliList);
+    }
+
+    searchIn.addEventListener('input', function() { _clientUi.q = searchIn.value; paint(); });
+    ssidSel.addEventListener('change', function() { _clientUi.ssid = ssidSel.value; paint(); ssidSel.blur(); });
+    radioSel.addEventListener('change', function() { _clientUi.radio = radioSel.value; paint(); radioSel.blur(); });
+    sortSel.addEventListener('change', function() { _clientUi.sort = sortSel.value; paint(); sortSel.blur(); });
+
+    el.appendChild(listHost);
+    paint();
     return el;
 }
 
@@ -4574,6 +4783,487 @@ function renderLuciUpdateCard() {
     );
 }
 
+// ── CONFIG BACKUP & SNAPSHOTS ─────────────────────────────────────────────────
+
+var CONFIG_BACKUP_NAMES_UI = ['wireless', 'network', 'dhcp', 'firewall'];
+var CONFIG_BACKUP_MAX_CHARS = 524288;
+var CONFIG_BACKUP_MAX_FILE = 2621440;
+
+function backupPad2(n) { return String(n).padStart(2, '0'); }
+
+function backupDateText(v) {
+    if (!v) return '—';
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return String(v);
+    return d.getFullYear() + '-' + backupPad2(d.getMonth() + 1) + '-' + backupPad2(d.getDate()) +
+        ' ' + backupPad2(d.getHours()) + ':' + backupPad2(d.getMinutes()) + ':' + backupPad2(d.getSeconds());
+}
+
+function backupReasonLabel(reason) {
+    if (reason === 'manual') return tr('Manual snapshot');
+    if (reason === 'pre-restore') return tr('Before restore');
+    if (reason === 'pre-rollback') return tr('Before rollback');
+    return reason ? String(reason) : '—';
+}
+
+function backupErrorText(err) {
+    var code = err && typeof err === 'object'
+        ? String(err.error || err.code || '')
+        : String(err || '');
+    var map = {
+        invalid_config: 'Invalid or unsupported configuration',
+        snapshot_failed: 'Could not create a safety snapshot; nothing was changed',
+        write_failed: 'Could not write configuration; changes were rolled back',
+        hw_mismatch: 'Configuration verification failed; changes were rolled back',
+        read_failed: 'Could not read configuration',
+        exec_failed: 'System command failed',
+        invalid_args: 'Invalid request',
+        not_found: 'Snapshot not found',
+        busy: 'Another operation is in progress',
+        hardware_busy: 'Another operation is in progress'
+    };
+    return tr(map[code] || code || 'unknown error');
+}
+
+function configSummaryInfo(content) {
+    var lines = String(content || '').split('\n');
+    var list = [];
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+        if (!line || /^\s*(#|$)/.test(line)) continue;
+        var m = line.match(/^\s*config\s+([A-Za-z0-9_-]+)(?:\s+(?:'([^']*)'|"([^"]*)"|([^\s#]+)))?/);
+        if (m) list.push(m[1]);
+    }
+    var types = {};
+    list.forEach(function(t) { types[t] = (types[t] || 0) + 1; });
+    var typeStr = Object.keys(types).map(function(t) { return t + ' ×' + types[t]; }).join(', ');
+    return { count: list.length, types: typeStr };
+}
+
+function configSummaryText(content) {
+    var info = configSummaryInfo(content);
+    return info.types
+        ? tfmt('%s sections · %s', info.count, info.types)
+        : tfmt('%s sections', info.count);
+}
+
+function configPreviewRows(configs, selectable) {
+    var selected = {};
+    var wrap = node('div', { 'class': 'wm-backup-config-list' });
+    Object.keys(configs).forEach(function(name) {
+        var content = configs[name];
+        selected[name] = true;
+        var det = node('details', { 'class': 'wm-backup-config' });
+        var sum = node('summary', { 'class': 'wm-backup-config-summary' });
+        if (selectable) {
+            var cb = checkbox(true);
+            cb.addEventListener('click', function(e) { e.stopPropagation(); });
+            cb.addEventListener('change', function() { selected[name] = cb.checked; });
+            sum.appendChild(node('span', { 'class': 'wm-backup-check' }, cb));
+        }
+        sum.appendChild(sp(name, 'color:var(--wm-strong);font-size:12px;font-family:monospace;font-weight:bold'));
+        sum.appendChild(sp(tfmt('%s B', feUtf8Len(content)), 'color:var(--wm-faint);font-size:11px;font-family:monospace'));
+        sum.appendChild(sp(configSummaryText(content), 'color:var(--wm-muted);font-size:11px'));
+        det.appendChild(sum);
+        det.appendChild(node('pre', { 'class': 'wm-backup-preview' }, document.createTextNode(content)));
+        wrap.appendChild(det);
+    });
+    return {
+        el: wrap,
+        getSelected: function() {
+            return Object.keys(selected).filter(function(n) { return selected[n]; });
+        }
+    };
+}
+
+function openConfigPreviewModal(title, metaRows, configs, opts) {
+    opts = opts || {};
+    openModal(title, function(body, close, setCloseable) {
+        var meta = node('div', { 'class': 'wm-backup-meta' });
+        (metaRows || []).forEach(function(r) {
+            if (!r) return;
+            meta.appendChild(node('div', { 'class': 'wm-backup-meta-row' },
+                sp(r[0], 'color:var(--wm-muted);font-size:12px;min-width:76px;flex-shrink:0'),
+                sp(String(r[1] == null ? '—' : r[1]), 'color:var(--wm-text);font-size:12px;word-break:break-word')));
+        });
+        body.appendChild(meta);
+
+        if (opts.warning) {
+            body.appendChild(node('div', {
+                style: 'color:var(--wm-warn);font-size:12px;margin:8px 0;padding:8px;background:var(--wm-warn-soft);border-radius:4px;border-left:3px solid var(--wm-warn)'
+            }, opts.warning));
+        }
+        if (opts.onRestore) {
+            body.appendChild(node('div', {
+                style: 'color:var(--wm-muted);font-size:11px;line-height:1.6;margin:8px 0;padding:8px;background:var(--wm-surface-2);border-radius:4px'
+            }, tr('A snapshot of the current configuration is created automatically before restoring. Only the selected files are replaced, and related services are reloaded.')));
+        }
+
+        var rows = configPreviewRows(configs, !!opts.selectable);
+        body.appendChild(node('div', { 'class': 'wm-backup-hint' },
+            tr('Click a configuration name to preview its contents.')));
+        body.appendChild(rows.el);
+
+        var status = node('div', { 'class': 'wm-backup-status' });
+        var errDiv = node('div', {});
+        body.appendChild(status);
+        body.appendChild(errDiv);
+
+        var footer = node('div', {
+            style: 'display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px'
+        });
+        var closeBtn = btnSecondary('Close', close);
+        footer.appendChild(closeBtn);
+
+        if (opts.onRestore) {
+            var restoreBtn = btnDanger(opts.restoreLabel || 'Restore', function() {
+                if (restoreBtn.disabled) return;
+                var selected = rows.getSelected();
+                if (opts.selectable && !selected.length) {
+                    feSetErr(errDiv, tr('Select at least one configuration'));
+                    return;
+                }
+                var payload = {};
+                selected.forEach(function(n) { payload[n] = configs[n]; });
+                restoreBtn.disabled = true;
+                closeBtn.disabled = true;
+                setCloseable(false);
+                feSetErr(errDiv, '');
+                status.textContent = tr('Restoring…');
+                Promise.resolve(opts.onRestore(payload)).then(function(r) {
+                    if (r && r.ok) {
+                        status.textContent = tr('Restored — services are reloading…');
+                        if (opts.onDone) opts.onDone(r);
+                        setCloseable(true);
+                        setTimeout(function() { close(); }, 900);
+                    } else {
+                        restoreBtn.disabled = false;
+                        closeBtn.disabled = false;
+                        setCloseable(true);
+                        status.textContent = '';
+                        feSetErr(errDiv, tfmt('Error: %s', backupErrorText(r && r.error)));
+                    }
+                }).catch(function(e) {
+                    restoreBtn.disabled = false;
+                    closeBtn.disabled = false;
+                    setCloseable(true);
+                    status.textContent = '';
+                    feSetErr(errDiv, tfmt('Error: %s', backupErrorText(e)));
+                });
+            });
+            footer.appendChild(restoreBtn);
+        }
+
+        body.appendChild(footer);
+    });
+}
+
+function parseBackupFile(text, fileName) {
+    var s = String(text || '');
+    if (!s.trim()) return { ok: false, error: tr('File is empty') };
+    var trimmed = s.trim();
+    if (trimmed.charAt(0) === '{') {
+        var obj;
+        try { obj = JSON.parse(trimmed); }
+        catch (e) { return { ok: false, error: tr('File is not valid JSON') }; }
+        if (!obj || obj.format !== 'wifimgr-config-backup' ||
+            !obj.configs || typeof obj.configs !== 'object') {
+            return { ok: false, error: tr('Unsupported backup file format') };
+        }
+        var configs = {};
+        var keys = Object.keys(obj.configs);
+        if (!keys.length) return { ok: false, error: tr('Backup contains no configuration files') };
+        for (var i = 0; i < keys.length; i++) {
+            var name = keys[i];
+            if (CONFIG_BACKUP_NAMES_UI.indexOf(name) < 0)
+                return { ok: false, error: tfmt('Unsupported configuration: %s', name) };
+            var content = obj.configs[name];
+            if (typeof content !== 'string' || !content.trim() ||
+                content.length > CONFIG_BACKUP_MAX_CHARS ||
+                content.indexOf('\0') >= 0 ||
+                !/^\s*config\s+\S+/m.test(content)) {
+                return { ok: false, error: tfmt('Invalid configuration: %s', name) };
+            }
+            configs[name] = content;
+        }
+        return {
+            ok: true,
+            kind: 'bundle',
+            bundle: {
+                format: 'wifimgr-config-backup',
+                version: 1,
+                created: obj.created || null,
+                reason: obj.reason || '',
+                configs: configs
+            }
+        };
+    }
+    if (s.indexOf('\0') >= 0 || !/^\s*config\s+\S+/m.test(s))
+        return { ok: false, error: tr('Not a valid UCI wireless configuration or backup file') };
+    if (s.length > CONFIG_BACKUP_MAX_CHARS)
+        return { ok: false, error: tfmt('Configuration file is too large (max %s KB)', 512) };
+    return {
+        ok: true,
+        kind: 'legacy',
+        bundle: {
+            format: 'wifimgr-config-backup',
+            version: 1,
+            created: null,
+            reason: '',
+            configs: { wireless: s }
+        }
+    };
+}
+
+function openSnapshotPreview(snap, allowRollback, onDone) {
+    wireless.config_snapshot_get(snap.id).then(function(res) {
+        if (!res || !res.ok) {
+            alert(tfmt('Error: %s', backupErrorText(res && res.error)));
+            return;
+        }
+        var data = res.data || {};
+        var meta = [
+            [tr('Snapshot'), snap.id],
+            [tr('Created'), backupDateText(data.created || snap.created)],
+            [tr('Reason'), backupReasonLabel(data.reason || snap.reason)]
+        ];
+        openConfigPreviewModal(
+            allowRollback ? tr('Rollback snapshot') : tr('Snapshot preview'),
+            meta,
+            data.configs || {},
+            allowRollback ? {
+                destructive: true,
+                restoreLabel: 'Rollback snapshot',
+                onRestore: function() { return wireless.config_snapshot_restore(snap.id); },
+                onDone: onDone
+            } : {}
+        );
+    }).catch(function(e) {
+        alert(tfmt('Error: %s', backupErrorText(e)));
+    });
+}
+
+function openSnapshotsModal() {
+    openModal('Configuration Snapshots', function(body, close, setCloseable) {
+        var status = node('div', { 'class': 'wm-backup-status' });
+        var listWrap = node('div', { 'class': 'wm-snapshot-list' });
+        var createBtn = btn('Create snapshot', null, function() {
+            if (createBtn.disabled) return;
+            createBtn.disabled = true;
+            status.textContent = tr('Creating snapshot…');
+            wireless.config_snapshot_create('manual').then(function(res) {
+                createBtn.disabled = false;
+                if (res && res.ok) {
+                    status.textContent = tr('Snapshot created.');
+                    loadList();
+                } else {
+                    status.textContent = tfmt('Error: %s', backupErrorText(res && res.error));
+                }
+            }).catch(function(e) {
+                createBtn.disabled = false;
+                status.textContent = tfmt('Error: %s', backupErrorText(e));
+            });
+        });
+
+        body.appendChild(node('div', { 'class': 'wm-snapshot-toolbar' },
+            sp('A snapshot of the current configuration is created automatically before every restore or rollback. Up to 10 snapshots are kept.',
+                'color:var(--wm-muted);font-size:11px;flex:1;min-width:180px'),
+            createBtn));
+        body.appendChild(status);
+        body.appendChild(listWrap);
+
+        function loadList() {
+            listWrap.textContent = tr('Loading…');
+            wireless.config_snapshots_list().then(function(res) {
+                while (listWrap.firstChild) listWrap.removeChild(listWrap.firstChild);
+                if (!res || !res.ok) {
+                    listWrap.appendChild(inlineErr(tfmt('Error: %s', backupErrorText(res && res.error))));
+                    return;
+                }
+                var snaps = res.data || [];
+                if (!snaps.length) {
+                    listWrap.appendChild(node('div', { 'class': 'wm-empty' }, tr('No snapshots yet.')));
+                    return;
+                }
+                snaps.forEach(function(snap) {
+                    var item = node('div', { 'class': 'wm-snapshot-item' });
+                    var info = node('div', { 'class': 'wm-snapshot-info' });
+                    info.appendChild(node('div', { 'class': 'wm-snapshot-title' },
+                        sp(backupDateText(snap.created), 'color:var(--wm-strong);font-size:12px;font-family:monospace;font-weight:bold'),
+                        node('span', { 'class': 'wm-badge wm-badge-neutral' }, backupReasonLabel(snap.reason))));
+                    var cfgNames = (snap.configs || []).map(function(n) {
+                        return n + (snap.sizes && snap.sizes[n] != null ? ' (' + tfmt('%s B', snap.sizes[n]) + ')' : '');
+                    }).join(', ');
+                    info.appendChild(sp(cfgNames || '—', 'color:var(--wm-muted);font-size:11px;font-family:monospace;word-break:break-word'));
+                    var prevBtn = btnSecondary('Preview', function() {
+                        openSnapshotPreview(snap, false, null);
+                    });
+                    var rollBtn = btnDanger('Rollback', function() {
+                        openSnapshotPreview(snap, true, function() {
+                            close();
+                            if (_onApplied) _onApplied();
+                        });
+                    });
+                    prevBtn.style.cssText = 'font-size:11px;padding:2px 10px';
+                    rollBtn.style.cssText = 'font-size:11px;padding:2px 10px';
+                    item.appendChild(info);
+                    item.appendChild(node('div', { 'class': 'wm-actions' }, prevBtn, rollBtn));
+                    listWrap.appendChild(item);
+                });
+            }).catch(function(e) {
+                while (listWrap.firstChild) listWrap.removeChild(listWrap.firstChild);
+                listWrap.appendChild(inlineErr(tfmt('Error: %s', backupErrorText(e))));
+            });
+        }
+        loadList();
+    });
+}
+
+function renderBackupCard() {
+    var status = sp('', 'font-size:12px;color:var(--wm-muted);margin-left:4px');
+    function setStatus(text, isErr) {
+        status.textContent = text || '';
+        status.style.color = isErr ? 'var(--wm-danger)' : 'var(--wm-muted)';
+    }
+
+    var fileIn = node('input', { type: 'file', accept: '.json,.txt,.uci', style: 'display:none' });
+
+    var dlBtn = btn('Download backup', null, function() {
+        if (dlBtn.disabled) return;
+        dlBtn.disabled = true;
+        setStatus(tr('Reading…'));
+        wireless.config_backup_get().then(function(res) {
+            dlBtn.disabled = false;
+            if (!res || !res.ok) {
+                setStatus(tfmt('Error: %s', backupErrorText(res && res.error)), true);
+                return;
+            }
+            var data = res.data || {};
+            var bundle = {
+                format: 'wifimgr-config-backup',
+                version: 1,
+                created: data.created || new Date().toISOString(),
+                reason: 'download',
+                configs: data.configs || {}
+            };
+            var d = new Date();
+            var fname = 'wifimgr-config-' + d.getFullYear() + '-' +
+                backupPad2(d.getMonth() + 1) + '-' + backupPad2(d.getDate()) + '.json';
+            var blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = fname;
+            a.click();
+            setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+            setStatus(tfmt('Downloaded — %s', fname));
+        }).catch(function(e) {
+            dlBtn.disabled = false;
+            setStatus(tfmt('Error: %s', backupErrorText(e)), true);
+        });
+    });
+
+    var prevBtn = btnSecondary('Preview current', function() {
+        if (prevBtn.disabled) return;
+        prevBtn.disabled = true;
+        setStatus(tr('Reading…'));
+        wireless.config_backup_get().then(function(res) {
+            prevBtn.disabled = false;
+            setStatus('');
+            if (!res || !res.ok) {
+                setStatus(tfmt('Error: %s', backupErrorText(res && res.error)), true);
+                return;
+            }
+            var data = res.data || {};
+            openConfigPreviewModal(
+                tr('Current configuration'),
+                [[tr('Source'), tr('Live system')], [tr('Created'), backupDateText(data.created)]],
+                data.configs || {},
+                {}
+            );
+        }).catch(function(e) {
+            prevBtn.disabled = false;
+            setStatus(tfmt('Error: %s', backupErrorText(e)), true);
+        });
+    });
+
+    var uploadBtn = btn('Upload & Restore', 'var(--wm-warn)', function() { fileIn.click(); });
+
+    var snapsBtn = btnSecondary('Snapshots', function() { openSnapshotsModal(); });
+
+    [dlBtn, prevBtn, uploadBtn, snapsBtn].forEach(function(b) {
+        b.style.cssText = 'font-size:12px;padding:3px 12px';
+    });
+
+    fileIn.addEventListener('change', function() {
+        var f = fileIn.files && fileIn.files[0];
+        if (!f) return;
+        fileIn.value = '';
+        setStatus('');
+        if (f.size === 0) { setStatus(tfmt('Error: %s', tr('file is empty')), true); return; }
+        if (f.size > CONFIG_BACKUP_MAX_FILE) {
+            setStatus(tfmt('Error: %s', tfmt('file is too large (max %s MB)', 2.5)), true);
+            return;
+        }
+        var reader = new FileReader();
+        reader.onerror = function() {
+            setStatus(tfmt('Error: %s', tr('could not read file')), true);
+        };
+        reader.onload = function(ev) {
+            var parsed = parseBackupFile(ev.target.result, f.name);
+            if (!parsed.ok) {
+                setStatus(tfmt('Error: %s', parsed.error), true);
+                return;
+            }
+            var b = parsed.bundle;
+            var meta = [
+                [tr('Source'), f.name],
+                [tr('Created'), b.created ? backupDateText(b.created) : '—']
+            ];
+            if (b.reason) meta.push([tr('Reason'), backupReasonLabel(b.reason)]);
+            if (parsed.kind === 'legacy')
+                meta.push([tr('Format'), tr('Legacy wireless config')]);
+            openConfigPreviewModal(
+                tr('Restore configuration from backup'),
+                meta,
+                b.configs,
+                {
+                    selectable: true,
+                    destructive: true,
+                    restoreLabel: 'Restore selected',
+                    warning: parsed.kind === 'legacy'
+                        ? tr('Legacy wireless backup: only /etc/config/wireless will be restored.')
+                        : '',
+                    onRestore: function(selected) {
+                        return wireless.config_backup_restore({
+                            format: 'wifimgr-config-backup',
+                            version: 1,
+                            created: b.created || new Date().toISOString(),
+                            reason: b.reason || 'restore',
+                            configs: selected
+                        });
+                    },
+                    onDone: function() {
+                        setStatus(tr('Restored — services are reloading…'));
+                        if (_onApplied) _onApplied();
+                    }
+                }
+            );
+        };
+        reader.readAsText(f);
+    });
+
+    var body = node('div', {},
+        node('div', { 'class': 'wm-backup-actions' },
+            fileIn, dlBtn, prevBtn, uploadBtn, snapsBtn, status),
+        node('div', {
+            style: 'color:var(--wm-muted);font-size:11px;margin-top:8px;line-height:1.6'
+        },
+            tr('Backs up wireless, network, DHCP and firewall configurations. A snapshot of the current configuration is created automatically before every restore or rollback (up to 10 kept).'))
+    );
+    return card(spClass('CONFIG BACKUP & SNAPSHOTS', 'wm-card-title'), body);
+}
+
 function renderDiagnostics(diag) {
     var el  = node('div', {});
 
@@ -4712,83 +5402,8 @@ function renderDiagnostics(diag) {
         el.appendChild(statsCard);
     }
 
-    // Wireless config backup/restore
-    (function() {
-        var _wcStatus = sp('', 'font-size:12px;color:var(--wm-muted);margin-left:8px');
-        var _wcFileIn = node('input', { type: 'file', accept: '.txt,.uci', style: 'display:none' });
-        var _wcDlBtn  = btn('Download config', null, function() {
-            if (_wcDlBtn.disabled) return;
-            _wcDlBtn.disabled = true;
-            _wcStatus.textContent = tr('Reading…');
-            wireless.wireless_backup().then(function(res) {
-                _wcDlBtn.disabled = false;
-                if (!res || !res.ok) { _wcStatus.textContent = tr('Error: read failed'); return; }
-                var d = new Date();
-                var fname = 'wireless-' + d.getFullYear() + '-' +
-                    String(d.getMonth() + 1).padStart(2, '0') + '-' +
-                    String(d.getDate()).padStart(2, '0') + '.txt';
-                var blob = new Blob([res.data], { type: 'text/plain' });
-                var url = URL.createObjectURL(blob);
-                var a = document.createElement('a');
-                a.href = url;
-                a.download = fname;
-                a.click();
-                setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-                _wcStatus.textContent = tfmt('Downloaded — %s', fname);
-            }).catch(function(e) {
-                _wcDlBtn.disabled = false;
-                _wcStatus.textContent = tfmt('Error: %s', String(e));
-            });
-        });
-        _wcDlBtn.style.cssText = 'font-size:12px;padding:3px 12px';
-        var _wcRestBtn = btn('Upload & Restore', 'var(--wm-warn)', function() { _wcFileIn.click(); });
-        _wcRestBtn.style.cssText = 'font-size:12px;padding:3px 12px';
-        _wcFileIn.addEventListener('change', function() {
-            var f = _wcFileIn.files && _wcFileIn.files[0];
-            if (!f) return;
-            _wcFileIn.value = '';
-            if (f.size === 0) { _wcStatus.textContent = tr('Error: file is empty'); return; }
-            if (f.size > 524288) { _wcStatus.textContent = tr('Error: file is too large (max 512 KB)'); return; }
-            if (!confirm(tfmt('Restore wireless configuration from "%s"? This replaces /etc/config/wireless and restarts WiFi.', f.name))) {
-                _wcStatus.textContent = '';
-                return;
-            }
-            _wcRestBtn.disabled = true;
-            _wcStatus.textContent = tr('Uploading…');
-            var reader = new FileReader();
-            reader.onerror = function() {
-                _wcRestBtn.disabled = false;
-                _wcStatus.textContent = tr('Error: could not read file');
-            };
-            reader.onload = function(ev) {
-                var content = ev.target.result;
-                if (typeof content !== 'string' || !/^\s*config\s+/m.test(content) || content.indexOf('\0') >= 0) {
-                    _wcRestBtn.disabled = false;
-                    _wcStatus.textContent = tr('Error: not a valid UCI wireless config');
-                    return;
-                }
-                wireless.wireless_restore(content).then(function(res) {
-                    _wcRestBtn.disabled = false;
-                    _wcStatus.textContent = res && res.ok
-                        ? tr('Restored — wifi reloading…')
-                        : tfmt('Error: %s', humanError(res && res.error) || tr('failed'));
-                    if (res && res.ok && _onApplied) _onApplied();
-                }).catch(function(e) {
-                    _wcRestBtn.disabled = false;
-                    _wcStatus.textContent = tfmt('Error: %s', String(e));
-                });
-            };
-            reader.readAsText(f);
-        });
-        el.appendChild(card(
-            diagTitle('WIRELESS CONFIG'),
-            node('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
-                _wcFileIn, _wcDlBtn, _wcRestBtn, _wcStatus
-            ),
-            node('div', { style: 'color:var(--wm-muted);font-size:11px;margin-top:6px' },
-                'Before sysupgrade: download config. After sysupgrade: upload & restore.')
-        ));
-    })();
+    // Config backup / snapshots
+    el.appendChild(renderBackupCard());
 
     // LuCI self-update (GitHub Releases)
     el.appendChild(renderLuciUpdateCard());
@@ -5151,16 +5766,34 @@ return view.extend({
         _tabContainers   = {};
         _tabNavBtns      = {};
         _tab             = 'networks';
+        _clientUi        = { q: '', ssid: '', radio: '', sort: 'signal-desc' };
+        _clientRatePrev  = {};
+        _clientRates     = {};
+        applyClientRates(data.clients || []);
 
         _onApplied = function() {
             _lastFormTouch = 0;
-            wizard.load_all().then(function(d) { _data = d; refreshAll(); }).catch(function() {});
+            wizard.load_all().then(function(d) {
+                _data = d;
+                applyClientRates(d.clients || []);
+                refreshAll();
+            }).catch(function() {});
         };
 
         if (!_formTouchBound) {
             _formTouchBound = true;
-            document.addEventListener('change', function() { _lastFormTouch = Date.now(); }, true);
-            document.addEventListener('input',  function() { _lastFormTouch = Date.now(); }, true);
+            function isClientFilterEvent(e) {
+                var t = e && e.target;
+                return !!(t && t.closest && t.closest('.wm-client-filters'));
+            }
+            document.addEventListener('change', function(e) {
+                if (isClientFilterEvent(e)) return;
+                _lastFormTouch = Date.now();
+            }, true);
+            document.addEventListener('input', function(e) {
+                if (isClientFilterEvent(e)) return;
+                _lastFormTouch = Date.now();
+            }, true);
         }
 
         theme.start();
@@ -5256,6 +5889,7 @@ return view.extend({
         poll.add(function() {
             return wizard.load_all().then(function(d) {
                 _data = d;
+                applyClientRates(d.clients || []);
                 if (_updateStatus) _updateStatus(d);
                 (d.radios || []).forEach(function(r) {
                     if (r.up) utilHistPush(r.id, r.chan_util != null ? Math.min(r.chan_util, 100) : null);

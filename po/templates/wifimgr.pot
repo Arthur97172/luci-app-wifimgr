@@ -2149,3 +2149,261 @@ msgstr ""
 
 msgid "Cell density must be 0, 1, 2 or 3"
 msgstr ""
+
+msgid "not found"
+msgstr ""
+
+msgid "MLO not supported"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Target type"
+msgstr ""
+
+msgid "Target"
+msgstr ""
+
+msgid "Action"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "unknown error"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "All SSIDs"
+msgstr ""
+
+msgid "All radios"
+msgstr ""
+
+msgid "Signal (strongest)"
+msgstr ""
+
+msgid "Speed (highest)"
+msgstr ""
+
+msgid "Traffic (highest)"
+msgstr ""
+
+msgid "Connected time"
+msgstr ""
+
+msgid "Hostname (A–Z)"
+msgstr ""
+
+msgid "SSID (A–Z)"
+msgstr ""
+
+msgid "MAC address"
+msgstr ""
+
+msgid "Search MAC / hostname / IP / SSID"
+msgstr ""
+
+msgid "Search clients"
+msgstr ""
+
+msgid "Filter by SSID"
+msgstr ""
+
+msgid "Filter by radio"
+msgstr ""
+
+msgid "Sort clients"
+msgstr ""
+
+msgid "· Showing %s of %s"
+msgstr ""
+
+msgid "No matching clients."
+msgstr ""
+
+msgid "Current throughput (sampled every 10 s)"
+msgstr ""
+
+msgid "Live rate (down / up)"
+msgstr ""
+
+msgid "Manual snapshot"
+msgstr ""
+
+msgid "Before restore"
+msgstr ""
+
+msgid "Before rollback"
+msgstr ""
+
+msgid "Invalid or unsupported configuration"
+msgstr ""
+
+msgid "Could not create a safety snapshot; nothing was changed"
+msgstr ""
+
+msgid "Could not write configuration; changes were rolled back"
+msgstr ""
+
+msgid "Configuration verification failed; changes were rolled back"
+msgstr ""
+
+msgid "Could not read configuration"
+msgstr ""
+
+msgid "System command failed"
+msgstr ""
+
+msgid "Invalid request"
+msgstr ""
+
+msgid "Snapshot not found"
+msgstr ""
+
+msgid "Another operation is in progress"
+msgstr ""
+
+msgid "%s sections · %s"
+msgstr ""
+
+msgid "%s sections"
+msgstr ""
+
+msgid "%s B"
+msgstr ""
+
+msgid "A snapshot of the current configuration is created automatically before restoring. Only the selected files are replaced, and related services are reloaded."
+msgstr ""
+
+msgid "Click a configuration name to preview its contents."
+msgstr ""
+
+msgid "Restore"
+msgstr ""
+
+msgid "Select at least one configuration"
+msgstr ""
+
+msgid "Restoring…"
+msgstr ""
+
+msgid "Restored — services are reloading…"
+msgstr ""
+
+msgid "File is empty"
+msgstr ""
+
+msgid "File is not valid JSON"
+msgstr ""
+
+msgid "Unsupported backup file format"
+msgstr ""
+
+msgid "Backup contains no configuration files"
+msgstr ""
+
+msgid "Unsupported configuration: %s"
+msgstr ""
+
+msgid "Invalid configuration: %s"
+msgstr ""
+
+msgid "Not a valid UCI wireless configuration or backup file"
+msgstr ""
+
+msgid "Configuration file is too large (max %s KB)"
+msgstr ""
+
+msgid "Snapshot"
+msgstr ""
+
+msgid "Created"
+msgstr ""
+
+msgid "Reason"
+msgstr ""
+
+msgid "Rollback snapshot"
+msgstr ""
+
+msgid "Snapshot preview"
+msgstr ""
+
+msgid "Configuration Snapshots"
+msgstr ""
+
+msgid "Create snapshot"
+msgstr ""
+
+msgid "Creating snapshot…"
+msgstr ""
+
+msgid "Snapshot created."
+msgstr ""
+
+msgid "A snapshot of the current configuration is created automatically before every restore or rollback. Up to 10 snapshots are kept."
+msgstr ""
+
+msgid "No snapshots yet."
+msgstr ""
+
+msgid "Preview"
+msgstr ""
+
+msgid "Rollback"
+msgstr ""
+
+msgid "Download backup"
+msgstr ""
+
+msgid "Preview current"
+msgstr ""
+
+msgid "Current configuration"
+msgstr ""
+
+msgid "Source"
+msgstr ""
+
+msgid "Live system"
+msgstr ""
+
+msgid "Snapshots"
+msgstr ""
+
+msgid "file is empty"
+msgstr ""
+
+msgid "file is too large (max %s MB)"
+msgstr ""
+
+msgid "could not read file"
+msgstr ""
+
+msgid "Format"
+msgstr ""
+
+msgid "Legacy wireless config"
+msgstr ""
+
+msgid "Restore configuration from backup"
+msgstr ""
+
+msgid "Restore selected"
+msgstr ""
+
+msgid "Legacy wireless backup: only /etc/config/wireless will be restored."
+msgstr ""
+
+msgid "Backs up wireless, network, DHCP and firewall configurations. A snapshot of the current configuration is created automatically before every restore or rollback (up to 10 kept)."
+msgstr ""
+
+msgid "CONFIG BACKUP & SNAPSHOTS"
+msgstr ""
+
+msgid "Invalid parameters"
+msgstr ""

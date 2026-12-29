@@ -2149,3 +2149,261 @@ msgstr "分片阈值必须在 256 到 2346 之间"
 
 msgid "Cell density must be 0, 1, 2 or 3"
 msgstr "覆盖密度必须为 0、1、2 或 3"
+
+msgid "not found"
+msgstr "未找到"
+
+msgid "MLO not supported"
+msgstr "不支持 MLO"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Target type"
+msgstr "目标类型"
+
+msgid "Target"
+msgstr "目标"
+
+msgid "Action"
+msgstr "动作"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "unknown error"
+msgstr "未知错误"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "All SSIDs"
+msgstr "所有 SSID"
+
+msgid "All radios"
+msgstr "所有射频"
+
+msgid "Signal (strongest)"
+msgstr "信号（最强）"
+
+msgid "Speed (highest)"
+msgstr "速率（最高）"
+
+msgid "Traffic (highest)"
+msgstr "流量（最高）"
+
+msgid "Connected time"
+msgstr "连接时长"
+
+msgid "Hostname (A–Z)"
+msgstr "主机名（A–Z）"
+
+msgid "SSID (A–Z)"
+msgstr "SSID（A–Z）"
+
+msgid "MAC address"
+msgstr "MAC 地址"
+
+msgid "Search MAC / hostname / IP / SSID"
+msgstr "搜索 MAC / 主机名 / IP / SSID"
+
+msgid "Search clients"
+msgstr "搜索客户端"
+
+msgid "Filter by SSID"
+msgstr "按 SSID 筛选"
+
+msgid "Filter by radio"
+msgstr "按射频筛选"
+
+msgid "Sort clients"
+msgstr "客户端排序"
+
+msgid "· Showing %s of %s"
+msgstr "· 显示 %s / %s"
+
+msgid "No matching clients."
+msgstr "没有匹配的客户端。"
+
+msgid "Current throughput (sampled every 10 s)"
+msgstr "当前吞吐量（每 10 秒采样）"
+
+msgid "Live rate (down / up)"
+msgstr "实时速率（下行 / 上行）"
+
+msgid "Manual snapshot"
+msgstr "手动快照"
+
+msgid "Before restore"
+msgstr "恢复前"
+
+msgid "Before rollback"
+msgstr "回滚前"
+
+msgid "Invalid or unsupported configuration"
+msgstr "配置无效或不受支持"
+
+msgid "Could not create a safety snapshot; nothing was changed"
+msgstr "无法创建安全快照，未做任何更改"
+
+msgid "Could not write configuration; changes were rolled back"
+msgstr "无法写入配置，更改已回滚"
+
+msgid "Configuration verification failed; changes were rolled back"
+msgstr "配置校验失败，更改已回滚"
+
+msgid "Could not read configuration"
+msgstr "无法读取配置"
+
+msgid "System command failed"
+msgstr "系统命令执行失败"
+
+msgid "Invalid request"
+msgstr "无效请求"
+
+msgid "Snapshot not found"
+msgstr "未找到快照"
+
+msgid "Another operation is in progress"
+msgstr "另一个操作正在进行中"
+
+msgid "%s sections · %s"
+msgstr "%s 个段落 · %s"
+
+msgid "%s sections"
+msgstr "%s 个段落"
+
+msgid "%s B"
+msgstr "%s B"
+
+msgid "A snapshot of the current configuration is created automatically before restoring. Only the selected files are replaced, and related services are reloaded."
+msgstr "恢复前会自动创建当前配置的快照。只会替换所选文件，并重新加载相关服务。"
+
+msgid "Click a configuration name to preview its contents."
+msgstr "点击配置名称可预览其内容。"
+
+msgid "Restore"
+msgstr "恢复"
+
+msgid "Select at least one configuration"
+msgstr "请至少选择一个配置"
+
+msgid "Restoring…"
+msgstr "正在恢复…"
+
+msgid "Restored — services are reloading…"
+msgstr "已恢复 — 正在重新加载服务…"
+
+msgid "File is empty"
+msgstr "文件为空"
+
+msgid "File is not valid JSON"
+msgstr "文件不是有效的 JSON"
+
+msgid "Unsupported backup file format"
+msgstr "不支持的备份文件格式"
+
+msgid "Backup contains no configuration files"
+msgstr "备份中不包含任何配置文件"
+
+msgid "Unsupported configuration: %s"
+msgstr "不支持的配置：%s"
+
+msgid "Invalid configuration: %s"
+msgstr "无效配置：%s"
+
+msgid "Not a valid UCI wireless configuration or backup file"
+msgstr "不是有效的 UCI 无线配置或备份文件"
+
+msgid "Configuration file is too large (max %s KB)"
+msgstr "配置文件过大（最大 %s KB）"
+
+msgid "Snapshot"
+msgstr "快照"
+
+msgid "Created"
+msgstr "创建时间"
+
+msgid "Reason"
+msgstr "原因"
+
+msgid "Rollback snapshot"
+msgstr "回滚到快照"
+
+msgid "Snapshot preview"
+msgstr "快照预览"
+
+msgid "Configuration Snapshots"
+msgstr "配置快照"
+
+msgid "Create snapshot"
+msgstr "创建快照"
+
+msgid "Creating snapshot…"
+msgstr "正在创建快照…"
+
+msgid "Snapshot created."
+msgstr "快照已创建。"
+
+msgid "A snapshot of the current configuration is created automatically before every restore or rollback. Up to 10 snapshots are kept."
+msgstr "每次恢复或回滚前都会自动创建当前配置的快照，最多保留 10 个快照。"
+
+msgid "No snapshots yet."
+msgstr "尚无快照。"
+
+msgid "Preview"
+msgstr "预览"
+
+msgid "Rollback"
+msgstr "回滚"
+
+msgid "Download backup"
+msgstr "下载备份"
+
+msgid "Preview current"
+msgstr "预览当前配置"
+
+msgid "Current configuration"
+msgstr "当前配置"
+
+msgid "Source"
+msgstr "来源"
+
+msgid "Live system"
+msgstr "当前系统"
+
+msgid "Snapshots"
+msgstr "快照"
+
+msgid "file is empty"
+msgstr "文件为空"
+
+msgid "file is too large (max %s MB)"
+msgstr "文件过大（最大 %s MB）"
+
+msgid "could not read file"
+msgstr "无法读取文件"
+
+msgid "Format"
+msgstr "格式"
+
+msgid "Legacy wireless config"
+msgstr "旧版无线配置"
+
+msgid "Restore configuration from backup"
+msgstr "从备份恢复配置"
+
+msgid "Restore selected"
+msgstr "恢复所选配置"
+
+msgid "Legacy wireless backup: only /etc/config/wireless will be restored."
+msgstr "旧版无线备份：只会恢复 /etc/config/wireless。"
+
+msgid "Backs up wireless, network, DHCP and firewall configurations. A snapshot of the current configuration is created automatically before every restore or rollback (up to 10 kept)."
+msgstr "备份无线、网络、DHCP、防火墙和无线定时配置。每次恢复或回滚前会自动创建当前配置的快照（最多保留 10 个）。"
+
+msgid "CONFIG BACKUP & SNAPSHOTS"
+msgstr "配置备份与快照"
+
+msgid "Invalid parameters"
+msgstr "参数无效"

@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Network Management**, **Radio Management**, **Network Diagnostics** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Network Management tab.
 
-Current version: **1.5.2-r1**.
+Current version: **1.6.0-r1**.
 
 ## Installation
 
@@ -84,6 +84,8 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Lists connected clients (including MLO clients) with MAC, hostname, IP address, SSID, signal, TX/RX rates, WiFi generation, cumulative download / upload traffic since association and connection state.
 - IP and hostname are resolved automatically from DHCP leases and the ARP table (including per-link MLO MACs); cumulative traffic comes from the `iw station dump` TX/RX byte counters and resets when the client reconnects.
 - Expanding a client shows per-link details and Neg-TTLM, and allows disconnecting that client.
+- Filter clients by SSID or radio, search by MAC / hostname / IP / SSID, and sort by signal, speed, traffic, connected time, hostname, SSID, IP or MAC; filters and sorting persist across automatic polling updates.
+- In addition to cumulative traffic, a live download / upload throughput rate is calculated for each client between polls (sampled about every 10 seconds).
 - Shows total clients, WiFi 7 client count and average signal.
 - Combines `iw station dump` with hostapd/ubus `get_clients`, so it works on newer OpenWrt images without `hostapd_cli`.
 
@@ -101,8 +103,8 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Chipset / driver / hardware ID, firmware version, WiFi temperature, SoC temperature, country / regulatory domain and kernel version.
 - Radio statistics (including actual / configured TX power per radio) and recent throughput sparklines.
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
-- Wireless config backup / restore (download a `.txt` config, upload to restore and reload WiFi automatically).
-- LuCI update card: shows the installed full version (`1.5.2-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
+- Configuration backup / restore and snapshots: download a JSON bundle covering `wireless`, `network`, `dhcp` and `firewall`, preview the current configs or upload a backup to inspect section summaries and contents before restoring selected files; a snapshot of the current configuration is created automatically before every restore or rollback (stored in `/etc/wifimgr-snapshots/`, up to 10 kept), and snapshots can be created, previewed or rolled back from the Snapshots dialog. Writes are verified and related network / DHCP / firewall / WiFi services are reloaded as needed. Legacy plain wireless `.txt` backups remain supported.
+- LuCI update card: shows the installed full version (`1.6.0-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
 
 ### Running Logs
 
@@ -149,7 +151,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - The plugin has root-equivalent privileges: it can change wireless configuration, restart WiFi / the device and execute system commands. Use LuCI only on a trusted LAN and never expose the management page to the public internet.
 - All endpoints require a LuCI session and CSRF token; rpcd ACL grants only the required `uci`, `ubus`, `iw`, `hostapd_cli`, `wpa_cli` and debugfs paths.
 - Password fields are masked by default; destructive actions (removing a network, disconnecting a client, disabling a radio, changing country, etc.) ask for confirmation first.
-- Wireless config backups are downloaded locally in the browser and restored directly through UCI, without third-party services.
+- Config backups are downloaded locally in the browser; restores, rollbacks and snapshots are written on the device through LuCI / rpcd, without third-party services.
 - Self-update only downloads packages from the fixed GitHub Releases repository over HTTPS, validates version and asset names, and runs `apk` / `opkg` with root privileges.
 
 ## Project layout

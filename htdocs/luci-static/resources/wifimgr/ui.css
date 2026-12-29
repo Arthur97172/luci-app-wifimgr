@@ -1839,3 +1839,142 @@
 		transition: none;
 	}
 }
+
+/* Client filters */
+.wm-client-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.wm-client-filters .wm-client-search {
+	flex: 1 1 220px;
+	min-width: 160px;
+}
+
+.wm-client-filters .wm-select {
+	flex: 0 1 auto;
+	min-width: 130px;
+}
+
+/* Config backup & snapshots */
+.wm-backup-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.wm-backup-status {
+	color: var(--wm-muted);
+	font-size: 12px;
+	margin-left: 4px;
+	word-break: break-word;
+}
+
+.wm-backup-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-bottom: 8px;
+}
+
+.wm-backup-meta-row {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.wm-backup-hint {
+	color: var(--wm-muted);
+	font-size: 11px;
+	margin: 8px 0 6px;
+}
+
+.wm-backup-config-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.wm-backup-config {
+	border: 1px solid var(--wm-border);
+	border-radius: 8px;
+	background: var(--wm-surface-2);
+	overflow: hidden;
+}
+
+.wm-backup-config-summary {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 8px 10px;
+	color: var(--wm-text);
+	cursor: pointer;
+}
+
+.wm-backup-check {
+	display: inline-flex;
+	align-items: center;
+}
+
+.wm-backup-preview {
+	margin: 0;
+	padding: 10px;
+	max-height: 300px;
+	overflow: auto;
+	background: var(--wm-code-bg);
+	color: var(--wm-code-fg);
+	border-top: 1px solid var(--wm-border);
+	font-family: monospace;
+	font-size: 11px;
+	line-height: 1.5;
+	white-space: pre;
+}
+
+.wm-snapshot-toolbar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+.wm-snapshot-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: 8px;
+	max-height: 60vh;
+	overflow: auto;
+}
+
+.wm-snapshot-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding: 8px 10px;
+	border: 1px solid var(--wm-border);
+	border-radius: 8px;
+	background: var(--wm-surface-2);
+}
+
+.wm-snapshot-info {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	flex: 1 1 200px;
+}
+
+.wm-snapshot-title {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}

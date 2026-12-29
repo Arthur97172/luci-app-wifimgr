@@ -27,6 +27,18 @@
                 "/etc/config/wireless": [
                     "read"
                 ],
+                "/etc/config/network": [
+                    "read"
+                ],
+                "/etc/config/dhcp": [
+                    "read"
+                ],
+                "/etc/config/firewall": [
+                    "read"
+                ],
+                "/etc/wifimgr-snapshots/*": [
+                    "read"
+                ],
                 "/sbin/uci": [
                     "exec"
                 ],
@@ -121,6 +133,18 @@
                     "exec"
                 ],
                 "/etc/config/wireless": [
+                    "write"
+                ],
+                "/etc/config/network": [
+                    "write"
+                ],
+                "/etc/config/dhcp": [
+                    "write"
+                ],
+                "/etc/config/firewall": [
+                    "write"
+                ],
+                "/etc/wifimgr-snapshots/*": [
                     "write"
                 ]
             },

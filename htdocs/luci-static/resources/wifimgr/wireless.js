@@ -2522,6 +2522,12 @@ const Wireless = {
     iface_stats:      system.iface_stats,
     wireless_backup:  system.wireless_backup,
     wireless_restore: system.wireless_restore,
+    config_backup_get:       system.config_backup_get,
+    config_backup_restore:   system.config_backup_restore,
+    config_snapshot_create:  system.config_snapshot_create,
+    config_snapshots_list:   system.config_snapshots_list,
+    config_snapshot_get:     system.config_snapshot_get,
+    config_snapshot_restore: system.config_snapshot_restore,
     update_check, update_install, update_reinstall,
     // steerd
     steerd_get_status, steerd_start, steerd_stop,

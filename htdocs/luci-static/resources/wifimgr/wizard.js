@@ -25,14 +25,14 @@ async function load_all() {
             wireless.relayd_get()
         ]);
     return {
-        radios:  radiosRes.ok  ? radiosRes.data  : [],
-        ifaces:  ifacesRes.ok  ? ifacesRes.data  : [],
-        mlds:    mldsRes.ok    ? mldsRes.data     : [],
-        clients: clientsRes.ok ? clientsRes.data  : [],
-        meshes:  meshesRes.ok  ? meshesRes.data   : [],
-        uplinks: uplinksRes.ok ? uplinksRes.data  : [],
-        sysinfo: sysinfoRes.ok ? sysinfoRes.data  : null,
-        relayd:  relaydRes.ok  ? relaydRes.data   : { active: false, uplink_net: null },
+        radios:    radiosRes.ok    ? radiosRes.data    : [],
+        ifaces:    ifacesRes.ok    ? ifacesRes.data    : [],
+        mlds:      mldsRes.ok      ? mldsRes.data      : [],
+        clients:   clientsRes.ok   ? clientsRes.data   : [],
+        meshes:    meshesRes.ok    ? meshesRes.data    : [],
+        uplinks:   uplinksRes.ok   ? uplinksRes.data   : [],
+        sysinfo:   sysinfoRes.ok   ? sysinfoRes.data   : null,
+        relayd:    relaydRes.ok    ? relaydRes.data    : { active: false, uplink_net: null },
         _errors: [
             !radiosRes.ok  ? 'radio_get_all: '  + radiosRes.error : null,
             !ifacesRes.ok  ? 'iface_get_all: '  + ifacesRes.error : null,

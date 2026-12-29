@@ -1838,6 +1838,290 @@ async function wireless_restore(content) {
     }
 }
 
+const CONFIG_BACKUP_NAMES = ['wireless', 'network', 'dhcp', 'firewall'];
+const CONFIG_BACKUP_MAX_BYTES = 524288;
+const SNAPSHOT_DIR = '/etc/wifimgr-snapshots';
+const SNAPSHOT_MAX = 10;
+const SNAPSHOT_ID_RE = /^snap-[0-9]{8}-[0-9]{6}-[a-f0-9]{4}$/;
+
+function makeSnapshotId() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    const stamp = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' +
+        p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+    const rnd = Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
+    return 'snap-' + stamp + '-' + rnd;
+}
+
+function validateConfigContent(name, content) {
+    if (CONFIG_BACKUP_NAMES.indexOf(name) < 0) return 'invalid_config_name';
+    if (typeof content !== 'string' || !content.trim())
+        return 'invalid_config';
+    if (content.length > CONFIG_BACKUP_MAX_BYTES || content.indexOf('\0') >= 0)
+        return 'invalid_config';
+    if (!/^\s*config\s+\S+/m.test(content))
+        return 'invalid_config';
+    return null;
+}
+
+async function readConfigContents() {
+    const results = await Promise.all(CONFIG_BACKUP_NAMES.map(async function(name) {
+        try {
+            const res = await fs.exec('/bin/cat', ['/etc/config/' + name]);
+            return [name, res.code === 0 && typeof res.stdout === 'string' ? res.stdout : null];
+        } catch(e) {
+            return [name, null];
+        }
+    }));
+    const configs = {};
+    results.forEach(function(r) {
+        if (r[1] !== null) configs[r[0]] = r[1];
+    });
+    return configs;
+}
+
+async function listSnapshotFiles() {
+    try {
+        const res = await fs.exec('/bin/sh', ['-c', 'ls -1 ' + SNAPSHOT_DIR + '/*.json 2>/dev/null']);
+        return String(res.stdout || '').split('\n')
+            .map(function(s) { return s.trim(); })
+            .filter(Boolean)
+            .map(function(p) { return p.substring(p.lastIndexOf('/') + 1); })
+            .filter(function(n) { return SNAPSHOT_ID_RE.test(n.replace(/\.json$/, '')); })
+            .sort();
+    } catch(e) {
+        return [];
+    }
+}
+
+async function readSnapshotJson(id) {
+    if (!SNAPSHOT_ID_RE.test(String(id || ''))) return null;
+    try {
+        const res = await fs.exec('/bin/cat', [SNAPSHOT_DIR + '/' + id + '.json']);
+        if (res.code !== 0 || !res.stdout) return null;
+        const obj = JSON.parse(res.stdout);
+        if (!obj || obj.format !== 'wifimgr-config-backup' || !obj.configs ||
+            typeof obj.configs !== 'object')
+            return null;
+        return obj;
+    } catch(e) {
+        return null;
+    }
+}
+
+async function pruneSnapshots(keepId) {
+    const names = await listSnapshotFiles();
+    if (names.length <= SNAPSHOT_MAX) return;
+    const drop = names.slice(0, names.length - SNAPSHOT_MAX)
+        .filter(function(n) { return n !== keepId + '.json'; });
+    if (!drop.length) return;
+    const paths = drop.map(function(n) {
+        return "'" + (SNAPSHOT_DIR + '/' + n).replace(/'/g, "'\\''") + "'";
+    });
+    try { await fs.exec('/bin/sh', ['-c', 'rm -f -- ' + paths.join(' ')]); } catch(e) {}
+}
+
+async function createSnapshotLocked(reason, configsOpt) {
+    const configs = configsOpt || await readConfigContents();
+    if (!Object.keys(configs).length) return null;
+    try {
+        const mk = await fs.exec('/bin/sh', ['-c', 'mkdir -p ' + SNAPSHOT_DIR]);
+        if (mk.code !== 0) return null;
+        const id = makeSnapshotId();
+        const bundle = {
+            format: 'wifimgr-config-backup',
+            version: 1,
+            created: new Date().toISOString(),
+            reason: reason || 'manual',
+            configs: configs
+        };
+        const path = SNAPSHOT_DIR + '/' + id + '.json';
+        const wr = await fs.write(path, JSON.stringify(bundle, null, 2));
+        if (!wr) return null;
+        const chk = await fs.exec('/bin/cat', [path]);
+        if (chk.code !== 0 || !chk.stdout) return null;
+        let parsed = null;
+        try { parsed = JSON.parse(chk.stdout); } catch(e) { return null; }
+        if (!parsed || !parsed.configs || !Object.keys(parsed.configs).length) return null;
+        try { await pruneSnapshots(id); } catch(e) {}
+        return { id: id, created: bundle.created, reason: bundle.reason, configs: Object.keys(configs) };
+    } catch(e) {
+        return null;
+    }
+}
+
+async function rollbackConfigWrites(names, oldContents) {
+    for (const name of names) {
+        if (CONFIG_BACKUP_NAMES.indexOf(name) < 0) continue;
+        try {
+            if (typeof oldContents[name] === 'string')
+                await fs.write('/etc/config/' + name, oldContents[name]);
+            else
+                await fs.exec('/bin/sh', ['-c', 'rm -f /etc/config/' + name]);
+        } catch(e) {}
+    }
+}
+
+async function reloadConfigServices(names) {
+    const cmds = [];
+    if (names.indexOf('wireless') >= 0)
+        cmds.push('( /sbin/wifi reload >/tmp/wifi-reload.log 2>&1 ) &');
+    if (names.indexOf('network') >= 0)
+        cmds.push('( /etc/init.d/network reload >/tmp/network-reload.log 2>&1 ) &');
+    if (names.indexOf('dhcp') >= 0 || names.indexOf('network') >= 0)
+        cmds.push('( /etc/init.d/dnsmasq restart >/tmp/dnsmasq-reload.log 2>&1 ) &');
+    if (names.indexOf('firewall') >= 0 || names.indexOf('network') >= 0)
+        cmds.push('( /etc/init.d/firewall reload >/tmp/firewall-reload.log 2>&1 ) &');
+    if (cmds.length)
+        await fs.exec('/bin/sh', ['-c', cmds.join('; ')]);
+}
+
+async function applyConfigRestore(configs, opts) {
+    if (!configs || typeof configs !== 'object') return mkErr('invalid_config');
+    const names = [];
+    for (const name of Object.keys(configs)) {
+        const err = validateConfigContent(name, configs[name]);
+        if (err) return mkErr(err);
+        names.push(name);
+    }
+    if (!names.length) return mkErr('invalid_config');
+    if (hwBusy) return busy();
+    hwBusy = true;
+    const oldContents = {};
+    const written = [];
+    try {
+        const current = await readConfigContents();
+        const snapshot = await createSnapshotLocked((opts && opts.reason) || 'pre-restore', current);
+        if (!snapshot) { hwBusy = false; return mkErr('snapshot_failed'); }
+        for (const name of names) {
+            const path = '/etc/config/' + name;
+            oldContents[name] = Object.prototype.hasOwnProperty.call(current, name)
+                ? current[name] : undefined;
+            const wr = await fs.write(path, configs[name]);
+            if (!wr) {
+                await rollbackConfigWrites(written, oldContents);
+                hwBusy = false;
+                return mkErr('write_failed');
+            }
+            written.push(name);
+            const chk = await fs.exec('/bin/cat', [path]);
+            if (chk.code !== 0 || chk.stdout !== configs[name]) {
+                await rollbackConfigWrites(written, oldContents);
+                hwBusy = false;
+                return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
+            }
+        }
+        await reloadConfigServices(names);
+        hwBusy = false;
+        return {
+            ok: true, status: 'PENDING_RELOAD', verified: true,
+            data: { restored: names, snapshot: snapshot.id }, error: null
+        };
+    } catch(e) {
+        await rollbackConfigWrites(written, oldContents);
+        hwBusy = false;
+        return mkErr('exec_failed');
+    }
+}
+
+async function config_backup_get() {
+    try {
+        const configs = await readConfigContents();
+        if (!Object.keys(configs).length) return mkErr('read_failed');
+        return ok({
+            format: 'wifimgr-config-backup',
+            version: 1,
+            created: new Date().toISOString(),
+            configs: configs
+        });
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
+async function config_backup_restore(bundle) {
+    if (!bundle || typeof bundle !== 'object' || !bundle.configs ||
+        typeof bundle.configs !== 'object')
+        return mkErr('invalid_config');
+    const configs = {};
+    for (const name of Object.keys(bundle.configs)) {
+        if (CONFIG_BACKUP_NAMES.indexOf(name) < 0) return mkErr('invalid_config');
+        configs[name] = bundle.configs[name];
+    }
+    return applyConfigRestore(configs, { reason: 'pre-restore' });
+}
+
+async function config_snapshot_create(reason) {
+    if (hwBusy) return busy();
+    hwBusy = true;
+    try {
+        const info = await createSnapshotLocked(String(reason || 'manual'));
+        hwBusy = false;
+        return info ? ok(info) : mkErr('snapshot_failed');
+    } catch(e) {
+        hwBusy = false;
+        return mkErr('exec_failed');
+    }
+}
+
+async function config_snapshots_list() {
+    try {
+        const names = await listSnapshotFiles();
+        const list = [];
+        for (const n of names.slice().reverse()) {
+            const id = n.replace(/\.json$/, '');
+            const obj = await readSnapshotJson(id);
+            if (!obj) continue;
+            const cfg = obj.configs || {};
+            const sizes = {};
+            Object.keys(cfg).forEach(function(k) {
+                if (typeof cfg[k] === 'string') sizes[k] = cfg[k].length;
+            });
+            list.push({
+                id: id,
+                created: obj.created || null,
+                reason: obj.reason || '',
+                configs: Object.keys(cfg),
+                sizes: sizes
+            });
+        }
+        return ok(list);
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
+async function config_snapshot_get(id) {
+    if (!SNAPSHOT_ID_RE.test(String(id || ''))) return mkErr('invalid_args');
+    const snap = await readSnapshotJson(id);
+    if (!snap) return mkErr('not_found');
+    const configs = {};
+    for (const name of Object.keys(snap.configs || {})) {
+        if (CONFIG_BACKUP_NAMES.indexOf(name) < 0) continue;
+        if (typeof snap.configs[name] === 'string') configs[name] = snap.configs[name];
+    }
+    if (!Object.keys(configs).length) return mkErr('invalid_config');
+    return ok({
+        id: id,
+        created: snap.created || null,
+        reason: snap.reason || '',
+        configs: configs
+    });
+}
+
+async function config_snapshot_restore(id) {
+    if (!SNAPSHOT_ID_RE.test(String(id || ''))) return mkErr('invalid_args');
+    const snap = await readSnapshotJson(id);
+    if (!snap) return mkErr('not_found');
+    const configs = {};
+    for (const name of Object.keys(snap.configs || {})) {
+        if (CONFIG_BACKUP_NAMES.indexOf(name) < 0) continue;
+        configs[name] = snap.configs[name];
+    }
+    if (!Object.keys(configs).length) return mkErr('invalid_config');
+    return applyConfigRestore(configs, { reason: 'pre-rollback' });
+}
+
 const UPDATE_SCRIPT = '/usr/libexec/wifimgr-update';
 
 function parseUpdateResponse(stdout, code) {
@@ -2068,6 +2352,12 @@ const System = {
     system_exec,
     wireless_backup,
     wireless_restore,
+    config_backup_get,
+    config_backup_restore,
+    config_snapshot_create,
+    config_snapshots_list,
+    config_snapshot_get,
+    config_snapshot_restore,
     system_update_check,
     system_update_install,
     system_update_reinstall,
