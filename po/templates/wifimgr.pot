@@ -1975,3 +1975,24 @@ msgstr ""
 
 msgid "Update command failed"
 msgstr ""
+
+msgid "Enable network"
+msgstr ""
+
+msgid "Disable network"
+msgstr ""
+
+msgid "Disable \"%s\"? Connected clients will be disconnected."
+msgstr ""
+
+msgid "A reboot is required for MLD changes."
+msgstr ""
+
+msgid "Cumulative traffic since association"
+msgstr ""
+
+msgid "Hostname"
+msgstr ""
+
+msgid "Traffic (down / up)"
+msgstr ""

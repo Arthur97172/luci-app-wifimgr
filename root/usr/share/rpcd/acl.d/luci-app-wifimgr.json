@@ -65,6 +65,12 @@
                 ],
                 "/bin/dmesg": [
                     "exec"
+                ],
+                "/tmp/dhcp.leases": [
+                    "read"
+                ],
+                "/proc/net/arp": [
+                    "read"
                 ]
             },
             "ubus": {

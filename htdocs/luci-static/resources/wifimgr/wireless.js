@@ -622,6 +622,7 @@ async function iface_get_all() {
             mlo:        uciBool(sec.mlo),
             wds:        sec.wds === '1',
             repeater:   sec.repeater === '1',
+            disabled,
             ifname,
             ssid:       sec.ssid || sec.mesh_id || null,
             mesh_id:    sec.mesh_id || null,
@@ -664,7 +665,7 @@ async function findDuplicateSsid(ssid, excludeSid, mode) {
 }
 
 function normalizeIfaceWrite(write) {
-    for (const k of ['hidden', 'isolate', 'wds', 'mlo', 'mesh_fwding', 'repeater', 'eml_disable']) {
+    for (const k of ['disabled', 'hidden', 'isolate', 'wds', 'mlo', 'mesh_fwding', 'repeater', 'eml_disable']) {
         if (k in write) {
             const n = normalizeUciFlag(write[k]);
             if (n === null) return { error: 'Invalid boolean for ' + k };
@@ -760,6 +761,39 @@ async function iface_set(sid, params) {
     const wRes = await system.uci_write('wireless', sid, write);
     if (!wRes.ok) return { ok: false, errors: ['uci_write failed: ' + (wRes.error || 'unknown')], warnings };
     return { ok: true, errors: [], warnings };
+}
+
+// Enable/disable a single wifi-iface (including MLD sections).
+async function iface_set_enabled(sid, enabled) {
+    const warnings = [];
+    if (typeof sid !== 'string' || !/^[A-Za-z0-9_-]+$/.test(sid) || typeof enabled !== 'boolean')
+        return { ok: false, restartRequired: 'none', errors: ['Invalid parameters'], warnings };
+    const cfgRes = await system.uci_read('wireless');
+    if (!cfgRes.ok) return { ok: false, restartRequired: 'none', errors: ['uci_read failed'], warnings };
+    const cfg = cfgRes.data.wireless || {};
+    const sec = cfg[sid];
+    if (!sec || sec['.type'] !== 'wifi-iface')
+        return { ok: false, restartRequired: 'none', errors: ['Interface not found'], warnings };
+
+    const isMld = uciBool(sec.mlo);
+    const value = enabled ? '0' : '1';
+    const wRes = await system.uci_write('wireless', sid, { disabled: value });
+    if (!wRes.ok)
+        return { ok: false, restartRequired: 'none', errors: ['uci_write failed: ' + (wRes.error || 'unknown')], warnings };
+
+    // Reloading WiFi with an MLD (or an interface on a radio that belongs to an
+    // MLD) is unsafe on some drivers; schedule a reboot in those cases instead.
+    let restartRequired = isMld ? 'reboot' : 'wifi';
+    if (restartRequired === 'wifi') {
+        const devs = toArray(sec.device);
+        for (const [otherSid, other] of Object.entries(cfg)) {
+            if (otherSid === sid || other['.type'] !== 'wifi-iface' || !uciBool(other.mlo)) continue;
+            const otherDevs = toArray(other.device);
+            if (otherDevs.some(rid => devs.indexOf(rid) >= 0)) { restartRequired = 'reboot'; break; }
+        }
+    }
+    if (!enabled) warnings.push('Connected clients will be disconnected');
+    return { ok: true, restartRequired, disabled: !enabled, errors: [], warnings };
 }
 
 async function iface_add(radio_id, mode, params) {
@@ -955,10 +989,11 @@ async function mld_get_all() {
         const ifname  = sec.ifname || ubusMap[sid] || null;
         const radios  = toArray(sec.device);
         const isSta   = sec.mode === 'sta';
+        const disabled = uciBool(sec.disabled);
 
         // MLD-level stat + IP (AP only — STA uses wpa_supplicant, not hostapd)
         let statData = {}, ip_address = null;
-        if (ifname && !isSta) {
+        if (ifname && !isSta && !disabled) {
             const [hRes, netRes] = await Promise.all([
                 system.hostapd_stat(ifname, null),
                 system.ubus_network_interface(sec.network || 'lan')
@@ -971,7 +1006,9 @@ async function mld_get_all() {
         }
 
         let links = [];
-        if (isSta && ifname) {
+        if (disabled) {
+            // Disabled MLD has no active links.
+        } else if (isSta && ifname) {
             // MLO STA: link data from "iw dev <ifname> link" (wpa_supplicant path)
             const linkRes = await system.iw_link(ifname);
             if (linkRes.ok) {
@@ -1026,6 +1063,7 @@ async function mld_get_all() {
         mlds.push({
             sid,
             ifname,
+            disabled,
             mode:               sec.mode               || 'ap',
             ssid:               sec.ssid               || null,
             encryption:         sec.encryption         || 'none',
@@ -1202,9 +1240,19 @@ async function mld_remove(sid) {
 
 // --- BLOCK 4: clients ---
 
+function parseByteCount(v) {
+    if (v === null || v === undefined || v === '') return null;
+    const n = parseInt(String(v).trim(), 10);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 async function clients_get_all() {
-    const devRes = await system.iw_dev();
+    const [devRes, netInfoRes] = await Promise.all([
+        system.iw_dev(),
+        system.client_network_info ? system.client_network_info().catch(() => ({ ok: false })) : Promise.resolve({ ok: false })
+    ]);
     if (!devRes.ok) return l2err('iw_dev failed');
+    const netInfo = (netInfoRes && netInfoRes.ok && netInfoRes.data) ? netInfoRes.data : {};
 
     const clients = [];
     const seen    = new Set();
@@ -1259,8 +1307,35 @@ async function clients_get_all() {
                     mac:        ldata['address'] || null,
                     signal:     ldata['signal'] ? parseInt(ldata['signal']) : null,
                     tx_bitrate: ldata['tx bitrate'] || null,
-                    rx_bitrate: ldata['rx bitrate'] || null
+                    rx_bitrate: ldata['rx bitrate'] || null,
+                    tx_bytes:   parseByteCount(ldata['tx bytes']),
+                    rx_bytes:   parseByteCount(ldata['rx bytes'])
                 }));
+
+                // Cumulative per-station traffic. For MLD, top-level counters can
+                // be absent or zero on some drivers, so fall back to per-link sums.
+                let txBytes = parseByteCount(sta['tx bytes']);
+                let rxBytes = parseByteCount(sta['rx bytes']);
+                let linkTx = 0, linkRx = 0, linkHasBytes = false;
+                for (const ldata of Object.values(sta.links || {})) {
+                    const lt = parseByteCount(ldata['tx bytes']);
+                    const lr = parseByteCount(ldata['rx bytes']);
+                    if (lt !== null) { linkTx += lt; linkHasBytes = true; }
+                    if (lr !== null) { linkRx += lr; linkHasBytes = true; }
+                }
+                if (linkHasBytes) {
+                    if ((txBytes === null || txBytes === 0) && linkTx > 0) txBytes = linkTx;
+                    if ((rxBytes === null || rxBytes === 0) && linkRx > 0) rxBytes = linkRx;
+                }
+
+                // Resolve IP / hostname via DHCP lease or ARP, including link MACs for MLO.
+                let net = netInfo[mac] || null;
+                if (!net && links.length) {
+                    for (const lk of links) {
+                        const lm = String(lk.mac || '').toLowerCase();
+                        if (lm && netInfo[lm]) { net = netInfo[lm]; break; }
+                    }
+                }
 
                 // Ubus rate is in bit/s (e.g. 7220000); format like iw bitrate strings.
                 function rateToBitrate(v) {
@@ -1282,6 +1357,10 @@ async function clients_get_all() {
                     connected_time: sta['connected time'] ? parseInt(sta['connected time'])
                         : (sf['connected time'] ? parseInt(sf['connected time']) : null),
                     max_simul_links: sf && sf['max_simul_links'] ? parseInt(sf['max_simul_links']) : null,
+                    ip_address:     net && net.ip ? net.ip : null,
+                    hostname:       net && net.hostname ? net.hostname : null,
+                    tx_bytes:       txBytes,
+                    rx_bytes:       rxBytes,
                     links
                 });
             }
@@ -2243,7 +2322,7 @@ const Wireless = {
     // radio
     radio_ids, radio_is_6g, radio_get_all, radio_get, radio_set, radio_get_channels, system_set_txpower_mode,
     // iface
-    iface_get_all, iface_get, iface_set, iface_add, iface_remove, iface_get_runtime,
+    iface_get_all, iface_get, iface_set, iface_set_enabled, iface_add, iface_remove, iface_get_runtime,
     // mld
     mld_get_all, mld_get, mld_set, mld_add, mld_remove,
     // clients

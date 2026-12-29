@@ -1975,3 +1975,24 @@ msgstr "软件包安装失败"
 
 msgid "Update command failed"
 msgstr "更新命令执行失败"
+
+msgid "Enable network"
+msgstr "启用网络"
+
+msgid "Disable network"
+msgstr "禁用网络"
+
+msgid "Disable \"%s\"? Connected clients will be disconnected."
+msgstr "禁用“%s”？已连接客户端将被断开。"
+
+msgid "A reboot is required for MLD changes."
+msgstr "MLD 更改需要重启设备。"
+
+msgid "Cumulative traffic since association"
+msgstr "自连接以来累计流量"
+
+msgid "Hostname"
+msgstr "主机名"
+
+msgid "Traffic (down / up)"
+msgstr "流量（下载 / 上传）"

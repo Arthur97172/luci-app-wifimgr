@@ -464,7 +464,8 @@ function spClass(text, cls) { return node('span', { 'class': cls || '' }, text);
 
 var WM_ICON_PATHS = {
     chevron: 'M6 9l6 6 6-6',
-    trash: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5'
+    trash: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5',
+    power: 'M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0'
 };
 
 function iconSvg(name) {
@@ -853,6 +854,17 @@ function fmtMbps(v) {
     if (v >= 100)  return Math.round(v) + '';
     if (v >= 10)   return v.toFixed(1);
     return v.toFixed(2);
+}
+
+function fmtBytes(v) {
+    v = Number(v);
+    if (!isFinite(v) || v < 0) return '—';
+    var units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var i = 0;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    if (i === 0) return Math.round(v) + ' B';
+    var digits = v >= 100 ? 0 : (v >= 10 ? 1 : 2);
+    return v.toFixed(digits) + ' ' + units[i];
 }
 
 function drawSparkline(canvas, rxBuf, txBuf) {
@@ -2704,10 +2716,11 @@ function netRow(type, iface, data, cliCount, country, isLast) {
     var enc    = iface.encryption || 'none';
     var is_mld = (type === 'MLO AP' || type === 'MLO STA');
     var rids   = is_mld ? sortedRadioIds(iface.radios) : sortedRadioIds(iface.device);
-    var status = is_mld
+    var status = iface.disabled ? 'DISABLED' : (is_mld
         ? (iface.links && iface.links.length ? 'ENABLED' : 'DOWN')
-        : (iface.status || 'DISABLED');
-    var isUp   = status === 'ENABLED' || status === 'UP';
+        : (iface.status || 'DISABLED'));
+    var isDisabled = iface.disabled !== undefined ? !!iface.disabled : status === 'DISABLED';
+    var isUp   = !isDisabled && (status === 'ENABLED' || status === 'UP');
     var nCli   = (!isMesh && type !== 'STA' && iface.ifname) ? (cliCount[iface.ifname] || 0) : 0;
 
     var expanded = (_netExpandState[sid] && _netExpandState[sid].expanded) || false;
@@ -2744,6 +2757,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
         return (_r && _r.htmode) ? genBadge(_r.htmode) : null;
     })();
     if (_gbEl) nameWrap.appendChild(_gbEl);
+    if (isDisabled) nameWrap.appendChild(statusBadge('DISABLED'));
     row.appendChild(nameWrap);
 
     var meta = node('div', { 'class': 'wm-net-meta' });
@@ -2760,6 +2774,26 @@ function netRow(type, iface, data, cliCount, country, isLast) {
         e.stopPropagation();
         expanded = true; editMode = true; refresh();
     });
+
+    var toggleBtn = iconBtn('power', isDisabled ? 'Enable network' : 'Disable network', function(e) {
+        e.stopPropagation();
+        var enable = isDisabled;
+        if (enable) {
+            if (is_mld && !confirm(tr('Enable network') + '? ' + tr('A reboot is required for MLD changes.'))) return;
+        } else {
+            var msg = tfmt('Disable "%s"? Connected clients will be disconnected.', ssid);
+            if (is_mld) msg += ' ' + tr('A reboot is required for MLD changes.');
+            if (!confirm(msg)) return;
+        }
+        applyFlow(applyDiv, function() {
+            return wireless.iface_set_enabled(sid, enable).then(function(r) {
+                if (r && r.ok) delete _netExpandState[sid];
+                return r;
+            });
+        }, _onApplied);
+    }, 'wm-icon-btn-power' + (isDisabled ? ' is-off' : ''));
+    toggleBtn.title = tr(isDisabled ? 'Enable network' : 'Disable network');
+    toggleBtn.setAttribute('aria-label', tr(isDisabled ? 'Enable network' : 'Disable network'));
 
     var removeBtn = iconBtn('trash', 'Remove', function(e) {
         e.stopPropagation();
@@ -2778,7 +2812,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             return prom.then(function(r) { return Object.assign({ restartRequired: 'reboot' }, r); });
         }, _onApplied);
     }, 'wm-icon-btn-danger wm-net-delete');
-    var rowActions = node('div', { 'class': 'wm-net-actions' }, editBtn, removeBtn);
+    var rowActions = node('div', { 'class': 'wm-net-actions' }, toggleBtn, editBtn, removeBtn);
     row.appendChild(rowActions);
 
     var chevron = chevronEl(expanded ? 'is-open' : '');
@@ -3331,6 +3365,14 @@ function renderClients(data) {
         // ── HEADER (always visible) ───────────────────────────────────────
         var hdrEl = node('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' });
         hdrEl.appendChild(sp(c.mac, 'color:var(--wm-strong);font-family:monospace;font-size:13px'));
+        if (c.hostname) hdrEl.appendChild(sp(c.hostname, 'color:var(--wm-strong);font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'));
+        if (c.ip_address) hdrEl.appendChild(sp(c.ip_address, 'color:var(--wm-info);font-size:12px;font-family:monospace'));
+        if (c.tx_bytes != null || c.rx_bytes != null) {
+            var trafficEl = sp('↓ ' + fmtBytes(c.tx_bytes || 0) + ' ↑ ' + fmtBytes(c.rx_bytes || 0),
+                'color:var(--wm-muted);font-size:11px;font-family:monospace;white-space:nowrap');
+            trafficEl.title = tr('Cumulative traffic since association');
+            hdrEl.appendChild(trafficEl);
+        }
 
         // WiFi gen badge
         var mb = modeBadge((c.tx_bitrate || '') + ' ' + (c.rx_bitrate || ''), c.is_mld);
@@ -3376,6 +3418,15 @@ function renderClients(data) {
                     flags.appendChild(sp(f, 'font-size:11px;padding:1px 6px;background:var(--wm-chip-bg);color:var(--wm-info);border-radius:3px;margin-right:4px'));
                 });
                 b.appendChild(flags);
+            }
+
+            if (c.hostname || c.ip_address) {
+                b.appendChild(rowEl(lbl('Hostname'), val(c.hostname || '—')));
+                b.appendChild(rowEl(lbl('IP address'), val(c.ip_address || '—')));
+            }
+            if (c.tx_bytes != null || c.rx_bytes != null) {
+                b.appendChild(rowEl(lbl('Traffic (down / up)'),
+                    val('↓ ' + fmtBytes(c.tx_bytes || 0) + ' / ↑ ' + fmtBytes(c.rx_bytes || 0))));
             }
 
             // For legacy (non-MLO) show TX/RX as plain text; for MLO the per-link table has the real data

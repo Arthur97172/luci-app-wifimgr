@@ -1207,6 +1207,55 @@ async function iface_stats(ifname) {
     }
 }
 
+// Resolve client IP / hostname from dnsmasq leases and the kernel ARP table.
+// Returns { <lowercase-mac>: { ip, hostname } }.
+async function client_network_info() {
+    async function readText(path) {
+        try {
+            const res = await fs.exec('/bin/cat', [path]);
+            return res.code === 0 ? (res.stdout || '') : '';
+        } catch(e) {
+            return '';
+        }
+    }
+    const [leaseText, arpText] = await Promise.all([
+        readText('/tmp/dhcp.leases'),
+        readText('/proc/net/arp')
+    ]);
+    const map = {};
+    function cleanHost(h) {
+        h = String(h || '').replace(/[\x00-\x1f\x7f]/g, '').trim();
+        if (!h || h === '*' || h === '-') return null;
+        return h.slice(0, 64);
+    }
+    function entry(mac) {
+        if (!map[mac]) map[mac] = { ip: null, hostname: null };
+        return map[mac];
+    }
+    for (const line of String(leaseText || '').split('\n')) {
+        const parts = line.trim().split(/\s+/);
+        if (parts.length < 4) continue;
+        const mac = parts[1].toLowerCase();
+        if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(mac)) continue;
+        const e = entry(mac);
+        if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(parts[2])) e.ip = parts[2];
+        const host = cleanHost(parts[3]);
+        if (host) e.hostname = host;
+    }
+    for (const line of String(arpText || '').split('\n')) {
+        const parts = line.trim().split(/\s+/);
+        if (parts.length < 4 || parts[0] === 'IP') continue;
+        if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(parts[0])) continue;
+        const flags = parseInt(parts[2], 16);
+        if (!(flags & 0x2)) continue;
+        const mac = parts[3].toLowerCase();
+        if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(mac)) continue;
+        const e = entry(mac);
+        if (!e.ip) e.ip = parts[0];
+    }
+    return ok(map);
+}
+
 async function sysfs_read(path) {
     try {
         const res = await fs.exec('/bin/cat', [path]);
@@ -1764,6 +1813,7 @@ const System = {
     wpa_scan_results,
     // GROUP 6: sysfs
     iface_stats,
+    client_network_info,
     sysfs_read,
     iw_survey_noise,
     sysfs_thermal,

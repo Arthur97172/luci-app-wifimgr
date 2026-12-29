@@ -6,7 +6,7 @@
 
 插件入口位于 **网络 → WiFi管家**（`admin/network/wifimgr`），包含「网络管理」「射频管理」「诊断」「运行日志」四个标签页；已连接客户端显示在「网络管理」页下方的「Clients」区域。
 
-当前版本：**1.2.3-r1**。
+当前版本：**1.3.0-r1**。
 
 ## 安装
 
@@ -63,7 +63,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 
 ### 网络
 
-- 列出当前所有无线接口（AP、MLO AP、Station / MLO STA、WDS、relayd、Repeater），显示 SSID、频段、状态、客户端数量等概要信息。
+- 列出当前所有无线接口（AP、MLO AP、Station / MLO STA、WDS、relayd、Repeater），显示 SSID、频段、状态、客户端数量等概要信息；每个网络行提供快捷启用 / 禁用按钮，无需删除重建即可临时关闭或重新开启该无线网络。
 - 展开接口可查看连接详情、IP 地址、信号历史、各链路（WiFi 7）状态、TX/RX 速率与底噪，并直接编辑或移除。
 - 编辑接入点时可选择 WiFi 模式（Legacy、N、AC、AX、BE），切换模式后自动适配信道宽度列表并显示或隐藏对应选项。
 - 网络列表下方直接显示已连接客户端区域（原「Clients」标签页内容已并入此处），可展开查看链路详情、Neg-TTLM 并断开客户端。
@@ -78,7 +78,8 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 
 ### 客户端（网络页下方）
 
-- 列出已连接客户端（含 MLO 客户端），显示 MAC、SSID、信号、TX/RX 速率、WiFi 代际、IP 地址与连接状态。
+- 列出已连接客户端（含 MLO 客户端），显示 MAC、主机名、IP 地址、SSID、信号、TX/RX 速率、WiFi 代际、自连接以来的累计下载 / 上传流量与连接状态。
+- IP 与主机名通过 DHCP 租约和 ARP 表自动匹配（包含 MLO 各链路 MAC）；累计流量来自 `iw station dump` 的 TX/RX 字节计数，重新连接后重新计数。
 - 展开查看各链路详情、Neg-TTLM、支持断开指定客户端。
 - 显示总数、WiFi 7 客户端数量与平均信号。
 - 同时使用 `iw station dump` 与 hostapd/ubus `get_clients` 数据，兼容没有 `hostapd_cli` 的新版 OpenWrt 固件。
@@ -97,7 +98,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 - 射频统计（含各射频实际 / 配置发射功率）与近期吞吐量曲线。
 - MLO / WiFi 7 内部信息与各链路状态；在 MT7996 平台显示 MLD 能力详情，其他平台隐藏 MT7996 专用说明。
 - 无线配置备份 / 恢复（下载 `.txt` 配置，上传恢复后自动重载 WiFi）。
-- LuCI 更新：显示完整已安装版本（`1.2.3-r1`），从 GitHub Releases 检查最新版本；检查更新后始终可点击安装更新：存在更高版本时升级安装，否则覆盖安装最新 Release（当前版本更高时需确认降级）。自动识别 `.apk` / `.ipk`，同步更新已安装的中文语言包，并在 GitHub 提供摘要时用 SHA-256 校验下载文件。
+- LuCI 更新：显示完整已安装版本（`1.3.0-r1`），从 GitHub Releases 检查最新版本；检查更新后始终可点击安装更新：存在更高版本时升级安装，否则覆盖安装最新 Release（当前版本更高时需确认降级）。自动识别 `.apk` / `.ipk`，同步更新已安装的中文语言包，并在 GitHub 提供摘要时用 SHA-256 校验下载文件。
 
 ### 运行日志
 

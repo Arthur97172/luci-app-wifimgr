@@ -1713,6 +1713,18 @@
 	height: 0.95rem;
 }
 
+.wm-icon-btn-power.is-off {
+	border-color: var(--wm-ok-border);
+	background: var(--wm-ok-soft);
+	color: var(--wm-ok);
+}
+
+.wm-icon-btn-power.is-off:hover {
+	background: var(--wm-ok);
+	border-color: var(--wm-ok);
+	color: var(--wm-on-accent);
+}
+
 .wm-net-actions .wm-icon-btn {
 	width: 1.9rem;
 	height: 1.9rem;

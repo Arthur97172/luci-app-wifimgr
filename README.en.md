@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Network Management**, **Radio Management**, **Diagnostics** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Network Management tab.
 
-Current version: **1.2.3-r1**.
+Current version: **1.3.0-r1**.
 
 ## Installation
 
@@ -63,7 +63,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 ### Networks
 
-- Lists every wireless interface (AP, MLO AP, Station / MLO STA, WDS, relayd, Repeater) with SSID, band, state and client count.
+- Lists every wireless interface (AP, MLO AP, Station / MLO STA, WDS, relayd, Repeater) with SSID, band, state and client count; each row has a quick enable / disable button to temporarily turn a wireless network off or back on without deleting it.
 - Expanding an interface shows connection details, IP address, signal history, per-link (WiFi 7) status, TX/RX rates and noise floor, with quick Edit and Remove actions.
 - Editing an access point lets you choose the WiFi mode (Legacy, N, AC, AX, BE); changing the mode adapts the channel width list and shows or hides the relevant options.
 - The connected **Clients** section is shown directly below the network list (the former Clients tab has been merged here); expand a client for per-link details, Neg-TTLM and disconnect.
@@ -78,7 +78,8 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 ### Clients (below Networks)
 
-- Lists connected clients (including MLO clients) with MAC, SSID, signal, TX/RX rates, WiFi generation, IP address and connection state.
+- Lists connected clients (including MLO clients) with MAC, hostname, IP address, SSID, signal, TX/RX rates, WiFi generation, cumulative download / upload traffic since association and connection state.
+- IP and hostname are resolved automatically from DHCP leases and the ARP table (including per-link MLO MACs); cumulative traffic comes from the `iw station dump` TX/RX byte counters and resets when the client reconnects.
 - Expanding a client shows per-link details and Neg-TTLM, and allows disconnecting that client.
 - Shows total clients, WiFi 7 client count and average signal.
 - Combines `iw station dump` with hostapd/ubus `get_clients`, so it works on newer OpenWrt images without `hostapd_cli`.
@@ -97,7 +98,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Radio statistics (including actual / configured TX power per radio) and recent throughput sparklines.
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
 - Wireless config backup / restore (download a `.txt` config, upload to restore and reload WiFi automatically).
-- LuCI update card: shows the installed full version (`1.2.3-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
+- LuCI update card: shows the installed full version (`1.3.0-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
 
 ### Running Logs
 
