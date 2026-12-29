@@ -4794,7 +4794,7 @@ function renderLuciUpdateCard() {
     );
 }
 
-// ── CONFIG BACKUP & SNAPSHOTS ─────────────────────────────────────────────────
+// ── CONFIG BACKUP, SNAPSHOTS & MENU VISIBILITY ───────────────────────────────
 
 var CONFIG_BACKUP_NAMES_UI = ['wireless', 'network', 'dhcp', 'firewall'];
 var CONFIG_BACKUP_MAX_CHARS = 524288;
@@ -5130,7 +5130,19 @@ function openSnapshotsModal() {
     });
 }
 
-function renderBackupCard() {
+function menuVisibilityErrorText(err) {
+    var code = err && typeof err === 'object'
+        ? String(err.error || err.code || '')
+        : String(err || '');
+    var map = {
+        invalid_key: 'Invalid request',
+        write_failed: 'Could not save setting',
+        exec_failed: 'System command failed'
+    };
+    return tr(map[code] || code || 'unknown error');
+}
+
+function renderBackupCard(menuVis) {
     var status = sp('', 'font-size:12px;color:var(--wm-muted);margin-left:4px');
     function setStatus(text, isErr) {
         status.textContent = text || '';
@@ -5264,15 +5276,72 @@ function renderBackupCard() {
         reader.readAsText(f);
     });
 
+    var vis = menuVis || {};
+    var menuStatus = sp('', 'font-size:11px;color:var(--wm-muted);margin-top:6px;min-height:1em;line-height:1.4');
+    function setMenuStatus(text, isErr) {
+        menuStatus.textContent = text || '';
+        menuStatus.style.color = isErr ? 'var(--wm-danger)' : 'var(--wm-muted)';
+    }
+
+    var menuDefs = [
+        { key: 'wireless',          label: 'Network → Wireless' },
+        { key: 'channel_analysis',  label: 'Status → Channel Analysis' },
+        { key: 'realtime_wireless', label: 'Status → Realtime Graphs → Wireless' }
+    ];
+    var menuRows = node('div', { 'class': 'wm-menu-vis-list' });
+    menuDefs.forEach(function(def) {
+        var checked = !!vis[def.key];
+        var sw = node('button', {
+            type: 'button',
+            role: 'switch',
+            'class': 'wm-switch',
+            'aria-checked': checked ? 'true' : 'false',
+            'aria-label': def.label,
+            title: def.label
+        }, node('span', { 'class': 'wm-switch-thumb', 'aria-hidden': 'true' }));
+        sw.onclick = function() {
+            if (sw.disabled) return;
+            var next = !checked;
+            sw.disabled = true;
+            setMenuStatus(tr('Saving…'), false);
+            wireless.menu_visibility_set(def.key, next).then(function(res) {
+                sw.disabled = false;
+                if (!res || !res.ok) {
+                    setMenuStatus(tfmt('Error: %s', menuVisibilityErrorText(res && res.error)), true);
+                    return;
+                }
+                checked = next;
+                sw.setAttribute('aria-checked', checked ? 'true' : 'false');
+                vis[def.key] = checked;
+                if (_diag && _diag.menu_visibility) _diag.menu_visibility[def.key] = checked;
+                setMenuStatus(tr('Saved — reload LuCI to update the menu.'), false);
+            }).catch(function(e) {
+                sw.disabled = false;
+                setMenuStatus(tfmt('Error: %s', menuVisibilityErrorText(e)), true);
+            });
+        };
+        menuRows.appendChild(node('div', { 'class': 'wm-menu-vis-row' },
+            node('span', { 'class': 'wm-menu-vis-label' }, def.label),
+            sw));
+    });
+    var menuSection = node('div', { 'class': 'wm-menu-visibility' },
+        spClass('LUCI MENU VISIBILITY', 'wm-menu-vis-title'),
+        node('div', { 'class': 'wm-menu-vis-hint' },
+            tr('Show or hide native LuCI pages. Hidden by default; reload LuCI after changing a switch to update the sidebar menu.')),
+        menuRows,
+        menuStatus
+    );
+
     var body = node('div', {},
         node('div', { 'class': 'wm-backup-actions' },
             fileIn, dlBtn, prevBtn, uploadBtn, snapsBtn, status),
         node('div', {
             style: 'color:var(--wm-muted);font-size:11px;margin-top:8px;line-height:1.6'
         },
-            tr('Backs up wireless, network, DHCP and firewall configurations. A snapshot of the current configuration is created automatically before every restore or rollback (up to 10 kept).'))
+            tr('Backs up wireless, network, DHCP and firewall configurations. A snapshot of the current configuration is created automatically before every restore or rollback (up to 10 kept).')),
+        menuSection
     );
-    return card(spClass('CONFIG BACKUP & SNAPSHOTS', 'wm-card-title'), body);
+    return card(spClass('CONFIG BACKUP, SNAPSHOTS & MENU VISIBILITY', 'wm-card-title'), body);
 }
 
 // ── DIAGNOSTICS HELPERS (connectivity / channels / roaming) ─────────────────
@@ -5716,8 +5785,8 @@ function renderDiagnostics(diag) {
     // 802.11r / 802.11k / 802.11v client roaming capabilities
     el.appendChild(renderRoamingCard(clients));
 
-    // Config backup / snapshots
-    el.appendChild(renderBackupCard());
+    // Config backup / snapshots / native LuCI menu visibility
+    el.appendChild(renderBackupCard(diag.menu_visibility));
 
     // LuCI self-update (GitHub Releases)
     el.appendChild(renderLuciUpdateCard());

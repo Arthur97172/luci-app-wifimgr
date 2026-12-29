@@ -107,7 +107,8 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Client roaming capabilities: lists connected clients' 802.11r / 802.11k / 802.11v support, negotiated AKM and an explanation of each capability.
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
 - Configuration backup / restore and snapshots: download a JSON bundle covering `wireless`, `network`, `dhcp` and `firewall`, preview the current configs or upload a backup to inspect section summaries and contents before restoring selected files; a snapshot of the current configuration is created automatically before every restore or rollback (stored in `/etc/wifimgr-snapshots/`, up to 10 kept), and snapshots can be created, previewed or rolled back from the Snapshots dialog. Writes are verified and related network / DHCP / firewall / WiFi services are reloaded as needed. Legacy plain wireless `.txt` backups remain supported.
-- LuCI update card: shows the installed full version (`1.8.1-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
+- Native menu visibility: three independent switches in the same card control showing or hiding Network → Wireless, Status → Channel Analysis, and Status → Realtime Graphs → Wireless; all are hidden by default, and changes take effect in the sidebar after reloading LuCI.
+- LuCI update card: shows the installed full version (`1.9.0-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
 
 ### Running Logs
 
@@ -177,7 +178,7 @@ luci-app-wifimgr/
 │   ├── etc/hotplug.d/net/99-mt76-txpower-fix
 │   ├── usr/libexec/wifimgr-update           # GitHub Releases self-update helper
 │   └── usr/share/
-│       ├── luci/menu.d/                      # Menu and hide-original-wireless config
+│       ├── luci/menu.d/                      # Menu and native-menu visibility config
 │       └── rpcd/acl.d/                       # rpcd permissions
 └── .github/workflows/build.yml               # Automated ipk / apk build and Release
 ```

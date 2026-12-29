@@ -2972,6 +2972,8 @@ const Wireless = {
     config_snapshots_list:   system.config_snapshots_list,
     config_snapshot_get:     system.config_snapshot_get,
     config_snapshot_restore: system.config_snapshot_restore,
+    menu_visibility_get:     system.menu_visibility_get,
+    menu_visibility_set:     system.menu_visibility_set,
     update_check, update_install, update_reinstall,
     // steerd
     steerd_get_status, steerd_start, steerd_stop,

@@ -2405,7 +2405,7 @@ msgstr ""
 msgid "Backs up wireless, network, DHCP and firewall configurations. A snapshot of the current configuration is created automatically before every restore or rollback (up to 10 kept)."
 msgstr ""
 
-msgid "CONFIG BACKUP & SNAPSHOTS"
+msgid "CONFIG BACKUP, SNAPSHOTS & MENU VISIBILITY"
 msgstr ""
 
 msgid "Invalid parameters"
@@ -2589,4 +2589,28 @@ msgstr ""
 
 
 msgid "via %s"
+msgstr ""
+
+msgid "LUCI MENU VISIBILITY"
+msgstr ""
+
+msgid "Show or hide native LuCI pages. Hidden by default; reload LuCI after changing a switch to update the sidebar menu."
+msgstr ""
+
+msgid "Network → Wireless"
+msgstr ""
+
+msgid "Status → Channel Analysis"
+msgstr ""
+
+msgid "Status → Realtime Graphs → Wireless"
+msgstr ""
+
+msgid "Saving…"
+msgstr ""
+
+msgid "Saved — reload LuCI to update the menu."
+msgstr ""
+
+msgid "Could not save setting"
 msgstr ""

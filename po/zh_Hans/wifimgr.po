@@ -2405,8 +2405,8 @@ msgstr "旧版无线备份：只会恢复 /etc/config/wireless。"
 msgid "Backs up wireless, network, DHCP and firewall configurations. A snapshot of the current configuration is created automatically before every restore or rollback (up to 10 kept)."
 msgstr "备份无线、网络、DHCP 和防火墙配置。每次恢复或回滚前会自动创建当前配置的快照（最多保留 10 个）。"
 
-msgid "CONFIG BACKUP & SNAPSHOTS"
-msgstr "配置备份与快照"
+msgid "CONFIG BACKUP, SNAPSHOTS & MENU VISIBILITY"
+msgstr "配置备份、快照与菜单显示"
 
 msgid "Invalid parameters"
 msgstr "参数无效"
@@ -2590,3 +2590,27 @@ msgstr "超时"
 
 msgid "via %s"
 msgstr "经由 %s"
+
+msgid "LUCI MENU VISIBILITY"
+msgstr "LuCI 菜单显示"
+
+msgid "Show or hide native LuCI pages. Hidden by default; reload LuCI after changing a switch to update the sidebar menu."
+msgstr "控制原生 LuCI 页面的显示或隐藏。默认隐藏；切换后请重新加载 LuCI 以更新侧边栏菜单。"
+
+msgid "Network → Wireless"
+msgstr "网络 → 无线"
+
+msgid "Status → Channel Analysis"
+msgstr "状态 → 信道分析"
+
+msgid "Status → Realtime Graphs → Wireless"
+msgstr "状态 → 实时图表 → 无线"
+
+msgid "Saving…"
+msgstr "保存中…"
+
+msgid "Saved — reload LuCI to update the menu."
+msgstr "已保存 — 请重新加载 LuCI 以更新菜单。"
+
+msgid "Could not save setting"
+msgstr "无法保存设置"

@@ -107,7 +107,8 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 - 客户端漫游能力：列出已连接客户端的 802.11r / 802.11k / 802.11v 支持情况、协商的 AKM 以及各项能力说明。
 - MLO / WiFi 7 内部信息与各链路状态；在 MT7996 平台显示 MLD 能力详情，其他平台隐藏 MT7996 专用说明。
 - 配置备份 / 恢复与快照：可下载包含 `wireless`、`network`、`dhcp`、`firewall` 的 JSON 配置备份，预览当前配置或上传备份预览各文件段落摘要与内容后选择恢复；每次恢复或回滚前自动创建当前配置快照（保存在 `/etc/wifimgr-snapshots/`，最多保留 10 个），可在「快照」对话框中创建、预览或回滚快照，写入后自动校验并按需重载网络 / DHCP / 防火墙 / WiFi 服务；同时兼容旧版纯无线 `.txt` 配置备份。
-- LuCI 更新：显示完整已安装版本（`1.8.1-r1`），从 GitHub Releases 检查最新版本；检查更新后始终可点击安装更新：存在更高版本时升级安装，否则覆盖安装最新 Release（当前版本更高时需确认降级）。自动识别 `.apk` / `.ipk`，同步更新已安装的中文语言包，并在 GitHub 提供摘要时用 SHA-256 校验下载文件。
+- 原生菜单显示：在同一卡片内提供三个独立开关，分别控制「网络 → 无线」「状态 → 信道分析」「状态 → 实时图表 → 无线」的显示或隐藏，默认全部隐藏；切换后刷新 LuCI 使侧边栏菜单生效。
+- LuCI 更新：显示完整已安装版本（`1.9.0-r1`），从 GitHub Releases 检查最新版本；检查更新后始终可点击安装更新：存在更高版本时升级安装，否则覆盖安装最新 Release（当前版本更高时需确认降级）。自动识别 `.apk` / `.ipk`，同步更新已安装的中文语言包，并在 GitHub 提供摘要时用 SHA-256 校验下载文件。
 
 ### 运行日志
 
@@ -177,7 +178,7 @@ luci-app-wifimgr/
 │   ├── etc/hotplug.d/net/99-mt76-txpower-fix
 │   ├── usr/libexec/wifimgr-update           # GitHub Releases 自更新辅助脚本
 │   └── usr/share/
-│       ├── luci/menu.d/                      # 菜单与隐藏原无线页面的配置
+│       ├── luci/menu.d/                      # 菜单与原生菜单显隐配置
 │       └── rpcd/acl.d/                       # rpcd 权限定义
 └── .github/workflows/build.yml               # 自动编译 ipk / apk 并发布 Release
 ```

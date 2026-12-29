@@ -1,0 +1,22 @@
+{
+    "admin/network/wireless": {
+        "depends": {
+            "acl": [ "luci-mod-network-config" ],
+            "fs": { "/etc/wifimgr/menu-show-wireless": "file" },
+            "uci": { "wireless": { "@wifi-device": true } }
+        }
+    },
+    "admin/status/channel_analysis": {
+        "depends": {
+            "acl": [ "luci-mod-status-channel_analysis" ],
+            "fs": { "/etc/wifimgr/menu-show-channel-analysis": "file" },
+            "uci": { "wireless": { "@wifi-device": true } }
+        }
+    },
+    "admin/status/realtime/wireless": {
+        "depends": {
+            "fs": { "/etc/wifimgr/menu-show-realtime-wireless": "file" },
+            "uci": { "wireless": { "@wifi-device": true } }
+        }
+    }
+}

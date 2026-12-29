@@ -48,19 +48,21 @@ async function load_diag(opts) {
     opts = opts || {};
     const includeChannels = opts.channels === true;
     const includeConnectivity = opts.connectivity === true;
-    const [sysinfoRes, logsRes, dmesgRes, connRes, chanRes] = await Promise.all([
+    const [sysinfoRes, logsRes, dmesgRes, connRes, chanRes, menuVisRes] = await Promise.all([
         wireless.system_get_info(),
         wireless.system_get_logs(),
         wireless.system_get_dmesg(),
         includeConnectivity ? wireless.connectivity_check() : Promise.resolve(null),
-        includeChannels ? wireless.channel_diagnostics_get() : Promise.resolve(null)
+        includeChannels ? wireless.channel_diagnostics_get() : Promise.resolve(null),
+        wireless.menu_visibility_get()
     ]);
     return {
-        sysinfo:      sysinfoRes.ok ? sysinfoRes.data : null,
-        logs:         logsRes,
-        dmesg:        dmesgRes,
-        connectivity: connRes && connRes.ok ? connRes.data : null,
-        channels:     chanRes && chanRes.ok ? chanRes.data : null
+        sysinfo:        sysinfoRes.ok ? sysinfoRes.data : null,
+        logs:           logsRes,
+        dmesg:          dmesgRes,
+        connectivity:   connRes && connRes.ok ? connRes.data : null,
+        channels:       chanRes && chanRes.ok ? chanRes.data : null,
+        menu_visibility: menuVisRes && menuVisRes.ok ? menuVisRes.data : null
     };
 }
 

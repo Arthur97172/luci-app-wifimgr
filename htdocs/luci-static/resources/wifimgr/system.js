@@ -2461,6 +2461,65 @@ async function config_snapshot_restore(id) {
     return applyConfigRestore(configs, { reason: 'pre-rollback' });
 }
 
+// --- Native LuCI menu visibility ---
+// Marker files are checked by root/usr/share/luci/menu.d/wifimgr-hide.json.
+// Absent markers keep the native pages hidden (the default); creating a marker
+// shows the corresponding native LuCI page on the next LuCI page load.
+
+const MENU_VISIBILITY_ITEMS = [
+    { key: 'wireless',          path: '/etc/wifimgr/menu-show-wireless' },
+    { key: 'channel_analysis',  path: '/etc/wifimgr/menu-show-channel-analysis' },
+    { key: 'realtime_wireless', path: '/etc/wifimgr/menu-show-realtime-wireless' }
+];
+
+async function menu_visibility_get() {
+    try {
+        const script = MENU_VISIBILITY_ITEMS.map(function(item) {
+            return "[ -f '" + item.path + "' ] && printf '" + item.key + "=1\\n' || printf '" + item.key + "=0\\n'";
+        }).join('; ');
+        const res = await fs.exec('/bin/sh', ['-c', script]);
+        if (res.code !== 0) return mkErr('exec_failed');
+        const data = {};
+        MENU_VISIBILITY_ITEMS.forEach(function(item) { data[item.key] = false; });
+        String(res.stdout || '').split('\n').forEach(function(line) {
+            const eq = line.indexOf('=');
+            if (eq <= 0) return;
+            const key = line.substring(0, eq).trim();
+            if (Object.prototype.hasOwnProperty.call(data, key))
+                data[key] = line.substring(eq + 1).trim() === '1';
+        });
+        return ok(data);
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
+async function menu_visibility_set(key, visible) {
+    const item = MENU_VISIBILITY_ITEMS.find(function(x) {
+        return x.key === String(key || '');
+    });
+    if (!item) return mkErr('invalid_key');
+    const want = !!visible;
+    try {
+        const quoted = "'" + item.path.replace(/'/g, "'\\''") + "'";
+        const action = want
+            ? 'mkdir -p /etc/wifimgr && : > ' + quoted
+            : 'rm -f ' + quoted;
+        const res = await fs.exec('/bin/sh', ['-c', action]);
+        if (res.code !== 0) return mkErr('write_failed');
+        const chk = await fs.exec('/bin/sh', ['-c',
+            '[ -f ' + quoted + ' ] && echo 1 || echo 0']);
+        if (chk.code !== 0 || (chk.stdout || '').trim() !== (want ? '1' : '0'))
+            return mkErr('write_failed');
+        // Drop LuCI's menu/module caches so the next page load rebuilds the sidebar.
+        await fs.exec('/bin/sh', ['-c',
+            'rm -f /tmp/luci-indexcache* 2>/dev/null; rm -rf /tmp/luci-modulecache/* 2>/dev/null; true']);
+        return ok({ key: item.key, visible: want });
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
 const UPDATE_SCRIPT = '/usr/libexec/wifimgr-update';
 
 function parseUpdateResponse(stdout, code) {
@@ -2699,6 +2758,8 @@ const System = {
     config_snapshots_list,
     config_snapshot_get,
     config_snapshot_restore,
+    menu_visibility_get,
+    menu_visibility_set,
     system_update_check,
     system_update_install,
     system_update_reinstall,
