@@ -980,6 +980,9 @@ msgstr "网络"
 msgid "Network (L3)"
 msgstr "网络 (三层)"
 
+msgid "Network Diagnostics"
+msgstr "网络诊断"
+
 msgid "Network Management"
 msgstr "网络管理"
 

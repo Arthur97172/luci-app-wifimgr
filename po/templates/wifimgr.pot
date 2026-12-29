@@ -980,6 +980,9 @@ msgstr ""
 msgid "Network (L3)"
 msgstr ""
 
+msgid "Network Diagnostics"
+msgstr ""
+
 msgid "Network Management"
 msgstr ""
 

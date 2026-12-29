@@ -4,9 +4,9 @@
 
 A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless networks, clients, radio parameters, multi-link (MLO / WiFi 7) configuration and diagnostics in one place. The frontend is written in LuCI JavaScript; the backend uses rpcd to call `uci`, `ubus`, `iw`, `hostapd_cli`, `wpa_cli` and other system tools. No extra runtime is required and it is not tied to a specific board or wireless chip.
 
-The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Network Management**, **Radio Management**, **Diagnostics** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Network Management tab.
+The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Network Management**, **Radio Management**, **Network Diagnostics** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Network Management tab.
 
-Current version: **1.5.1-r1**.
+Current version: **1.5.2-r1**.
 
 ## Installation
 
@@ -96,13 +96,13 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Switch global TX power mode: regulatory (regdb), eFuse max, or manual per-radio dBm.
 - Scan channels to get recommended channels and nearby network counts.
 
-### Diagnostics
+### Network Diagnostics
 
 - Chipset / driver / hardware ID, firmware version, WiFi temperature, SoC temperature, country / regulatory domain and kernel version.
 - Radio statistics (including actual / configured TX power per radio) and recent throughput sparklines.
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
 - Wireless config backup / restore (download a `.txt` config, upload to restore and reload WiFi automatically).
-- LuCI update card: shows the installed full version (`1.5.1-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
+- LuCI update card: shows the installed full version (`1.5.2-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
 
 ### Running Logs
 
@@ -158,7 +158,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 luci-app-wifimgr/
 ├── Makefile                                  # OpenWrt / LuCI packaging
 ├── htdocs/luci-static/resources/
-│   ├── view/wifimgr/index.js                 # Main view (Networks + Clients / Radios / Diagnostics / Running Logs)
+│   ├── view/wifimgr/index.js                 # Main view (Network Management + Clients / Radio Management / Network Diagnostics / Running Logs)
 │   └── wifimgr/
 │       ├── system.js                         # System access layer (uci / ubus / iw / sysfs / commands)
 │       ├── wireless.js                       # Wireless configuration logic

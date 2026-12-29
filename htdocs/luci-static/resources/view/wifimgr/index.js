@@ -66,12 +66,12 @@ var _luciUpdate = { checked: false, latest: null, busy: false, status: '' };
 var _formTouchBound = false; // document-level change/input listeners registered once
 
 // ── STATIC TAB LIST ───────────────────────────────────────────────────────────
-// Networks (including connected Clients) | Radios | Diagnostics | Running Logs
+// Networks (including connected Clients) | Radios | Network Diagnostics | Running Logs
 
 var TAB_DEFS = [
     { id: 'networks',    label: 'Network Management' },
     { id: 'radios',      label: 'Radio Management' },
-    { id: 'diagnostics', label: 'Diagnostics' },
+    { id: 'diagnostics', label: 'Network Diagnostics' },
     { id: 'logs',        label: 'Running Logs' }
 ];
 
