@@ -1572,7 +1572,6 @@ function wizardAP(onDone) {
         var wdsCbAP  = checkbox(false);
         var maxIn    = inputField('', 'unlimited');
         var dtimIn   = inputField('', '2');
-        dtimIn.classList.add('wm-input-short');
         var modeTouched = false;
 
         var dfsNote = node('div', { style: 'color:var(--wm-warn);font-size:11px;margin-top:3px;display:none' },
