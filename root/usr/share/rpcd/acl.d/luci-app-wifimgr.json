@@ -97,7 +97,10 @@
                 ]
             },
             "uci": [
-                "wireless"
+                "wireless",
+                "network",
+                "dhcp",
+                "firewall"
             ]
         },
         "write": {
@@ -136,7 +139,10 @@
                 ]
             },
             "uci": [
-                "wireless"
+                "wireless",
+                "network",
+                "dhcp",
+                "firewall"
             ]
         }
     }

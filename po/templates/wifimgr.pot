@@ -1996,3 +1996,102 @@ msgstr ""
 
 msgid "Traffic (down / up)"
 msgstr ""
+
+msgid "Required (WPA3)"
+msgstr ""
+
+msgid "Optional"
+msgstr ""
+
+msgid "Required"
+msgstr ""
+
+msgid "4 hex digits (optional)"
+msgstr ""
+
+msgid "PMF (802.11w)"
+msgstr ""
+
+msgid "802.11r fast roaming"
+msgstr ""
+
+msgid "Mobility domain"
+msgstr ""
+
+msgid "FT over DS"
+msgstr ""
+
+msgid "802.11k RRM"
+msgstr ""
+
+msgid "802.11v BSS transition"
+msgstr ""
+
+msgid "Advanced security & roaming"
+msgstr ""
+
+msgid "Mobility domain must be 4 hex digits"
+msgstr ""
+
+msgid "Create Guest Network"
+msgstr ""
+
+msgid "Guest SSID"
+msgstr ""
+
+msgid "Guest network"
+msgstr ""
+
+msgid "Guest network requires WPA2 or WPA3 encryption"
+msgstr ""
+
+msgid "Guest network already exists"
+msgstr ""
+
+msgid "No free 192.168.x.0/24 subnet available"
+msgstr ""
+
+msgid "WAN firewall zone not found"
+msgstr ""
+
+msgid "Another configuration change is in progress"
+msgstr ""
+
+msgid "Failed to create guest network"
+msgstr ""
+
+msgid "Creates an isolated guest AP with its own bridge (br-guest), interface (guest), DHCP server (192.168.x.0/24 auto-selected), and firewall zone allowed to reach the Internet only. LAN access is blocked."
+msgstr ""
+
+msgid "A random 12-character password was generated. You can edit it."
+msgstr ""
+
+msgid "PMF must be 0, 1 or 2"
+msgstr ""
+
+msgid "WPA3 requires PMF (ieee80211w=2)"
+msgstr ""
+
+msgid "WPA3 mixed mode requires PMF enabled"
+msgstr ""
+
+msgid "PMF requires WPA2 or WPA3 encryption"
+msgstr ""
+
+msgid "802.11r requires WPA2 or WPA3 encryption"
+msgstr ""
+
+msgid "6 GHz guest network requires sae or owe encryption"
+msgstr ""
+
+msgid "Monitor interfaces capture raw 802.11 frames and do not broadcast an SSID."
+msgstr ""
+
+msgid "Add Monitor Interface"
+msgstr ""
+
+msgid "Add Ad-hoc Network"
+msgstr ""
+
+msgid "Add Mesh Point"
+msgstr ""

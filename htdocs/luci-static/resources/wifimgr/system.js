@@ -612,6 +612,237 @@ async function fw_wan_remove_network(name) {
     } catch(e) { hwBusy = false; return mkErr('exec_failed'); }
 }
 
+// --- One-click guest network ---
+
+function uciHasListToken(v, token) {
+    if (v === undefined || v === null) return false;
+    if (Array.isArray(v)) return v.map(String).includes(String(token));
+    return String(v).split(/\s+/).includes(String(token));
+}
+
+function guestConflictExists(net, dhcp, fw, wireless) {
+    const netCfg = net.network || {};
+    for (const [sid, sec] of Object.entries(netCfg)) {
+        if (!sec || typeof sec !== 'object') continue;
+        if (sid === 'guest' || sid === 'br_guest') return true;
+        if (sec['.type'] === 'device' && sec.name === 'br-guest') return true;
+        if (sec['.type'] === 'interface' && uciHasListToken(sec.device, 'br-guest')) return true;
+    }
+    const dhcpCfg = dhcp.dhcp || {};
+    for (const [sid, sec] of Object.entries(dhcpCfg)) {
+        if (!sec || typeof sec !== 'object') continue;
+        if (sid === 'guest' || sec.interface === 'guest') return true;
+    }
+    const fwCfg = fw.firewall || {};
+    for (const [sid, sec] of Object.entries(fwCfg)) {
+        if (!sec || typeof sec !== 'object') continue;
+        if (sid === 'guest_zone' || sid === 'guest_fwd_wan') return true;
+        if (sec['.type'] === 'zone' && (sec.name === 'guest' || uciHasListToken(sec.network, 'guest'))) return true;
+        if (sec['.type'] === 'forwarding' && (sec.src === 'guest' || sec.dest === 'guest')) return true;
+    }
+    const wCfg = wireless.wireless || {};
+    for (const sec of Object.values(wCfg)) {
+        if (!sec || typeof sec !== 'object' || sec['.type'] !== 'wifi-iface') continue;
+        if (uciHasListToken(sec.network, 'guest')) return true;
+    }
+    return false;
+}
+
+function pickGuestSubnet(net) {
+    const netCfg = net.network || {};
+    const used = new Set();
+    const mark = v => {
+        if (v === undefined || v === null) return;
+        const arr = Array.isArray(v) ? v : [v];
+        for (const item of arr) {
+            const m = String(item).match(/^192\.168\.(\d+)\./);
+            if (m) used.add(parseInt(m[1], 10));
+        }
+    };
+    for (const sec of Object.values(netCfg)) {
+        if (!sec || typeof sec !== 'object') continue;
+        mark(sec.ipaddr);
+        mark(sec.gateway);
+    }
+    for (let n = 20; n <= 99; n++) {
+        if (!used.has(n)) return n;
+    }
+    return null;
+}
+
+async function guestReloadBestEffort() {
+    await fs.exec('/bin/sh', ['-c',
+        '/etc/init.d/network reload >/dev/null 2>&1; ' +
+        '/etc/init.d/dnsmasq restart >/dev/null 2>&1; ' +
+        '/etc/init.d/firewall reload >/dev/null 2>&1']);
+}
+
+async function guest_setup(radio_id, write) {
+    if (!validUciId(String(radio_id || '')) || !write || typeof write !== 'object')
+        return mkErr('invalid_args');
+    if (typeof write.ssid !== 'string' || !write.ssid || write.ssid.indexOf('\0') >= 0)
+        return mkErr('invalid_args');
+    if (hwBusy) return busy();
+    hwBusy = true;
+    const created = [];
+
+    const rollback = async () => {
+        const cfgs = [...new Set(created.map(c => c.config))];
+        for (const c of created.slice().reverse())
+            await fs.exec('/sbin/uci', ['-q', 'delete', `${c.config}.${c.section}`]);
+        for (const cfg of cfgs)
+            await fs.exec('/sbin/uci', ['commit', cfg]);
+    };
+
+    try {
+        const [netRes, dhcpRes, fwRes, wRes] = await Promise.all([
+            uci_read('network'),
+            uci_read('dhcp'),
+            uci_read('firewall'),
+            uci_read('wireless')
+        ]);
+        if (!netRes.ok || !dhcpRes.ok || !fwRes.ok || !wRes.ok) {
+            hwBusy = false;
+            return mkErr('exec_failed');
+        }
+        const net = netRes.data || {}, dhcp = dhcpRes.data || {};
+        const fw = fwRes.data || {}, wireless = wRes.data || {};
+        const wCfg = wireless.wireless || {};
+        if (!wCfg[radio_id] || wCfg[radio_id]['.type'] !== 'wifi-device') {
+            hwBusy = false;
+            return mkErr('invalid_args');
+        }
+        if (guestConflictExists(net, dhcp, fw, wireless)) {
+            hwBusy = false;
+            return mkErr('guest_exists');
+        }
+        const fwCfg = fw.firewall || {};
+        let hasWanZone = false;
+        for (const sec of Object.values(fwCfg)) {
+            if (sec && typeof sec === 'object' && sec['.type'] === 'zone' && sec.name === 'wan') {
+                hasWanZone = true; break;
+            }
+        }
+        if (!hasWanZone) {
+            hwBusy = false;
+            return mkErr('guest_no_wan');
+        }
+        const octet = pickGuestSubnet(net);
+        if (octet === null) {
+            hwBusy = false;
+            return mkErr('guest_no_subnet');
+        }
+        const ipaddr = `192.168.${octet}.1`;
+
+        const addSection = async (config, section, type, values) => {
+            const sr = await fs.exec('/sbin/uci', ['set', `${config}.${section}=${type}`]);
+            if (sr.code !== 0) return false;
+            created.push({ config, section });
+            if (!await uciApplyValues(config, section, values)) return false;
+            const cur = await uciReadSectionParsed(config, section);
+            if (!cur || cur['.type'] !== type) return false;
+            for (const [k, v] of Object.entries(values)) {
+                if (v === undefined) continue;
+                if (!uciValueMatches(cur[k], v)) return false;
+            }
+            return true;
+        };
+
+        const okSection = await addSection('network', 'br_guest', 'device', {
+            name: 'br-guest',
+            type: 'bridge'
+        });
+        if (!okSection) { throw new Error('section_failed'); }
+
+        const okNet = await addSection('network', 'guest', 'interface', {
+            device: 'br-guest',
+            proto: 'static',
+            ipaddr,
+            netmask: '255.255.255.0'
+        });
+        if (!okNet) { throw new Error('section_failed'); }
+
+        const okDhcp = await addSection('dhcp', 'guest', 'dhcp', {
+            interface: 'guest',
+            start: '100',
+            limit: '150',
+            leasetime: '12h',
+            ignore: '0',
+            dhcpv4: 'server',
+            dhcpv6: 'disabled',
+            ra: 'disabled',
+            ndp: 'disabled'
+        });
+        if (!okDhcp) { throw new Error('section_failed'); }
+
+        const okZone = await addSection('firewall', 'guest_zone', 'zone', {
+            name: 'guest',
+            network: ['guest'],
+            input: 'ACCEPT',
+            output: 'ACCEPT',
+            forward: 'REJECT'
+        });
+        if (!okZone) { throw new Error('section_failed'); }
+
+        const okFwd = await addSection('firewall', 'guest_fwd_wan', 'forwarding', {
+            src: 'guest',
+            dest: 'wan'
+        });
+        if (!okFwd) { throw new Error('section_failed'); }
+
+        const addR = await fs.exec('/sbin/uci', ['add', 'wireless', 'wifi-iface']);
+        const sid = (addR.stdout || '').trim();
+        if (addR.code !== 0 || !validUciId(sid)) throw new Error('section_failed');
+        created.push({ config: 'wireless', section: sid });
+        const wValues = {
+            device: radio_id,
+            mode: 'ap',
+            network: 'guest',
+            isolate: '1',
+            ssid: write.ssid,
+            encryption: String(write.encryption || 'psk2')
+        };
+        if (write.key !== undefined && write.key !== null && write.key !== '')
+            wValues.key = String(write.key);
+        for (const k of ['ieee80211w', 'sae_pwe', 'mbo', 'assocresp_elements', 'hidden', 'wmm']) {
+            if (write[k] !== undefined && write[k] !== null && write[k] !== '')
+                wValues[k] = String(write[k]);
+        }
+        if (!await uciApplyValues('wireless', sid, wValues)) throw new Error('apply_failed');
+        const wCur = await uciReadSectionParsed('wireless', sid);
+        let wMatch = !!wCur;
+        if (wMatch) {
+            for (const [k, v] of Object.entries(wValues)) {
+                if (!uciValueMatches(wCur[k], v)) { wMatch = false; break; }
+            }
+        }
+        if (!wMatch) { throw new Error('verify_failed'); }
+
+        const rrNet = await fs.exec('/bin/sh', ['-c', '/etc/init.d/network reload >/dev/null 2>&1']);
+        const rrDhcp = rrNet.code === 0 ? await fs.exec('/bin/sh', ['-c', '/etc/init.d/dnsmasq restart >/dev/null 2>&1']) : null;
+        const rrFw = (rrDhcp && rrDhcp.code === 0) ? await fs.exec('/bin/sh', ['-c', '/etc/init.d/firewall reload >/dev/null 2>&1']) : null;
+        if (!rrFw || rrFw.code !== 0) { throw new Error('reload_failed'); }
+
+        hwBusy = false;
+        return ok({
+            section: sid,
+            network: 'guest',
+            device: 'br-guest',
+            ipaddr,
+            subnet: `192.168.${octet}.0/24`,
+            dhcp_start: '100',
+            dhcp_limit: '150'
+        });
+    } catch(e) {
+        if (created.length) {
+            await rollback();
+            await guestReloadBestEffort();
+        }
+        hwBusy = false;
+        return mkErr('exec_failed');
+    }
+}
+
 async function uci_reorder(config, section, position) {
     if (!validUciId(config) || !validUciId(section) || !/^\d+$/.test(String(position)))
         return mkErr('invalid_args');
@@ -1778,6 +2009,7 @@ const System = {
     relayd_remove,
     fw_wan_add_network,
     fw_wan_remove_network,
+    guest_setup,
     uci_reorder,
     uci_delete,
     uci_list_add,

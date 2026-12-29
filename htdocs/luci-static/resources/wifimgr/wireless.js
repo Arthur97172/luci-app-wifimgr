@@ -171,6 +171,18 @@ function parseTxpowerDbm(raw) {
 // Encryption sets used in validation
 const WPA3_ENC  = new Set(['sae', 'owe', 'sae-mixed', 'sae-ext', 'sae-ext-mixed', 'sae-compat']);
 const ENC_6G_OK = new Set(['sae', 'owe', 'sae-ext']);
+const PMF_REQUIRED_ENC = new Set(['sae', 'owe', 'sae-ext']);
+const PMF_MIXED_ENC = new Set(['sae-mixed', 'sae-ext-mixed', 'sae-compat']);
+const PMF_ALLOWED_ENC = new Set([
+    ...PMF_REQUIRED_ENC, ...PMF_MIXED_ENC, 'psk2', 'psk-mixed', 'wpa2', 'wpa-mixed'
+]);
+const FT_ENC = new Set([
+    'psk2', 'psk-mixed', 'sae', 'sae-mixed', 'sae-ext', 'sae-ext-mixed',
+    'sae-compat', 'wpa2', 'wpa-mixed'
+]);
+const GUEST_ENC = new Set([
+    'psk2', 'psk-mixed', 'sae', 'sae-mixed', 'sae-ext', 'sae-ext-mixed', 'sae-compat'
+]);
 const ENC_ALLOWED = new Set([
     'none', 'owe', 'psk', 'psk2', 'psk-mixed', 'sae', 'sae-mixed', 'sae-ext',
     'sae-ext-mixed', 'sae-compat', 'wep', 'wpa', 'wpa2', 'wpa-mixed'
@@ -637,6 +649,12 @@ async function iface_get_all() {
             isolate:    uciBool(sec.isolate),
             wmm:        sec.wmm !== undefined ? uciBool(sec.wmm) : true,
             maxassoc:   sec.maxassoc   !== undefined ? uciInt(sec.maxassoc) : null,
+            ieee80211w:  sec.ieee80211w !== undefined ? String(sec.ieee80211w) : null,
+            ieee80211r:  uciBool(sec.ieee80211r),
+            mobility_domain: sec.mobility_domain || null,
+            ft_over_ds:  sec.ft_over_ds !== undefined ? uciBool(sec.ft_over_ds) : null,
+            ieee80211k:  uciBool(sec.ieee80211k),
+            bss_transition: uciBool(sec.bss_transition),
             status
         });
     }
@@ -665,7 +683,8 @@ async function findDuplicateSsid(ssid, excludeSid, mode) {
 }
 
 function normalizeIfaceWrite(write) {
-    for (const k of ['disabled', 'hidden', 'isolate', 'wds', 'mlo', 'mesh_fwding', 'repeater', 'eml_disable']) {
+    for (const k of ['disabled', 'hidden', 'isolate', 'wds', 'mlo', 'mesh_fwding', 'repeater', 'eml_disable',
+                     'ieee80211r', 'ft_over_ds', 'ieee80211k', 'bss_transition']) {
         if (k in write) {
             const n = normalizeUciFlag(write[k]);
             if (n === null) return { error: 'Invalid boolean for ' + k };
@@ -673,6 +692,36 @@ function normalizeIfaceWrite(write) {
         }
     }
     return {};
+}
+
+// Validate 802.11w PMF and 802.11r/k/v roaming fields shared by iface/mld writes.
+function validateRoamingWrite(write, enc, errors) {
+    if ('ieee80211w' in write) {
+        const pmf = String(write.ieee80211w);
+        if (!/^[012]$/.test(pmf)) {
+            errors.push('PMF must be 0, 1 or 2');
+        } else if (PMF_REQUIRED_ENC.has(enc) && pmf !== '2') {
+            errors.push('WPA3 requires PMF (ieee80211w=2)');
+        } else if (PMF_MIXED_ENC.has(enc) && pmf === '0') {
+            errors.push('WPA3 mixed mode requires PMF enabled');
+        } else if (!PMF_ALLOWED_ENC.has(enc) && pmf !== '0') {
+            errors.push('PMF requires WPA2 or WPA3 encryption');
+        } else {
+            write.ieee80211w = pmf;
+        }
+    }
+    if ('mobility_domain' in write) {
+        if (write.mobility_domain === null || write.mobility_domain === '') {
+            write.mobility_domain = null;
+        } else {
+            const md = String(write.mobility_domain).trim();
+            if (!/^[0-9a-fA-F]{4}$/.test(md)) errors.push('Mobility domain must be 4 hex digits');
+            else write.mobility_domain = md.toLowerCase();
+        }
+    }
+    if ('ieee80211r' in write && uciBool(write.ieee80211r) && !FT_ENC.has(enc)) {
+        errors.push('802.11r requires WPA2 or WPA3 encryption');
+    }
 }
 
 async function iface_set(sid, params) {
@@ -749,11 +798,16 @@ async function iface_set(sid, params) {
     if ('mlo' in write)
         warnings.push('MLD MAC will change; connected clients will be disconnected');
 
+    validateRoamingWrite(write, enc, errors);
+
     if (errors.length) return { ok: false, errors, warnings };
 
     // Silent fix: WPA3 requires ieee80211w=2; 6 GHz SAE requires sae_pwe=2 (H2E)
     if (enc && WPA3_ENC.has(enc) && !('ieee80211w' in write))
         write.ieee80211w = '2';
+    if (enc && !PMF_ALLOWED_ENC.has(enc) && !('ieee80211w' in write) &&
+        curSec.ieee80211w !== undefined && String(curSec.ieee80211w) !== '0')
+        write.ieee80211w = '0';
     if (enc && enc.indexOf('sae') === 0 && has6G && !('sae_pwe' in write))
         write.sae_pwe = '2';
 
@@ -851,6 +905,7 @@ async function iface_add(radio_id, mode, params) {
     const enc = write.encryption;
     if (has6G && enc && !ENC_6G_OK.has(enc))
         errors.push('6 GHz interface requires sae or owe encryption');
+    validateRoamingWrite(write, enc || '', errors);
     if (errors.length) return { ok: false, sid: null, errors };
 
     // WPA3 requires ieee80211w=2; 6 GHz SAE requires sae_pwe=2 (H2E)
@@ -1071,6 +1126,12 @@ async function mld_get_all() {
             network:            sec.network            || null,
             ip_address,
             isolate:            uciBool(sec.isolate),
+            ieee80211w:         sec.ieee80211w !== undefined ? String(sec.ieee80211w) : null,
+            ieee80211r:         uciBool(sec.ieee80211r),
+            mobility_domain:    sec.mobility_domain || null,
+            ft_over_ds:         sec.ft_over_ds !== undefined ? uciBool(sec.ft_over_ds) : null,
+            ieee80211k:         uciBool(sec.ieee80211k),
+            bss_transition:     uciBool(sec.bss_transition),
             mld_addr:           statData['mld_addr[0]'] || sec.mld_addr || null,
             mld_allowed_links:  sec.mld_allowed_phy_bitmap !== undefined ? uciInt(sec.mld_allowed_phy_bitmap) :
                                 sec.mld_allowed_links      !== undefined ? uciInt(sec.mld_allowed_links)      : null,
@@ -1130,9 +1191,11 @@ async function mld_set(sid, params) {
     // 6G enc restriction applies to AP only (beacon); STA connects to whatever the AP offers
     const wCfgRes = await system.uci_read('wireless');
     const wCfg = wCfgRes.ok ? (wCfgRes.data.wireless || {}) : {};
+    const curSec = wCfg[sid] || {};
     const has6G = radios.some(rid => inferRadioBand(wCfg[rid], rid) === '6g');
     if (!isSta && has6G && enc && !ENC_6G_OK.has(enc))
         errors.push('MLD with 6 GHz link requires sae or owe encryption');
+    validateRoamingWrite(write, enc || '', errors);
 
     if (!isSta) {
         const effSsid = ('ssid' in write) ? write.ssid : mld.ssid;
@@ -1146,6 +1209,9 @@ async function mld_set(sid, params) {
     // Silent fix: WPA3 requires ieee80211w=2; 6G SAE requires sae_pwe=2 (H2E)
     if (enc && WPA3_ENC.has(enc) && !('ieee80211w' in write))
         write.ieee80211w = '2';
+    if (enc && !PMF_ALLOWED_ENC.has(enc) && !('ieee80211w' in write) &&
+        curSec.ieee80211w !== undefined && String(curSec.ieee80211w) !== '0')
+        write.ieee80211w = '0';
     if (enc && enc.indexOf('sae') === 0 && has6G && !('sae_pwe' in write))
         write.sae_pwe = '2';
 
@@ -1202,6 +1268,7 @@ async function mld_add(radio_ids, params) {
     if (has6G && enc && !ENC_6G_OK.has(enc)) {
         errors.push('MLD with 6 GHz link requires sae or owe encryption');
     }
+    validateRoamingWrite(write, enc || '', errors);
     if (errors.length) return { ok: false, sid: null, errors };
 
     if (enc && WPA3_ENC.has(enc) && !('ieee80211w' in write))
@@ -2316,6 +2383,75 @@ async function update_reinstall(currentVersion, allowDowngrade) {
     return system.system_update_reinstall(currentVersion, allowDowngrade);
 }
 
+// One-click guest network: validates input and delegates UCI provisioning to system.guest_setup.
+async function guest_create(radio_id, params) {
+    const errors = [], warnings = [];
+    if (typeof radio_id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(radio_id))
+        return { ok: false, sid: null, errors: ['Invalid radio id'], warnings };
+    if (!params || typeof params !== 'object')
+        return { ok: false, sid: null, errors: ['Invalid parameters'], warnings };
+
+    const ssid = typeof params.ssid === 'string' ? params.ssid : '';
+    const key = typeof params.key === 'string' ? params.key : '';
+    const encryption = params.encryption || 'psk2';
+    const se = validateSsid(ssid, 'Guest SSID'); if (se) errors.push(se);
+    const ee = validateEncryptionValue(encryption); if (ee) errors.push(ee);
+    if (!GUEST_ENC.has(encryption))
+        errors.push('Guest network requires WPA2 or WPA3 encryption');
+    const ke = validateKey(encryption, key); if (ke) errors.push(ke);
+
+    const wCfgRes = await system.uci_read('wireless');
+    if (!wCfgRes.ok) return { ok: false, sid: null, errors: ['uci_read failed'], warnings };
+    const wCfg = wCfgRes.data.wireless || {};
+    if (!wCfg[radio_id] || wCfg[radio_id]['.type'] !== 'wifi-device')
+        errors.push('Radio not found: ' + radio_id);
+    const has6G = wCfg[radio_id] ? inferRadioBand(wCfg[radio_id], radio_id) === '6g' : false;
+    if (has6G && encryption !== 'none' && !ENC_6G_OK.has(encryption))
+        errors.push('6 GHz guest network requires sae or owe encryption');
+    if (!errors.length) {
+        const dup = await findDuplicateSsid(ssid, null, 'ap');
+        if (dup) errors.push('SSID "' + ssid + '" already exists');
+    }
+    if (errors.length) return { ok: false, sid: null, errors, warnings };
+
+    const write = {
+        device: radio_id,
+        mode: 'ap',
+        network: 'guest',
+        isolate: '1',
+        ssid,
+        encryption,
+        key
+    };
+    if (WPA3_ENC.has(encryption)) write.ieee80211w = '2';
+    if (encryption.indexOf('sae') === 0 && has6G) write.sae_pwe = '2';
+    if (has6G) {
+        write.mbo = '1';
+        write.assocresp_elements = 'dd07000ce700000000';
+    }
+
+    const res = await system.guest_setup(radio_id, write);
+    if (!res.ok) {
+        const map = {
+            guest_exists: 'Guest network already exists',
+            guest_no_subnet: 'No free 192.168.x.0/24 subnet available',
+            guest_no_wan: 'WAN firewall zone not found',
+            busy: 'Another configuration change is in progress',
+            exec_failed: 'Failed to create guest network'
+        };
+        const err = res.error && map[res.error] ? map[res.error] : (res.error || 'guest_create_failed');
+        return { ok: false, sid: null, errors: [err], warnings };
+    }
+    return {
+        ok: true,
+        sid: res.section,
+        ipaddr: res.ipaddr,
+        subnet: res.subnet,
+        errors: [],
+        warnings
+    };
+}
+
 // --- MODULE EXPORT ---
 
 const Wireless = {
@@ -2336,6 +2472,8 @@ const Wireless = {
     // relayd
     relayd_setup, relayd_remove, relayd_get, fw_wan_add_network, repeater_fw_remove,
     uci_configure_network_iface,
+    // guest network
+    guest_create,
     // passthrough
     iface_stats:      system.iface_stats,
     wireless_backup:  system.wireless_backup,

@@ -271,6 +271,34 @@ async function wizard_repeater(uplink_radio_id, ap_radio_id, uplink_params, ap_p
         restartRequired: 'wifi', errors: [], warnings: (staRes.warnings || []).concat(apRes.warnings || []) };
 }
 
+// Wizard: One-click guest network.
+// Creates isolated AP, bridge/interface, DHCP server, firewall zone and WAN forwarding.
+// Returns { ok, sid, ipaddr, subnet, restartRequired, errors, warnings }.
+async function wizard_guest(radio_id, params) {
+    const p = Object.assign({}, params || {});
+    delete p.radio_id;
+
+    const mldsRes = await wireless.mld_get_all();
+    const mlds = (mldsRes && mldsRes.ok !== false) ? (Array.isArray(mldsRes) ? mldsRes : (mldsRes.data || [])) : [];
+    const isMloRadio = mlds.some(function(m) {
+        return m.mode === 'ap' && Array.isArray(m.radios) && m.radios.indexOf(radio_id) !== -1;
+    });
+
+    const res = await wireless.guest_create(radio_id, p);
+    if (!res.ok)
+        return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [], warnings: res.warnings || [] };
+
+    return {
+        ok: true,
+        sid: res.sid,
+        ipaddr: res.ipaddr,
+        subnet: res.subnet,
+        restartRequired: isMloRadio ? 'reboot' : 'wifi',
+        errors: [],
+        warnings: res.warnings || []
+    };
+}
+
 // Wizard: Country / Regulatory change.
 // Sets country on all 3 radios then restarts wifi. Does NOT touch sku_idx —
 // that is managed exclusively by system_set_txpower_mode.
@@ -334,7 +362,7 @@ const Wizard = {
     load_all, load_diag, load_channels, scan,
     clear_logs,
     start_apply, poll_apply,
-    wizard_ap, wizard_mlo, wizard_sta, wizard_iface, wizard_relayd, wizard_repeater, wizard_country,
+    wizard_ap, wizard_mlo, wizard_guest, wizard_sta, wizard_iface, wizard_relayd, wizard_repeater, wizard_country,
     load_steerd, steerd_start, steerd_stop, steerd_set_mode
 };
 

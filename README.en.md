@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Network Management**, **Radio Management**, **Diagnostics** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Network Management tab.
 
-Current version: **1.3.0-r1**.
+Current version: **1.4.0-r1**.
 
 ## Installation
 
@@ -66,9 +66,11 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Lists every wireless interface (AP, MLO AP, Station / MLO STA, WDS, relayd, Repeater) with SSID, band, state and client count; each row has a quick enable / disable button to temporarily turn a wireless network off or back on without deleting it.
 - Expanding an interface shows connection details, IP address, signal history, per-link (WiFi 7) status, TX/RX rates and noise floor, with quick Edit and Remove actions.
 - Editing an access point lets you choose the WiFi mode (Legacy, N, AC, AX, BE); changing the mode adapts the channel width list and shows or hides the relevant options.
+- Advanced security and roaming settings (access point and MLO access point): PMF (802.11w) selection with encryption-aware requirements, plus hostapd-capability-gated 802.11r fast roaming, Mobility Domain, FT over DS, 802.11k RRM and 802.11v BSS transition; 802.11r is only available with WPA2 / WPA3 encryption, and the status is shown in the detail view.
 - The connected **Clients** section is shown directly below the network list (the former Clients tab has been merged here); expand a client for per-link details, Neg-TTLM and disconnect.
 - Wizard-based creation (the Access point wizard lets you choose the WiFi mode — Legacy, N, AC, AX or BE — and adapts the channel and channel width lists, showing or hiding them as appropriate):
   - **Access point**: radio, SSID, password, encryption, mode, channel / channel width, network, client isolation, hidden SSID, WDS and max clients.
+  - **Guest network**: one-click isolated guest AP that automatically provisions a dedicated bridge (`br-guest`), interface (`guest`), DHCP pool (auto-selecting a free `192.168.x.0/24` subnet) and an internet-only firewall zone; it detects conflicts, validates the WAN zone and rolls back partial changes on failure.
   - **MLO access point (WiFi 7)**: multi-band link selection, automatic WPA3, per-link channel and width, disable EML.
   - **Station**: legacy or MLO uplink, nearby network scan, IP mode, BSSID lock, encryption and WDS.
   - **WDS / Bridge**: WDS 4-address mode or relayd ARP proxy.
@@ -98,7 +100,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Radio statistics (including actual / configured TX power per radio) and recent throughput sparklines.
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
 - Wireless config backup / restore (download a `.txt` config, upload to restore and reload WiFi automatically).
-- LuCI update card: shows the installed full version (`1.3.0-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
+- LuCI update card: shows the installed full version (`1.4.0-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
 
 ### Running Logs
 

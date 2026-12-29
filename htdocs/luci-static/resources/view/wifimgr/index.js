@@ -433,6 +433,95 @@ function encOptionsFor(rid, role, current, opts) {
     return out;
 }
 
+// ── ADVANCED SECURITY & ROAMING HELPERS ───────────────────────────────────────
+
+var FE_PMF_REQUIRED = { 'sae': 1, 'owe': 1, 'sae-ext': 1 };
+var FE_PMF_MIXED    = { 'sae-mixed': 1, 'sae-ext-mixed': 1, 'sae-compat': 1 };
+var FE_PMF_ALLOWED  = {
+    'sae': 1, 'owe': 1, 'sae-ext': 1,
+    'sae-mixed': 1, 'sae-ext-mixed': 1, 'sae-compat': 1,
+    'psk2': 1, 'psk-mixed': 1, 'wpa2': 1, 'wpa-mixed': 1
+};
+var FE_FT_ENC = {
+    'psk2': 1, 'psk-mixed': 1, 'sae': 1, 'sae-mixed': 1,
+    'sae-ext': 1, 'sae-ext-mixed': 1, 'sae-compat': 1,
+    'wpa2': 1, 'wpa-mixed': 1
+};
+var FE_GUEST_ENC = {
+    'psk2': 1, 'psk-mixed': 1, 'sae': 1, 'sae-mixed': 1,
+    'sae-ext': 1, 'sae-ext-mixed': 1, 'sae-compat': 1
+};
+
+function fePmfDefault(enc) {
+    if (FE_PMF_REQUIRED[enc] || FE_PMF_MIXED[enc]) return '2';
+    return '0';
+}
+
+function fePmfInfo(enc) {
+    if (FE_PMF_REQUIRED[enc])
+        return { visible: true, def: '2', opts: [['2', 'Required (WPA3)']] };
+    if (FE_PMF_MIXED[enc])
+        return { visible: true, def: '2', opts: [['1', 'Optional'], ['2', 'Required']] };
+    if (FE_PMF_ALLOWED[enc])
+        return { visible: true, def: '0', opts: [['0', 'Disabled'], ['1', 'Optional'], ['2', 'Required']] };
+    return { visible: false, def: '0', opts: [['0', 'Disabled']] };
+}
+
+function fePmfLabel(v, enc) {
+    var val = (v !== null && v !== undefined && v !== '') ? String(v) : fePmfDefault(enc);
+    return val === '2' ? 'Required' : val === '1' ? 'Optional' : 'Disabled';
+}
+
+function feHostapdRoaming() {
+    return {
+        r: secFeature('hostapd', '11r', true) || secFeature('hostapd', 'eap', true),
+        k: secFeature('hostapd', 'eap', true),
+        v: secFeature('hostapd', '11v', true)
+    };
+}
+
+function feGuestEncOptionsFor(rid, current) {
+    var all = encOptionsFor(rid, 'ap', null);
+    var out = all.filter(function(o) { return !!FE_GUEST_ENC[o[0]]; });
+    if (current && FE_GUEST_ENC[current] && !out.some(function(o) { return o[0] === current; }))
+        out.push([current, ENC_LABEL[current] || current]);
+    return out;
+}
+
+function feGuestEncDefault(rid) {
+    return radioBandKey(rid) === '6g' ? 'sae' : 'psk2';
+}
+
+function generateGuestPassword() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    var out = '';
+    try {
+        var arr = new Uint32Array(12);
+        (window.crypto || window.msCrypto).getRandomValues(arr);
+        for (var i = 0; i < 12; i++) out += chars[arr[i] % chars.length];
+    } catch (e) {
+        for (var j = 0; j < 12; j++) out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+}
+
+function roamingDetailItems(iface, enc) {
+    var items = [];
+    var advanced = !!(iface.ieee80211r || iface.ieee80211k || iface.bss_transition);
+    if (FE_PMF_ALLOWED[enc])
+        items.push(['PMF (802.11w)', fePmfLabel(iface.ieee80211w, enc)]);
+    if (advanced || iface.ieee80211r) {
+        items.push(['802.11r fast roaming', iface.ieee80211r ? 'Yes' : 'No']);
+        if (iface.ieee80211r) {
+            items.push(['Mobility domain', iface.mobility_domain || 'Auto']);
+            items.push(['FT over DS', iface.ft_over_ds === false ? 'No' : 'Yes']);
+        }
+        items.push(['802.11k RRM', iface.ieee80211k ? 'Yes' : 'No']);
+        items.push(['802.11v BSS transition', iface.bss_transition ? 'Yes' : 'No']);
+    }
+    return items;
+}
+
 // ── DOM HELPERS ───────────────────────────────────────────────────────────────
 
 function node(tag, attrs) {
@@ -1086,6 +1175,38 @@ function collapsible(key, headerEl, bodyFn, defaultOpen) {
     return wrap;
 }
 
+// Collapsible whose body stays in the DOM (built once) and is only toggled.
+// Needed for form sections whose hidden controls must still be collected on save.
+function collapsibleStatic(key, headerEl, bodyEl, defaultOpen) {
+    var open = colGet(key, defaultOpen);
+    var chevron = chevronEl(open ? 'is-open' : '');
+    bodyEl.style.display = open ? '' : 'none';
+    if (bodyEl.style.marginTop === '' || !bodyEl.style.marginTop) bodyEl.style.marginTop = '10px';
+    var hdr = node('div', {
+        'class': 'wm-collapsible-hdr',
+        role: 'button',
+        tabindex: '0',
+        'aria-expanded': open ? 'true' : 'false',
+        style: 'display:flex;align-items:center;cursor:pointer;user-select:none'
+    },
+        typeof headerEl === 'string' ? sp(headerEl, 'color:var(--wm-text);font-weight:bold;font-size:13px') : headerEl,
+        chevron);
+    function toggle() {
+        open = !open; colSet(key, open);
+        hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
+        chevron.classList.toggle('is-open', open);
+        bodyEl.style.display = open ? '' : 'none';
+    }
+    hdr.onclick = toggle;
+    hdr.onkeydown = function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+        }
+    };
+    return node('div', {}, hdr, bodyEl);
+}
+
 function checkbox(checked) {
     var el = node('input', { type: 'checkbox' });
     if (checked) el.setAttribute('checked', 'checked');
@@ -1577,6 +1698,92 @@ function wizardAP(onDone) {
         });
 
         if (_apAllBlocked) {
+            goBtn.disabled = true;
+            body.insertBefore(node('div', { style: 'color:var(--wm-danger);font-size:12px;margin-bottom:10px;padding:8px;background:var(--wm-danger-soft);border-radius:4px;border-left:3px solid var(--wm-danger)' },
+                'All radios are at capacity — each MLO radio already has a network. Remove an existing network first.'), body.firstChild);
+        }
+        body.appendChild(node('div', { style: 'margin-top:12px' }, goBtn));
+        body.appendChild(applyDiv);
+    });
+}
+
+function wizardGuest(onDone) {
+    openModal('Create Guest Network', function(body, close, setCloseable) {
+        var ssidIn   = inputField('Guest', 'Guest SSID');
+        var passIn   = inputField(generateGuestPassword(), 'Password', 'password');
+        var radioSel = selectEl(radioOptions(), radioForBandKey('5g'));
+        var applyDiv = node('div', {});
+        var errDiv   = node('div', {});
+
+        // Same MBSSID capacity guard as the AP wizard: an MLO radio with an
+        // existing legacy AP cannot take another BSS via wifi reload.
+        var _allBlocked = false;
+        var _capBlocked = {};
+        (function() {
+            var mloApRadios = new Set();
+            (_data.mlds || []).filter(function(m) { return m.mode === 'ap'; }).forEach(function(m) {
+                (m.radios || []).forEach(function(r) { mloApRadios.add(r); });
+            });
+            Array.from(radioSel.options).forEach(function(opt) {
+                if (!mloApRadios.has(opt.value)) return;
+                var existingAps = (_data.ifaces || []).filter(function(i) {
+                    return !i.mlo && i.mode === 'ap' && Array.isArray(i.device) && i.device.indexOf(opt.value) !== -1;
+                }).length;
+                if (existingAps >= 1) {
+                    opt.disabled = true;
+                    opt.text += ' — at limit';
+                    _capBlocked[opt.value] = true;
+                }
+            });
+            var firstFree = Array.from(radioSel.options).find(function(o) { return !o.disabled; });
+            if (firstFree) radioSel.value = firstFree.value; else _allBlocked = true;
+        })();
+
+        var encSel = selectEl(feGuestEncOptionsFor(radioSel.value, null), feGuestEncDefault(radioSel.value));
+        function refreshGuestEnc() {
+            var cur = encSel.value;
+            var opts = feGuestEncOptionsFor(radioSel.value, null);
+            var def = feGuestEncDefault(radioSel.value);
+            var next = opts.some(function(o) { return o[0] === cur; }) ? cur
+                     : (opts.some(function(o) { return o[0] === def; }) ? def
+                     : (opts.length ? opts[0][0] : ''));
+            applySelectOptions(encSel, opts, next);
+        }
+        radioSel.onchange = refreshGuestEnc;
+
+        body.appendChild(node('div', {
+            style: 'color:var(--wm-text);font-size:12px;margin-bottom:12px;padding:8px;' +
+                   'background:var(--wm-accent-soft);border-radius:4px;border-left:3px solid var(--wm-accent);line-height:1.45'
+        }, 'Creates an isolated guest AP with its own bridge (br-guest), interface (guest), DHCP server (192.168.x.0/24 auto-selected), and firewall zone allowed to reach the Internet only. LAN access is blocked.'));
+        body.appendChild(formRow('Guest SSID', ssidIn));
+        body.appendChild(formRow('Password', pwdWrap(passIn)));
+        body.appendChild(sp('A random 12-character password was generated. You can edit it.',
+            'display:block;color:var(--wm-muted);font-size:11px;margin:-4px 0 8px'));
+        body.appendChild(formRow('Security', encSel));
+        body.appendChild(formRow('Radio', radioSel));
+        body.appendChild(errDiv);
+
+        var goBtn = btn('Create Guest Network', null, function() {
+            if (_allBlocked) return;
+            feSetErr(errDiv, '');
+            var ssid = ssidIn.value;
+            var rid = radioSel.value;
+            if (radioSel.options[radioSel.selectedIndex] && radioSel.options[radioSel.selectedIndex].disabled) {
+                errDiv.appendChild(inlineErr('Selected radio is at capacity — choose a different radio or remove an existing network first.')); return;
+            }
+            var enc = encSel.value;
+            var errs = [];
+            var e;
+            if ((e = feValidateSsid(ssid, 'Guest SSID'))) errs.push(e);
+            if (!FE_GUEST_ENC[enc]) errs.push('Guest network requires WPA2 or WPA3 encryption');
+            if ((e = feValidateKey(enc, passIn.value))) errs.push(e);
+            if (errs.length) { feSetErr(errDiv, errs.join('; ')); return; }
+            applyFlow(applyDiv, function() {
+                return wizard.wizard_guest(rid, { ssid: ssid, key: passIn.value, encryption: enc });
+            }, function() { close(); if (onDone) onDone(); }, setCloseable);
+        });
+
+        if (_allBlocked) {
             goBtn.disabled = true;
             body.insertBefore(node('div', { style: 'color:var(--wm-danger);font-size:12px;margin-bottom:10px;padding:8px;background:var(--wm-danger-soft);border-radius:4px;border-left:3px solid var(--wm-danger)' },
                 'All radios are at capacity — each MLO radio already has a network. Remove an existing network first.'), body.firstChild);
@@ -2646,6 +2853,7 @@ function renderNetworks(data) {
     }
     [
         ['Access point',       function() { wizardAP(_onApplied); }],
+        ['Guest network',      function() { wizardGuest(_onApplied); }],
         ['Access point (MLO)', function() { wizardMLO(_onApplied); }],
         ['Station',            function() { wizardStation(_onApplied); }],
         ['WDS / Bridge',       function() { wizardWDS(_onApplied); }],
@@ -2812,7 +3020,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             return prom.then(function(r) { return Object.assign({ restartRequired: 'reboot' }, r); });
         }, _onApplied);
     }, 'wm-icon-btn-danger wm-net-delete');
-    var rowActions = node('div', { 'class': 'wm-net-actions' }, toggleBtn, editBtn, removeBtn);
+    var rowActions = node('div', { 'class': 'wm-net-actions' }, editBtn, toggleBtn, removeBtn);
     row.appendChild(rowActions);
 
     var chevron = chevronEl(expanded ? 'is-open' : '');
@@ -2970,6 +3178,8 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 ['EML disabled',   iface.eml_disable ? 'Yes' : 'No'],
                 ['Country',        country],
             ];
+            if (iface.mode !== 'sta')
+                cfgItems = cfgItems.concat(roamingDetailItems(iface, enc));
             b.appendChild(kvGrid(cfgItems));
 
             // Per-link table — columns differ for STA vs AP
@@ -3031,6 +3241,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 ['Width',    radio ? (radio.htmode || '—') : '—'],
                 ['TX power', radio && radio.txpower_actual != null ? radio.txpower_actual + ' dBm' : '—'],
             ];
+            apItems = apItems.concat(roamingDetailItems(iface, enc));
             b.appendChild(kvGrid(apItems));
 
         } else if (iface.mode === 'mesh') {
@@ -3216,6 +3427,67 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             b.appendChild(apHtRow);
         }
 
+        // Advanced security & roaming (AP and MLD AP only)
+        var roaming = null;
+        var isApLike = (is_mld && iface.mode !== 'sta') || (!is_mld && iface.mode === 'ap');
+        if (isApLike) {
+            var caps = feHostapdRoaming();
+            var pInfo = fePmfInfo(enc);
+            var pmfSel = selectEl(pInfo.opts, (iface.ieee80211w !== null && iface.ieee80211w !== undefined)
+                ? String(iface.ieee80211w) : pInfo.def);
+            if (!pInfo.opts.some(function(o) { return o[0] === pmfSel.value; }))
+                pmfSel.value = pInfo.def;
+            var pmfRow = formRow('PMF (802.11w)', pmfSel);
+            var ftCb = checkbox(!!iface.ieee80211r);
+            var mdIn = inputField(iface.mobility_domain || '', '4 hex digits (optional)');
+            mdIn.maxLength = 4;
+            var ftDsCb = checkbox(iface.ft_over_ds !== false);
+            var ftRow = formRow('802.11r fast roaming', ftCb);
+            var mdRow = formRow('Mobility domain', mdIn);
+            var ftDsRow = formRow('FT over DS', ftDsCb);
+            var kCb = checkbox(!!iface.ieee80211k);
+            var kRow = formRow('802.11k RRM', kCb);
+            var vCb = checkbox(!!iface.bss_transition);
+            var vRow = formRow('802.11v BSS transition', vCb);
+
+            function syncRoamingUI() {
+                var curEnc = ctrls.encryption ? ctrls.encryption.value : enc;
+                var info = fePmfInfo(curEnc);
+                pmfRow.style.display = info.visible ? '' : 'none';
+                if (info.visible) {
+                    var prev = pmfSel.value;
+                    var next = info.opts.some(function(o) { return o[0] === prev; }) ? prev : info.def;
+                    applySelectOptions(pmfSel, info.opts, next);
+                }
+                var ftOk = caps.r && !!FE_FT_ENC[curEnc];
+                ftRow.style.display = ftOk ? '' : 'none';
+                if (!ftOk) ftCb.checked = false;
+                var showDeps = ftOk && ftCb.checked;
+                mdRow.style.display = showDeps ? '' : 'none';
+                ftDsRow.style.display = showDeps ? '' : 'none';
+            }
+            ftCb.onchange = syncRoamingUI;
+            syncRoamingUI();
+
+            var advBody = node('div', {});
+            advBody.appendChild(pmfRow);
+            if (caps.r) { advBody.appendChild(ftRow); advBody.appendChild(mdRow); advBody.appendChild(ftDsRow); }
+            if (caps.k) advBody.appendChild(kRow);
+            if (caps.v) advBody.appendChild(vRow);
+            var advOpen = !!(iface.ieee80211r || iface.ieee80211k || iface.bss_transition ||
+                (iface.ieee80211w && FE_PMF_ALLOWED[enc] && String(iface.ieee80211w) !== '0'));
+            b.appendChild(collapsibleStatic('wifi_adv_' + sid, 'Advanced security & roaming', advBody, advOpen));
+            roaming = { pmfSel: pmfSel, pmfRow: pmfRow, ftRow: ftRow, ftCb: ftCb, mdIn: mdIn, ftDsCb: ftDsCb,
+                        kCb: kCb, vCb: vCb, caps: caps, sync: syncRoamingUI };
+            if (ctrls.encryption) {
+                var prevEncChange = ctrls.encryption.onchange;
+                ctrls.encryption.onchange = function() {
+                    if (prevEncChange) prevEncChange();
+                    syncRoamingUI();
+                };
+            }
+        }
+
         var saveBtn = btn('Save', null, function() {
             var p = {};
             defs.forEach(function(d) {
@@ -3226,6 +3498,22 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 else if (d.type === 'network')  p[d.key] = ctrl._getValue ? ctrl._getValue() : '';
                 else                            p[d.key] = ctrl.value;
             });
+            if (roaming) {
+                if (roaming.pmfRow.style.display !== 'none')
+                    p.ieee80211w = roaming.pmfSel.value;
+                if (roaming.caps.r) {
+                    if (roaming.ftRow.style.display !== 'none' && roaming.ftCb.checked) {
+                        p.ieee80211r = '1';
+                        p.mobility_domain = roaming.mdIn.value.trim();
+                        p.ft_over_ds = roaming.ftDsCb.checked ? '1' : '0';
+                    } else {
+                        p.ieee80211r = '0';
+                        p.mobility_domain = '';
+                    }
+                }
+                if (roaming.caps.k) p.ieee80211k = roaming.kCb.checked ? '1' : '0';
+                if (roaming.caps.v) p.bss_transition = roaming.vCb.checked ? '1' : '0';
+            }
             var errs = [];
             var e;
             defs.forEach(function(d) {
@@ -3246,6 +3534,11 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                     if ((e = feValidateNetworkName(p[d.key]))) errs.push(e);
                 }
             });
+            if (roaming && roaming.caps.r && roaming.ftRow.style.display !== 'none' && roaming.ftCb.checked) {
+                var mdv = roaming.mdIn.value.trim();
+                if (mdv && !/^[0-9a-fA-F]{4}$/.test(mdv))
+                    errs.push('Mobility domain must be 4 hex digits');
+            }
             var effSsid = p.mesh_id !== undefined ? p.mesh_id : (p.ssid !== undefined ? p.ssid : ssid);
             if (iface.mode !== 'sta' && effSsid && !errs.length) {
                 var dup = (_data.ifaces || []).some(function(i) {
@@ -4669,7 +4962,7 @@ function renderLogs(diag) {
     } else {
         var logText = diag.logs != null ? String(diag.logs) : '';
         var tail = logText.split('\n').slice(-100).join('\n');
-        var dlBtn = btnSecondary('Download logs', function() {
+        var dlBtn = btn('Download logs', null, function() {
             var blob = new Blob([logText], { type: 'text/plain' });
             var url = URL.createObjectURL(blob);
             var a = document.createElement('a');
@@ -4681,7 +4974,7 @@ function renderLogs(diag) {
         dlBtn.style.cssText = 'font-size:11px;padding:2px 10px';
         var logStatus = sp('', 'font-size:11px;color:var(--wm-muted);margin-left:6px');
         var logPre = node('pre', { style: 'color:var(--wm-muted);font-size:11px;max-height:280px;overflow-y:auto;margin:6px 0 0;white-space:pre-wrap' }, tail);
-        var clearBtn = btnSecondary('Clear logs', function() {
+        var clearBtn = btnDanger('Clear logs', function() {
             if (clearBtn.disabled) return;
             clearBtn.disabled = true;
             clearBtn.style.opacity = '0.6';

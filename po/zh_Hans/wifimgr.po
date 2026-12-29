@@ -1996,3 +1996,102 @@ msgstr "主机名"
 
 msgid "Traffic (down / up)"
 msgstr "流量（下载 / 上传）"
+
+msgid "Required (WPA3)"
+msgstr "必须（WPA3）"
+
+msgid "Optional"
+msgstr "可选"
+
+msgid "Required"
+msgstr "必须"
+
+msgid "4 hex digits (optional)"
+msgstr "4 位十六进制（可选）"
+
+msgid "PMF (802.11w)"
+msgstr "PMF（802.11w）"
+
+msgid "802.11r fast roaming"
+msgstr "802.11r 快速漫游"
+
+msgid "Mobility domain"
+msgstr "移动域"
+
+msgid "FT over DS"
+msgstr "FT over DS"
+
+msgid "802.11k RRM"
+msgstr "802.11k RRM"
+
+msgid "802.11v BSS transition"
+msgstr "802.11v BSS 转换"
+
+msgid "Advanced security & roaming"
+msgstr "高级安全与漫游"
+
+msgid "Mobility domain must be 4 hex digits"
+msgstr "移动域必须为 4 位十六进制数"
+
+msgid "Create Guest Network"
+msgstr "创建访客网络"
+
+msgid "Guest SSID"
+msgstr "访客 SSID"
+
+msgid "Guest network"
+msgstr "访客网络"
+
+msgid "Guest network requires WPA2 or WPA3 encryption"
+msgstr "访客网络需要使用 WPA2 或 WPA3 加密"
+
+msgid "Guest network already exists"
+msgstr "访客网络已存在"
+
+msgid "No free 192.168.x.0/24 subnet available"
+msgstr "没有可用的 192.168.x.0/24 网段"
+
+msgid "WAN firewall zone not found"
+msgstr "未找到 WAN 防火墙区域"
+
+msgid "Another configuration change is in progress"
+msgstr "另一个配置更改正在进行中"
+
+msgid "Failed to create guest network"
+msgstr "创建访客网络失败"
+
+msgid "Creates an isolated guest AP with its own bridge (br-guest), interface (guest), DHCP server (192.168.x.0/24 auto-selected), and firewall zone allowed to reach the Internet only. LAN access is blocked."
+msgstr "自动创建隔离的访客 AP，并生成独立的网桥（br-guest）、网络接口（guest）、DHCP 服务器（自动选择 192.168.x.0/24 网段）以及仅允许访问互联网的防火墙区域；局域网访问将被阻止。"
+
+msgid "A random 12-character password was generated. You can edit it."
+msgstr "已随机生成 12 位密码，您可以自行修改。"
+
+msgid "PMF must be 0, 1 or 2"
+msgstr "PMF 必须为 0、1 或 2"
+
+msgid "WPA3 requires PMF (ieee80211w=2)"
+msgstr "WPA3 要求启用 PMF（ieee80211w=2）"
+
+msgid "WPA3 mixed mode requires PMF enabled"
+msgstr "WPA3 混合模式要求启用 PMF"
+
+msgid "PMF requires WPA2 or WPA3 encryption"
+msgstr "PMF 需要 WPA2 或 WPA3 加密"
+
+msgid "802.11r requires WPA2 or WPA3 encryption"
+msgstr "802.11r 需要 WPA2 或 WPA3 加密"
+
+msgid "6 GHz guest network requires sae or owe encryption"
+msgstr "6 GHz 访客网络需要 sae 或 owe 加密"
+
+msgid "Monitor interfaces capture raw 802.11 frames and do not broadcast an SSID."
+msgstr "监听接口用于捕获原始 802.11 帧，且不广播 SSID。"
+
+msgid "Add Monitor Interface"
+msgstr "添加监听接口"
+
+msgid "Add Ad-hoc Network"
+msgstr "添加 Ad-hoc 网络"
+
+msgid "Add Mesh Point"
+msgstr "添加 Mesh 点"
