@@ -2614,3 +2614,48 @@ msgstr "已保存 — 请重新加载 LuCI 以更新菜单。"
 
 msgid "Could not save setting"
 msgstr "无法保存设置"
+
+msgid "Fast BSS Transition over the Distribution System: exchanges 802.11r roaming frames through the network backbone instead of over the air; usually keep enabled."
+msgstr "通过分布式系统（DS）进行 802.11r 快速 BSS 转换：漫游帧经网络骨干传输而非空口，通常保持启用。"
+
+msgid "Radio Resource Measurement: the AP provides neighbor reports to help clients find a better AP for roaming."
+msgstr "无线资源测量：由 AP 提供邻居报告，帮助客户端在漫游时选择更合适的 AP。"
+
+msgid "BSS Transition Management: allows the AP to suggest or steer clients toward a better AP during roaming."
+msgstr "BSS 转换管理：允许 AP 在漫游时建议或引导客户端切换到更合适的 AP。"
+
+msgid "Enable background radar detection: hardware monitors DFS radar signals in the background; requires hardware support."
+msgstr "启用后台雷达检测：由硬件在后台监测 DFS 雷达信号；需要硬件支持。"
+
+msgid "Skip scanning for nearby wireless networks at startup; speeds up startup but is best used with a fixed channel."
+msgstr "跳过启动时对周围无线网络的扫描，可加快启动速度；建议在固定信道时使用。"
+
+msgid "6 GHz LPI (Low Power Indoor) mode: apply transmit power limits based on power spectral density (PSD)."
+msgstr "6 GHz LPI（低功率室内）模式：按功率谱密度（PSD）限制配置发射功率。"
+
+msgid "6 GHz LPI mode: enhance beacon frame transmit power or coverage where supported by the hardware."
+msgstr "6 GHz LPI 模式：在硬件支持的情况下增强信标帧的发射功率或覆盖范围。"
+
+msgid "Hardware regulatory SKU / power table index used in 6 GHz LPI mode (0–255)."
+msgstr "6 GHz LPI 模式下使用的硬件法规 SKU / 功率表索引（0–255）。"
+
+msgid "Enable HE Target Wake Time responder so the AP can schedule client wake times and reduce power consumption."
+msgstr "启用 HE 目标唤醒时间（TWT）响应器：允许 AP 安排客户端唤醒时间，降低终端功耗。"
+
+msgid "Enable 802.11ax Spatial Reuse (BSS coloring) to improve channel efficiency in dense wireless environments."
+msgstr "启用 802.11ax 空间复用（BSS 着色），提升密集无线环境下的信道利用率。"
+
+msgid "Enable explicit transmit beamforming to improve signal strength and throughput for compatible clients."
+msgstr "启用显式发射波束成形（TxBF），提升兼容客户端的信号强度与吞吐量。"
+
+msgid "Enable 802.11r Fast BSS Transition (FT) for faster roaming between APs; requires WPA2/WPA3 and client support."
+msgstr "启用 802.11r 快速 BSS 转换（FT），加快在 AP 之间漫游；需要 WPA2/WPA3 及客户端支持。"
+
+msgid "Do not broadcast the SSID in beacon frames; clients must manually specify the network name."
+msgstr "不在信标帧中广播 SSID，客户端需要手动输入网络名称才能连接。"
+
+msgid "Blocks direct traffic between clients connected to this network; useful for guest networks."
+msgstr "阻止连接到此网络的客户端之间直接通信，适合访客网络使用。"
+
+msgid "Enable 4-address WDS bridging so this AP can bridge frames with another WDS-capable AP; both ends must enable WDS."
+msgstr "启用 4 地址 WDS 桥接，使该 AP 能与另一台支持 WDS 的 AP 桥接转发；两端都需启用 WDS。"

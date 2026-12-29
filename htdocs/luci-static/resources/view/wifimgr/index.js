@@ -1195,6 +1195,12 @@ function formRow(lbl_text, inp) {
     return el;
 }
 
+function formRowWithHint(lbl_text, inp, hint_text) {
+    return node('div', {},
+        formRow(lbl_text, inp),
+        sp(hint_text, 'display:block;color:var(--wm-muted);font-size:11px;line-height:1.5;margin:-4px 0 6px'));
+}
+
 function inlineErr(msg) { return node('div', { 'class': 'wm-error-text', style: 'margin-top:5px' }, msg); }
 
 function successBadge(msg) {
@@ -3395,7 +3401,8 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 { label: 'Password',         key: 'key',        type: 'password', val: iface.key || '', short: true },
                 { label: 'Security',         key: 'encryption', type: 'select',   opts: mldOpts, val: enc },
                 { label: 'Network',          key: 'network',    type: 'network',  val: iface.network || 'lan' },
-                { label: 'Client isolation', key: 'isolate',    type: 'checkbox', val: iface.isolate },
+                { label: 'Client isolation', key: 'isolate',    type: 'checkbox', val: iface.isolate,
+                  hint: 'Blocks direct traffic between clients connected to this network; useful for guest networks.' },
             ];
         } else if (iface.mode === 'ap') {
             var apRadio = rids.length ? (data.radios || []).find(function(r) { return r.id === rids[0]; }) : null;
@@ -3432,9 +3439,12 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 { label: 'Security',         key: 'encryption',type: 'select',   opts: encOptionsFor(apBand, 'ap', enc), val: enc },
                 { label: 'Network',          key: 'network',   type: 'network',  val: iface.network || 'lan' },
                 { label: 'Max stations',     key: 'maxassoc',  type: 'number',   val: iface.maxassoc != null ? String(iface.maxassoc) : '', placeholder: 'unlimited', short: true },
-                { label: 'Hidden SSID',      key: 'hidden',    type: 'checkbox', val: iface.hidden },
-                { label: 'Client isolation', key: 'isolate',   type: 'checkbox', val: iface.isolate },
-                { label: 'WDS bridge',       key: 'wds',       type: 'checkbox', val: iface.wds },
+                { label: 'Hidden SSID',      key: 'hidden',    type: 'checkbox', val: iface.hidden,
+                  hint: 'Do not broadcast the SSID in beacon frames; clients must manually specify the network name.' },
+                { label: 'Client isolation', key: 'isolate',   type: 'checkbox', val: iface.isolate,
+                  hint: 'Blocks direct traffic between clients connected to this network; useful for guest networks.' },
+                { label: 'WDS bridge',       key: 'wds',       type: 'checkbox', val: iface.wds,
+                  hint: 'Enable 4-address WDS bridging so this AP can bridge frames with another WDS-capable AP; both ends must enable WDS.' },
             ];
         } else if (iface.mode === 'mesh') {
             var meshRadioId = rids.length ? rids[0] : radioForBandKey('5g');
@@ -3481,7 +3491,8 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 b.appendChild(formRow(d.label, pwdWrap(ctrl, !!d.short)));
             } else {
                 if (d.short && ctrl.classList) ctrl.classList.add('wm-input-short');
-                b.appendChild(formRow(d.label, ctrl));
+                if (d.hint) b.appendChild(formRowWithHint(d.label, ctrl, d.hint));
+                else b.appendChild(formRow(d.label, ctrl));
             }
         });
 
@@ -3512,13 +3523,17 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             mdIn.maxLength = 4;
             mdIn.classList.add('wm-input-short');
             var ftDsCb = checkbox(iface.ft_over_ds !== false);
-            var ftRow = formRow('802.11r fast roaming', ftCb);
+            var ftRow = formRowWithHint('802.11r fast roaming', ftCb,
+                'Enable 802.11r Fast BSS Transition (FT) for faster roaming between APs; requires WPA2/WPA3 and client support.');
             var mdRow = formRow('Mobility domain', mdIn);
-            var ftDsRow = formRow('FT over DS', ftDsCb);
+            var ftDsRow = formRowWithHint('FT over DS', ftDsCb,
+                'Fast BSS Transition over the Distribution System: exchanges 802.11r roaming frames through the network backbone instead of over the air; usually keep enabled.');
             var kCb = checkbox(!!iface.ieee80211k);
-            var kRow = formRow('802.11k RRM', kCb);
+            var kRow = formRowWithHint('802.11k RRM', kCb,
+                'Radio Resource Measurement: the AP provides neighbor reports to help clients find a better AP for roaming.');
             var vCb = checkbox(!!iface.bss_transition);
-            var vRow = formRow('802.11v BSS transition', vCb);
+            var vRow = formRowWithHint('802.11v BSS transition', vCb,
+                'BSS Transition Management: allows the AP to suggest or steer clients toward a better AP during roaming.');
             var dtimIn = inputField(iface.dtim_period != null ? String(iface.dtim_period) : '', '2');
             dtimIn.classList.add('wm-input-short');
 
@@ -4533,18 +4548,26 @@ function renderRadios(data) {
             txRow.classList.add('txpower-manual-row');
             txRow.style.display = (!showTxMode || r.txpower_mode === 'manual' || txModeSel.value === 'manual') ? '' : 'none';
             b.appendChild(txRow);
-            b.appendChild(formRow('Background radar', bgIn));
-            b.appendChild(formRow('No scan', nsIn));
-            if (lpiPsdIn)  b.appendChild(formRow('LPI PSD', lpiPsdIn));
-            if (lpiEnhIn)  b.appendChild(formRow('LPI beacon enhance', lpiEnhIn));
-            if (lpiSkuIn)  b.appendChild(formRow('LPI SKU index', lpiSkuIn));
-            b.appendChild(formRow('TWT responder', twtIn));
+            b.appendChild(formRowWithHint('Background radar', bgIn,
+                'Enable background radar detection: hardware monitors DFS radar signals in the background; requires hardware support.'));
+            b.appendChild(formRowWithHint('No scan', nsIn,
+                'Skip scanning for nearby wireless networks at startup; speeds up startup but is best used with a fixed channel.'));
+            if (lpiPsdIn)  b.appendChild(formRowWithHint('LPI PSD', lpiPsdIn,
+                '6 GHz LPI (Low Power Indoor) mode: apply transmit power limits based on power spectral density (PSD).'));
+            if (lpiEnhIn)  b.appendChild(formRowWithHint('LPI beacon enhance', lpiEnhIn,
+                '6 GHz LPI mode: enhance beacon frame transmit power or coverage where supported by the hardware.'));
+            if (lpiSkuIn)  b.appendChild(formRowWithHint('LPI SKU index', lpiSkuIn,
+                'Hardware regulatory SKU / power table index used in 6 GHz LPI mode (0–255).'));
+            b.appendChild(formRowWithHint('TWT responder', twtIn,
+                'Enable HE Target Wake Time responder so the AP can schedule client wake times and reduce power consumption.'));
             if (legIn) {
                 b.appendChild(formRow('Legacy rates (b/g)', legIn));
                 b.appendChild(sp('Enable only if you have 802.11b/g devices — reduces 2.4GHz performance for all clients.', 'color:var(--wm-muted);font-size:11px;display:block;margin:-4px 0 4px'));
             }
-            if (srIn) b.appendChild(formRow('Spatial reuse', srIn));
-            if (txbfIn) b.appendChild(formRow('Explicit TxBF', txbfIn));
+            if (srIn) b.appendChild(formRowWithHint('Spatial reuse', srIn,
+                'Enable 802.11ax Spatial Reuse (BSS coloring) to improve channel efficiency in dense wireless environments.'));
+            if (txbfIn) b.appendChild(formRowWithHint('Explicit TxBF', txbfIn,
+                'Enable explicit transmit beamforming to improve signal strength and throughput for compatible clients.'));
             if (ppModeIn) {
                 b.appendChild(formRow('Preamble Puncturing', ppModeIn));
                 b.appendChild(ppBitmapWrap);
