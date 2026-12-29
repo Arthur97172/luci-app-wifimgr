@@ -1423,6 +1423,185 @@ async function iwinfo_scan(radio_id) {
     return ok(Array.isArray(results) ? results : []);
 }
 
+function iwScanWidthFromText(text) {
+    const t = String(text || '');
+    if (/320/.test(t)) return 320;
+    if (/160/.test(t)) return 160;
+    if (/80/.test(t)) return 80;
+    if (/40/.test(t)) return 40;
+    if (/20/.test(t)) return 20;
+    return null;
+}
+
+function iwScanChannelFromFreq(freq) {
+    const f = Number(freq);
+    if (!isFinite(f) || f <= 0) return null;
+    if (f === 2484) return 14;
+    if (f < 3000) return Math.round((f - 2407) / 5);
+    if (f < 5925) return Math.round((f - 5000) / 5);
+    if (f === 5935) return 2;
+    return Math.round((f - 5950) / 5);
+}
+
+// Parse `iw dev <if> scan freq ...` text output into the subset of fields
+// channel diagnostics consumes (BSS identity, signal and HT/VHT/HE widths).
+function parseIwScan(raw) {
+    const out = [];
+    let cur = null;
+    let section = '';
+
+    function finish() {
+        if (!cur) return;
+        if (!cur.ssid && cur._meshid) cur.ssid = cur._meshid;
+        if (cur._meshid) cur.mode = 'Mesh Point';
+        delete cur._meshid;
+        if (cur.mhz != null && cur.channel == null)
+            cur.channel = iwScanChannelFromFreq(cur.mhz);
+        if (cur.signal != null) cur.signal = Math.round(cur.signal);
+        if (cur.ht_operation && cur.ht_operation.channel_width == null) {
+            const off = cur.ht_operation.secondary_channel_offset;
+            cur.ht_operation.channel_width = (off === 'above' || off === 'below') ? 2040 : 20;
+        }
+        // Some 6 GHz EHT 320 MHz beacons (e.g. MT7996 mesh peers) ship an EHT
+        // Operation element whose optional Info field iw reports as invalid;
+        // recover the 320 MHz width from the HE 160 MHz + EHT BW320 caps.
+        if (cur.mhz != null && cur.mhz >= 5925 && cur.eht_operation &&
+            cur.eht_operation.channel_width == null && cur._eht_max_bw320 &&
+            cur.he_operation && Number(cur.he_operation.channel_width) === 160)
+            cur.eht_operation.channel_width = 320;
+        delete cur._eht_max_bw320;
+        for (const k of ['ht_operation', 'vht_operation', 'he_operation', 'eht_operation']) {
+            if (cur[k] && cur[k].channel_width == null) delete cur[k];
+        }
+        out.push(cur);
+        cur = null;
+        section = '';
+    }
+
+    for (const rawLine of String(raw || '').split('\n')) {
+        const line = rawLine.replace(/\r$/, '');
+        let m;
+        if ((m = line.match(/^BSS\s+([0-9a-fA-F:]+)\(on\s+[^)]*\)/))) {
+            finish();
+            cur = { ssid: null, bssid: m[1], mode: null, signal: null, mhz: null, channel: null };
+            continue;
+        }
+        if (!cur) continue;
+        if (/EHT-MCS Map \(BW = 320\)/.test(line))
+            cur._eht_max_bw320 = true;
+        if ((m = line.match(/^\tfreq:\s*([\d.]+)/))) {
+            cur.mhz = Math.round(parseFloat(m[1]));
+            section = '';
+            continue;
+        }
+        if ((m = line.match(/^\tsignal:\s*(-?[\d.]+)\s*dBm/))) {
+            cur.signal = Math.round(parseFloat(m[1]));
+            continue;
+        }
+        if ((m = line.match(/^\tcapability:\s*(.*)$/))) {
+            if (/\bIBSS\b/.test(m[1])) cur.mode = 'Ad-Hoc';
+            else if (/\bESS\b/.test(m[1])) cur.mode = 'Master';
+            section = '';
+            continue;
+        }
+        if ((m = line.match(/^\tSSID:\s?(.*)$/))) {
+            cur.ssid = m[1].trim() || null;
+            section = '';
+            continue;
+        }
+        if ((m = line.match(/^\tMESH ID:\s?(.*)$/))) {
+            cur._meshid = m[1].trim() || null;
+            cur.mode = 'Mesh Point';
+            section = '';
+            continue;
+        }
+        if (/^\tHT operation:/i.test(line)) {
+            cur.ht_operation = { primary_channel: null, secondary_channel_offset: null, channel_width: null };
+            section = 'ht';
+            continue;
+        }
+        if (/^\tVHT operation:/i.test(line)) {
+            cur.vht_operation = { channel_width: null, center_freq_1: null, center_freq_2: null };
+            section = 'vht';
+            continue;
+        }
+        if (/^\tHE Operation:/i.test(line)) {
+            cur.he_operation = {};
+            section = 'he';
+            continue;
+        }
+        if (/^\tEHT Operation:/i.test(line)) {
+            cur.eht_operation = { channel_width: null, center_freq_1: null, center_freq_2: null };
+            section = 'eht';
+            continue;
+        }
+        if (/^\t[A-Za-z0-9]/.test(line)) {
+            section = '';
+            continue;
+        }
+        if (section === 'ht') {
+            if ((m = line.match(/primary channel:\s*(\d+)/)))
+                cur.ht_operation.primary_channel = parseInt(m[1], 10);
+            else if ((m = line.match(/secondary channel offset:\s*(.+?)\s*$/)))
+                cur.ht_operation.secondary_channel_offset = m[1];
+            else if ((m = line.match(/STA channel width:\s*(.+?)\s*$/))) {
+                if (/20/.test(m[1])) cur.ht_operation.channel_width = 20;
+                else if (/any|40/.test(m[1])) cur.ht_operation.channel_width = 2040;
+            }
+        } else if (section === 'vht') {
+            if ((m = line.match(/channel width:\s*(\d+)/))) {
+                const code = parseInt(m[1], 10);
+                let w = null;
+                if (code === 0) {
+                    const off = cur.ht_operation && cur.ht_operation.secondary_channel_offset;
+                    w = (off === 'above' || off === 'below') ? 40 : 20;
+                } else if (code === 1) w = 80;
+                else if (code === 2) w = 160;
+                else if (code === 3) w = 80;
+                if (w != null) cur.vht_operation.channel_width = w;
+            } else if ((m = line.match(/center freq segment 1:\s*(\d+)/)))
+                cur.vht_operation.center_freq_1 = parseInt(m[1], 10);
+            else if ((m = line.match(/center freq segment 2:\s*(\d+)/)))
+                cur.vht_operation.center_freq_2 = parseInt(m[1], 10);
+        } else if (section === 'he') {
+            if ((m = line.match(/Primary Channel:\s*(\d+)/)))
+                cur.he_operation.primary_channel = parseInt(m[1], 10);
+            else if ((m = line.match(/Channel Width:\s*(.+?)\s*$/))) {
+                const w = iwScanWidthFromText(m[1]);
+                if (w != null) cur.he_operation.channel_width = w;
+            } else if ((m = line.match(/Center Frequency Segment 0:\s*(\d+)/)))
+                cur.he_operation.center_freq_1 = parseInt(m[1], 10);
+            else if ((m = line.match(/Center Frequency Segment 1:\s*(\d+)/)))
+                cur.he_operation.center_freq_2 = parseInt(m[1], 10);
+        } else if (section === 'eht') {
+            if ((m = line.match(/Channel Width:\s*(.+?)\s*$/))) {
+                const w = iwScanWidthFromText(m[1]);
+                if (w != null) cur.eht_operation.channel_width = w;
+            } else if ((m = line.match(/Center Frequency Segment 0:\s*(\d+)/)))
+                cur.eht_operation.center_freq_1 = parseInt(m[1], 10);
+            else if ((m = line.match(/Center Frequency Segment 1:\s*(\d+)/)))
+                cur.eht_operation.center_freq_2 = parseInt(m[1], 10);
+        }
+    }
+    finish();
+    return out;
+}
+
+// Fast targeted scan: mac80211 only scans the requested primary-channel
+// frequencies instead of every supported channel on the PHY.
+async function iw_scan_freqs(ifname, freqs) {
+    try {
+        const list = (freqs || []).map(f => parseInt(f, 10)).filter(f => isFinite(f) && f > 0);
+        if (!ifname || !list.length) return mkErr('invalid_args');
+        const args = ['dev', ifname, 'scan', 'freq'].concat(list.map(String));
+        const res = await fs.exec('/usr/sbin/iw', args);
+        if (res.code !== 0) return mkErr('exec_failed');
+        return ok(parseIwScan(res.stdout || ''));
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
 async function iw_phy_info(radio_id) {
     try {
         const phy = await phy_for_radio(radio_id);
@@ -2480,6 +2659,7 @@ const System = {
     iw_station_dump,
     iw_link,
     iwinfo_scan,
+    iw_scan_freqs,
     iw_phy_info,
     iw_channels,
     iw_reg,

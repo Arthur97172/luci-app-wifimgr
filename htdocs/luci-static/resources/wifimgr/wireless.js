@@ -2513,11 +2513,12 @@ function isValidDfsChannel(freq, channel) {
 }
 
 async function channel_diagnostics_get() {
-    const [radiosRes, devRes, surveyRes, dfsRes] = await Promise.all([
+    const [radiosRes, devRes, surveyRes, dfsRes, hwRes] = await Promise.all([
         radio_get_all(),
         system.iw_dev(),
         system.iw_survey_channels(),
-        system.sysfs_dfs_status()
+        system.sysfs_dfs_status(),
+        system.sysfs_wifi_hardware()
     ]);
     if (!radiosRes.ok) return l2err('radio_get_all failed');
 
@@ -2556,14 +2557,7 @@ async function channel_diagnostics_get() {
     }
 
     const activeRadios = (radiosRes.data || []).filter(r => r && r.up);
-    const scanCache = {};
-    function getScan(rid, phy) {
-        const key = phy || rid;
-        if (!scanCache[key]) scanCache[key] = system.iwinfo_scan(rid).catch(() => ({ ok: false, data: [] }));
-        return scanCache[key];
-    }
-
-    const results = await Promise.all(activeRadios.map(async r => {
+    const radioCtx = activeRadios.map(r => {
         let iwIf = null;
         const candidates = [r.primary_ifname].concat(r.ifnames || []);
         for (const n of candidates) {
@@ -2593,6 +2587,113 @@ async function channel_diagnostics_get() {
         const ownRange = (ownCenter != null && ownWidth)
             ? { start: ownCenter - ownWidth / 2, end: ownCenter + ownWidth / 2 } : null;
 
+        return {
+            r, iwIf, ownFreq, ownChannel, ownWidth, ownCenter, band, ownRange,
+            scanKey: r.phy || r.id
+        };
+    });
+
+    // MT7996 shares one PHY across all bands; a full all-band scan on the 5 GHz
+    // interface includes slow passive DFS dwell (~17 s). Scan only the primary
+    // channels that can co-channel/overlap each active radio, one band at a
+    // time on that band's own interface. Other drivers (e.g. ath12k) keep the
+    // existing fast iwinfo scan path.
+    const drivers = (hwRes && hwRes.ok && Array.isArray(hwRes.data))
+        ? hwRes.data.map(h => String(h && h.driver || '')).join(' ') : '';
+    const useTargetedScan = /mt799/i.test(drivers);
+    const scanGroups = {};
+    if (useTargetedScan) {
+        for (const ctx of radioCtx) {
+            const key = ctx.scanKey;
+            if (!scanGroups[key])
+                scanGroups[key] = { rid: ctx.r.id, radios: [], bands: {} };
+            const g = scanGroups[key];
+            g.radios.push(ctx);
+            const band = ctx.band || bandKeyFromFreq(ctx.ownFreq);
+            if (!band) continue;
+            if (!g.bands[band])
+                g.bands[band] = { radios: [], ifname: null };
+            const plan = g.bands[band];
+            plan.radios.push(ctx);
+            if (!plan.ifname) {
+                const names = [ctx.r.primary_ifname].concat(ctx.r.ifnames || []);
+                for (const n of names) {
+                    if (n && iwIfaces[n]) { plan.ifname = n; break; }
+                }
+            }
+        }
+    }
+
+    await Promise.all(Object.values(scanGroups).map(async g => {
+        let failed = false;
+        const entries = [];
+        let supported = [];
+        try {
+            const chRes = await system.iw_channels(g.radios[0].r.id);
+            supported = chRes && chRes.ok
+                ? parseIwChannels(chRes.data.raw || '')
+                    .filter(c => c.dfs_state !== 'disabled')
+                    .map(c => c.freq)
+                : [];
+            if (!supported.length) failed = true;
+        } catch (_) { failed = true; }
+        for (const band of failed ? [] : Object.keys(g.bands)) {
+            const plan = g.bands[band];
+            try {
+                const freqs = new Set();
+                for (const ctx of plan.radios) {
+                    if (ctx.ownFreq == null) continue;
+                    const width = ctx.ownWidth || 20;
+                    const center = ctx.ownCenter != null ? ctx.ownCenter : ctx.ownFreq;
+                    const maxBw = Math.max(
+                        band === '2g' ? 40 : band === '5g' ? 160 : 320, width);
+                    // Include primary channels of any co/overlapping BSS, including
+                    // wide BSS whose primary sub-channel sits at the band edge.
+                    const margin = maxBw - 10;
+                    const lo = center - width / 2 - margin;
+                    const hi = center + width / 2 + margin;
+                    for (const f of supported) {
+                        if (f > lo && f < hi && bandKeyFromFreq(f) === band)
+                            freqs.add(f);
+                    }
+                    if (supported.indexOf(ctx.ownFreq) >= 0) freqs.add(ctx.ownFreq);
+                }
+                const list = Array.from(freqs).sort((a, b) => a - b);
+                if (!plan.ifname || !list.length) { failed = true; break; }
+                const res = await system.iw_scan_freqs(plan.ifname, list)
+                    .catch(() => ({ ok: false }));
+                if (!res || !res.ok) { failed = true; break; }
+                if (Array.isArray(res.data)) entries.push(...res.data);
+            } catch (_) { failed = true; break; }
+        }
+        if (failed) {
+            g.scan = await system.iwinfo_scan(g.rid)
+                .catch(() => ({ ok: false, data: [] }));
+        } else {
+            const seen = new Set();
+            const merged = [];
+            for (const b of entries) {
+                if (!b || !b.bssid) continue;
+                const k = String(b.bssid).toLowerCase();
+                if (seen.has(k)) continue;
+                seen.add(k);
+                merged.push(b);
+            }
+            g.scan = { ok: true, data: merged };
+        }
+    }));
+
+    const scanCache = {};
+    for (const [key, g] of Object.entries(scanGroups))
+        scanCache[key] = Promise.resolve(g.scan || { ok: false, data: [] });
+    function getScan(rid, phy) {
+        const key = phy || rid;
+        if (!scanCache[key]) scanCache[key] = system.iwinfo_scan(rid).catch(() => ({ ok: false, data: [] }));
+        return scanCache[key];
+    }
+
+    const results = await Promise.all(radioCtx.map(async ctx => {
+        const { r, iwIf, ownFreq, ownChannel, ownWidth, ownCenter, band, ownRange } = ctx;
         const scanRes = await getScan(r.id, r.phy);
         const scanList = (scanRes && scanRes.ok && Array.isArray(scanRes.data)) ? scanRes.data : [];
         const interfering = [];
