@@ -6,7 +6,7 @@
 
 插件入口位于 **网络 → WiFi管家**（`admin/network/wifimgr`），包含「网络管理」「射频管理」「网络诊断」「运行日志」四个标签页；已连接客户端显示在「网络管理」页下方的「Clients」区域。
 
-当前版本：**1.7.0-r1**。
+![WiFi Manager](screenshot.png)
 
 ## 安装
 
