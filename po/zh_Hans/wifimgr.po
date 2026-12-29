@@ -2095,3 +2095,54 @@ msgstr "添加 Ad-hoc 网络"
 
 msgid "Add Mesh Point"
 msgstr "添加 Mesh 点"
+
+msgid "Default"
+msgstr "默认"
+
+msgid "Normal"
+msgstr "正常"
+
+msgid "High"
+msgstr "高"
+
+msgid "Very High"
+msgstr "非常高"
+
+msgid "off"
+msgstr "关闭"
+
+msgid "Beacon interval"
+msgstr "信标间隔"
+
+msgid "DTIM period"
+msgstr "DTIM 周期"
+
+msgid "RTS/CTS threshold"
+msgstr "RTS/CTS 阈值"
+
+msgid "Fragmentation threshold"
+msgstr "分片阈值"
+
+msgid "Cell density"
+msgstr "覆盖密度"
+
+msgid "Delivery Traffic Indication Message interval (1–255, default 2)."
+msgstr "传递流量指示消息间隔（1–255，默认 2）。"
+
+msgid "Leave blank to use defaults (Beacon 100 ms; RTS and fragmentation off)."
+msgstr "留空以使用默认值（信标 100 毫秒；RTS 与分片关闭）。"
+
+msgid "DTIM period must be between 1 and 255"
+msgstr "DTIM 周期必须在 1 到 255 之间"
+
+msgid "Beacon interval must be between 15 and 65535"
+msgstr "信标间隔必须在 15 到 65535 之间"
+
+msgid "RTS threshold must be between 0 and 2347"
+msgstr "RTS 阈值必须在 0 到 2347 之间"
+
+msgid "Fragmentation threshold must be between 256 and 2346"
+msgstr "分片阈值必须在 256 到 2346 之间"
+
+msgid "Cell density must be 0, 1, 2 or 3"
+msgstr "覆盖密度必须为 0、1、2 或 3"

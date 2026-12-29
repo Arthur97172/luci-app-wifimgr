@@ -2095,3 +2095,54 @@ msgstr ""
 
 msgid "Add Mesh Point"
 msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Normal"
+msgstr ""
+
+msgid "High"
+msgstr ""
+
+msgid "Very High"
+msgstr ""
+
+msgid "off"
+msgstr ""
+
+msgid "Beacon interval"
+msgstr ""
+
+msgid "DTIM period"
+msgstr ""
+
+msgid "RTS/CTS threshold"
+msgstr ""
+
+msgid "Fragmentation threshold"
+msgstr ""
+
+msgid "Cell density"
+msgstr ""
+
+msgid "Delivery Traffic Indication Message interval (1–255, default 2)."
+msgstr ""
+
+msgid "Leave blank to use defaults (Beacon 100 ms; RTS and fragmentation off)."
+msgstr ""
+
+msgid "DTIM period must be between 1 and 255"
+msgstr ""
+
+msgid "Beacon interval must be between 15 and 65535"
+msgstr ""
+
+msgid "RTS threshold must be between 0 and 2347"
+msgstr ""
+
+msgid "Fragmentation threshold must be between 256 and 2346"
+msgstr ""
+
+msgid "Cell density must be 0, 1, 2 or 3"
+msgstr ""

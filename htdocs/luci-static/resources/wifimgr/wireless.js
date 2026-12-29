@@ -194,7 +194,8 @@ const KEY_REQUIRED_ENC = new Set([
 const RADIO_FIELDS = new Set([
     'channel', 'htmode', 'disabled', 'country', 'txpower', 'sku_idx', 'noscan',
     'background_radar', 'lpi_psd', 'lpi_bcn_enhance', 'lpi_sku_idx',
-    'he_twt_responder', 'legacy_rates', 'sr_enable', 'etxbfen', 'pp_mode', 'pp_bitmap'
+    'he_twt_responder', 'legacy_rates', 'sr_enable', 'etxbfen', 'pp_mode', 'pp_bitmap',
+    'beacon_int', 'rts', 'frag', 'cell_density'
 ]);
 const FLAG_FIELDS = new Set([
     'disabled', 'noscan', 'background_radar', 'lpi_psd', 'lpi_bcn_enhance',
@@ -403,6 +404,10 @@ async function radio_get_all() {
             etxbfen:          sec.etxbfen          !== undefined ? uciBool(sec.etxbfen)          : null,
             pp_mode:          sec.pp_mode          !== undefined ? uciInt(sec.pp_mode)           : 0,
             pp_bitmap:        sec.pp_bitmap        !== undefined ? uciInt(sec.pp_bitmap)          : 0,
+            beacon_int:       sec.beacon_int       !== undefined ? uciInt(sec.beacon_int)        : null,
+            rts:              sec.rts              !== undefined ? uciInt(sec.rts)               : null,
+            frag:             sec.frag             !== undefined ? uciInt(sec.frag)              : null,
+            cell_density:     sec.cell_density     !== undefined ? uciInt(sec.cell_density)      : null,
             up:               ubusData[id] ? ubusData[id].up === true : false,
             primary_ifname:   legacyIf || null,
             ifnames:          radioIfnames,
@@ -455,6 +460,25 @@ async function radio_set(id, params) {
             if (!/^[A-Z0-9]{2}$/.test(String(v || '')))
                 return { ok: false, restartRequired: 'none', errors: ['Invalid country code'], warnings };
             write[k] = String(v);
+        } else if (k === 'beacon_int' || k === 'rts' || k === 'frag' || k === 'cell_density') {
+            if (v === null || v === undefined || v === '') {
+                write[k] = null;
+            } else {
+                const raw = String(v).trim();
+                if (!/^[0-9]+$/.test(raw))
+                    return { ok: false, restartRequired: 'none', errors: ['Invalid value for ' + k], warnings };
+                const n = parseInt(raw, 10);
+                const min = k === 'frag' ? 256 : k === 'beacon_int' ? 15 : 0;
+                const max = k === 'beacon_int' ? 65535 : k === 'rts' ? 2347 : k === 'frag' ? 2346 : 3;
+                if (n < min || n > max) {
+                    const msg = k === 'beacon_int' ? 'Beacon interval must be between 15 and 65535'
+                        : k === 'rts' ? 'RTS threshold must be between 0 and 2347'
+                        : k === 'frag' ? 'Fragmentation threshold must be between 256 and 2346'
+                        : 'Cell density must be 0, 1, 2 or 3';
+                    return { ok: false, restartRequired: 'none', errors: [msg], warnings };
+                }
+                write[k] = String(n);
+            }
         } else if (k === 'txpower' || k === 'sku_idx' || k === 'lpi_sku_idx' || k === 'pp_mode' || k === 'pp_bitmap') {
             if (v === null || v === undefined || v === '') {
                 if (k === 'pp_mode' || k === 'pp_bitmap') write[k] = '0';
@@ -655,6 +679,7 @@ async function iface_get_all() {
             ft_over_ds:  sec.ft_over_ds !== undefined ? uciBool(sec.ft_over_ds) : null,
             ieee80211k:  uciBool(sec.ieee80211k),
             bss_transition: uciBool(sec.bss_transition),
+            dtim_period: sec.dtim_period !== undefined ? uciInt(sec.dtim_period) : null,
             status
         });
     }
@@ -721,6 +746,20 @@ function validateRoamingWrite(write, enc, errors) {
     }
     if ('ieee80211r' in write && uciBool(write.ieee80211r) && !FT_ENC.has(enc)) {
         errors.push('802.11r requires WPA2 or WPA3 encryption');
+    }
+}
+
+// Validate per-interface DTIM period (hostapd BSS option).
+function validateDtimWrite(write, errors) {
+    if ('dtim_period' in write) {
+        if (write.dtim_period === null || write.dtim_period === '') {
+            write.dtim_period = null;
+        } else {
+            const raw = String(write.dtim_period).trim();
+            if (!/^[0-9]+$/.test(raw) || parseInt(raw, 10) < 1 || parseInt(raw, 10) > 255)
+                errors.push('DTIM period must be between 1 and 255');
+            else write.dtim_period = String(parseInt(raw, 10));
+        }
     }
 }
 
@@ -798,6 +837,7 @@ async function iface_set(sid, params) {
     if ('mlo' in write)
         warnings.push('MLD MAC will change; connected clients will be disconnected');
 
+    validateDtimWrite(write, errors);
     validateRoamingWrite(write, enc, errors);
 
     if (errors.length) return { ok: false, errors, warnings };
@@ -905,6 +945,7 @@ async function iface_add(radio_id, mode, params) {
     const enc = write.encryption;
     if (has6G && enc && !ENC_6G_OK.has(enc))
         errors.push('6 GHz interface requires sae or owe encryption');
+    validateDtimWrite(write, errors);
     validateRoamingWrite(write, enc || '', errors);
     if (errors.length) return { ok: false, sid: null, errors };
 
@@ -1132,6 +1173,7 @@ async function mld_get_all() {
             ft_over_ds:         sec.ft_over_ds !== undefined ? uciBool(sec.ft_over_ds) : null,
             ieee80211k:         uciBool(sec.ieee80211k),
             bss_transition:     uciBool(sec.bss_transition),
+            dtim_period:        sec.dtim_period !== undefined ? uciInt(sec.dtim_period) : null,
             mld_addr:           statData['mld_addr[0]'] || sec.mld_addr || null,
             mld_allowed_links:  sec.mld_allowed_phy_bitmap !== undefined ? uciInt(sec.mld_allowed_phy_bitmap) :
                                 sec.mld_allowed_links      !== undefined ? uciInt(sec.mld_allowed_links)      : null,
@@ -1195,6 +1237,7 @@ async function mld_set(sid, params) {
     const has6G = radios.some(rid => inferRadioBand(wCfg[rid], rid) === '6g');
     if (!isSta && has6G && enc && !ENC_6G_OK.has(enc))
         errors.push('MLD with 6 GHz link requires sae or owe encryption');
+    validateDtimWrite(write, errors);
     validateRoamingWrite(write, enc || '', errors);
 
     if (!isSta) {
@@ -1268,6 +1311,7 @@ async function mld_add(radio_ids, params) {
     if (has6G && enc && !ENC_6G_OK.has(enc)) {
         errors.push('MLD with 6 GHz link requires sae or owe encryption');
     }
+    validateDtimWrite(write, errors);
     validateRoamingWrite(write, enc || '', errors);
     if (errors.length) return { ok: false, sid: null, errors };
 

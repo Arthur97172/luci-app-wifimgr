@@ -519,6 +519,8 @@ function roamingDetailItems(iface, enc) {
         items.push(['802.11k RRM', iface.ieee80211k ? 'Yes' : 'No']);
         items.push(['802.11v BSS transition', iface.bss_transition ? 'Yes' : 'No']);
     }
+    if (iface.dtim_period !== null && iface.dtim_period !== undefined)
+        items.push(['DTIM period', String(iface.dtim_period)]);
     return items;
 }
 
@@ -1569,6 +1571,8 @@ function wizardAP(onDone) {
         var hidIn    = checkbox(false);
         var wdsCbAP  = checkbox(false);
         var maxIn    = inputField('', 'unlimited');
+        var dtimIn   = inputField('', '2');
+        dtimIn.classList.add('wm-input-short');
         var modeTouched = false;
 
         var dfsNote = node('div', { style: 'color:var(--wm-warn);font-size:11px;margin-top:3px;display:none' },
@@ -1628,6 +1632,7 @@ function wizardAP(onDone) {
         advBody.appendChild(formRow('Hidden SSID', hidIn));
         advBody.appendChild(formRow('WDS bridge', wdsCbAP));
         advBody.appendChild(formRow('Max clients', maxIn));
+        advBody.appendChild(formRow('DTIM period', dtimIn));
         body.appendChild(collapsible('wiz_ap_adv', 'Advanced parameters', function() { return advBody; }, false));
 
         var goBtn = btn('Add Network', null, function() {
@@ -1649,6 +1654,9 @@ function wizardAP(onDone) {
             var maxRaw = maxIn.value.trim();
             if (maxRaw && (!/^[0-9]+$/.test(maxRaw) || parseInt(maxRaw, 10) < 1 || parseInt(maxRaw, 10) > 1024))
                 errs.push('Max stations must be a number between 1 and 1024');
+            var dtimRaw = dtimIn.value.trim();
+            if (dtimRaw && (!/^[0-9]+$/.test(dtimRaw) || parseInt(dtimRaw, 10) < 1 || parseInt(dtimRaw, 10) > 255))
+                errs.push('DTIM period must be between 1 and 255');
             if (errs.length) { feSetErr(errDiv, errs.join('; ')); return; }
 
             var p = { ssid: ssid, encryption: enc };
@@ -1657,6 +1665,7 @@ function wizardAP(onDone) {
             if (hidIn.checked)   p.hidden  = '1';
             if (wdsCbAP.checked) p.wds     = '1';
             if (maxRaw) p.maxassoc = maxRaw;
+            if (dtimRaw) p.dtim_period = dtimRaw;
             p.network = netName;
 
             applyFlow(applyDiv, function() {
@@ -3449,6 +3458,8 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             var kRow = formRow('802.11k RRM', kCb);
             var vCb = checkbox(!!iface.bss_transition);
             var vRow = formRow('802.11v BSS transition', vCb);
+            var dtimIn = inputField(iface.dtim_period != null ? String(iface.dtim_period) : '', '2');
+            dtimIn.classList.add('wm-input-short');
 
             function syncRoamingUI() {
                 var curEnc = ctrls.encryption ? ctrls.encryption.value : enc;
@@ -3477,8 +3488,13 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             var advOpen = !!(iface.ieee80211r || iface.ieee80211k || iface.bss_transition ||
                 (iface.ieee80211w && FE_PMF_ALLOWED[enc] && String(iface.ieee80211w) !== '0'));
             b.appendChild(collapsibleStatic('wifi_adv_' + sid, 'Advanced security & roaming', advBody, advOpen));
+            var paramBody = node('div', {});
+            paramBody.appendChild(formRow('DTIM period', dtimIn));
+            paramBody.appendChild(sp('Delivery Traffic Indication Message interval (1–255, default 2).',
+                'display:block;color:var(--wm-muted);font-size:11px;margin:-4px 0 4px'));
+            b.appendChild(collapsibleStatic('wifi_param_' + sid, 'Advanced parameters', paramBody, iface.dtim_period != null));
             roaming = { pmfSel: pmfSel, pmfRow: pmfRow, ftRow: ftRow, ftCb: ftCb, mdIn: mdIn, ftDsCb: ftDsCb,
-                        kCb: kCb, vCb: vCb, caps: caps, sync: syncRoamingUI };
+                        kCb: kCb, vCb: vCb, dtimIn: dtimIn, caps: caps, sync: syncRoamingUI };
             if (ctrls.encryption) {
                 var prevEncChange = ctrls.encryption.onchange;
                 ctrls.encryption.onchange = function() {
@@ -3513,6 +3529,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 }
                 if (roaming.caps.k) p.ieee80211k = roaming.kCb.checked ? '1' : '0';
                 if (roaming.caps.v) p.bss_transition = roaming.vCb.checked ? '1' : '0';
+                if (roaming.dtimIn) p.dtim_period = roaming.dtimIn.value.trim();
             }
             var errs = [];
             var e;
@@ -3538,6 +3555,11 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 var mdv = roaming.mdIn.value.trim();
                 if (mdv && !/^[0-9a-fA-F]{4}$/.test(mdv))
                     errs.push('Mobility domain must be 4 hex digits');
+            }
+            if (roaming && roaming.dtimIn) {
+                var dtv = roaming.dtimIn.value.trim();
+                if (dtv && (!/^[0-9]+$/.test(dtv) || parseInt(dtv, 10) < 1 || parseInt(dtv, 10) > 255))
+                    errs.push('DTIM period must be between 1 and 255');
             }
             var effSsid = p.mesh_id !== undefined ? p.mesh_id : (p.ssid !== undefined ? p.ssid : ssid);
             if (iface.mode !== 'sta' && effSsid && !errs.length) {
@@ -4096,6 +4118,17 @@ function renderRadios(data) {
         var legIn     = rb === '2g' ? checkbox(r.legacy_rates) : null;
         var srIn      = isMt76 ? checkbox(r.sr_enable) : null;
         var txbfIn    = isMt76 ? checkbox(r.etxbfen) : null;
+        // Advanced radio timing / threshold params
+        var beaconIn  = inputField(r.beacon_int != null ? String(r.beacon_int) : '', '100');
+        beaconIn.classList.add('wm-radio-select');
+        var rtsIn     = inputField(r.rts != null ? String(r.rts) : '', 'off');
+        rtsIn.classList.add('wm-radio-select');
+        var fragIn    = inputField(r.frag != null ? String(r.frag) : '', 'off');
+        fragIn.classList.add('wm-radio-select');
+        var cellDensitySel = selectEl([
+            ['', 'Default'], ['0', 'Disabled'], ['1', 'Normal'], ['2', 'High'], ['3', 'Very High']
+        ], r.cell_density != null ? String(r.cell_density) : '');
+        cellDensitySel.classList.add('wm-radio-select');
         // Preamble Puncturing — 5G/6G only (mt76)
         var ppModeIn = null, ppBitmapWrap = null, ppBitButtons = null, ppBitCount = 0;
         if (rb !== '2g' && isMt76) {
@@ -4296,6 +4329,14 @@ function renderRadios(data) {
                 b.appendChild(formRow('Preamble Puncturing', ppModeIn));
                 b.appendChild(ppBitmapWrap);
             }
+            var rTimingBody = node('div', {});
+            rTimingBody.appendChild(formRow('Beacon interval', beaconIn));
+            rTimingBody.appendChild(formRow('RTS/CTS threshold', rtsIn));
+            rTimingBody.appendChild(formRow('Fragmentation threshold', fragIn));
+            rTimingBody.appendChild(formRow('Cell density', cellDensitySel));
+            rTimingBody.appendChild(sp('Leave blank to use defaults (Beacon 100 ms; RTS and fragmentation off).',
+                'display:block;color:var(--wm-muted);font-size:11px;margin:-4px 0 4px'));
+            b.appendChild(collapsible('radio_timing_' + r.id, 'Advanced parameters', function() { return rTimingBody; }, false));
             var disRow = formRow('Disable radio', disIn);
             disRow.classList.add('wm-radio-disabled-row');
             b.appendChild(disRow);
@@ -4305,11 +4346,28 @@ function renderRadios(data) {
                     if (disIn.checked && !r.disabled) {
                         if (!confirm(tr('WARNING: Disabling this radio changes the WiFi 7 topology. Re-enabling requires a power cycle. Continue?'))) return;
                     }
+                    var rErrs = [];
+                    function _chkR(val, min, max, msg) {
+                        var s = String(val || '').trim();
+                        if (s && (!/^[0-9]+$/.test(s) || parseInt(s, 10) < min || parseInt(s, 10) > max)) rErrs.push(msg);
+                    }
+                    _chkR(beaconIn.value, 15, 65535, 'Beacon interval must be between 15 and 65535');
+                    _chkR(rtsIn.value, 0, 2347, 'RTS threshold must be between 0 and 2347');
+                    _chkR(fragIn.value, 256, 2346, 'Fragmentation threshold must be between 256 and 2346');
+                    if (rErrs.length) {
+                        while (applyDiv.firstChild) applyDiv.removeChild(applyDiv.firstChild);
+                        applyDiv.appendChild(inlineErr(rErrs.join('; ')));
+                        return;
+                    }
                     var p = { channel: chSel.value || 'auto',
                               htmode: wifiHtmodeFromSelection(modeSel.value, htSel.value, r.htmode),
                               background_radar: bgIn.checked ? '1' : '0',
                               noscan: nsIn.checked ? '1' : '0',
-                              disabled: disIn.checked ? '1' : '0' };
+                              disabled: disIn.checked ? '1' : '0',
+                              beacon_int: beaconIn.value.trim(),
+                              rts: rtsIn.value.trim(),
+                              frag: fragIn.value.trim(),
+                              cell_density: cellDensitySel.value };
                     p.txpower = txSel.value.trim();
                     if (lpiPsdIn  !== null) p.lpi_psd         = lpiPsdIn.checked  ? '1' : '0';
                     if (lpiEnhIn  !== null) p.lpi_bcn_enhance  = lpiEnhIn.checked  ? '1' : '0';
