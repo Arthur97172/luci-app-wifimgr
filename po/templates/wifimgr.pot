@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: luci-app-wifimgr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 00:00+0000\n"
+"POT-Creation-Date: 2026-12-29 00:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1481,9 +1481,6 @@ msgstr ""
 msgid "Tanzania"
 msgstr ""
 
-msgid "Temp:"
-msgstr ""
-
 msgid "Thailand"
 msgstr ""
 
@@ -2406,4 +2403,184 @@ msgid "CONFIG BACKUP & SNAPSHOTS"
 msgstr ""
 
 msgid "Invalid parameters"
+msgstr ""
+
+msgid "%s DFS / radar event(s) found"
+msgstr ""
+
+msgid "%s MHz"
+msgstr ""
+
+msgid "%s ms"
+msgstr ""
+
+msgid "802.11k — Radio Resource Measurement: client reports neighbor measurement support (RRM enabled capabilities)."
+msgstr ""
+
+msgid "802.11r — Fast BSS Transition (FT): client negotiated an FT AKM or preauthentication."
+msgstr ""
+
+msgid "802.11v — BSS Transition Management: client advertises network-assisted roaming support in Extended Capabilities."
+msgstr ""
+
+msgid "BSSID"
+msgstr ""
+
+msgid "Busy"
+msgstr ""
+
+msgid "CH"
+msgstr ""
+
+msgid "CHANNEL INTERFERENCE & DFS"
+msgstr ""
+
+msgid "CLIENT ROAMING CAPABILITIES"
+msgstr ""
+
+msgid "CONNECTIVITY CHECK"
+msgstr ""
+
+msgid "No channel scan data yet. Click Run scan to analyze channel interference."
+msgstr ""
+
+msgid "Checks the default gateway (ICMP), DNS resolution of openwrt.org, and Internet reachability via 1.1.1.1 / 8.8.8.8."
+msgstr ""
+
+msgid "Co-channel"
+msgstr ""
+
+msgid "Command failed"
+msgstr ""
+
+msgid "Connectivity check unavailable."
+msgstr ""
+
+msgid "DFS / radar events"
+msgstr ""
+
+msgid "DFS events are matched from kernel and system log entries containing radar, DFS, CAC or channel-switch messages."
+msgstr ""
+
+msgid "DFS status"
+msgstr ""
+
+msgid "DNS"
+msgstr ""
+
+msgid "DNS lookup failed"
+msgstr ""
+
+msgid "Data is reported by the AP after association. A feature only works when both the client and AP support it and roaming is configured."
+msgstr ""
+
+
+msgid "Filter logs (space-separated keywords)"
+msgstr ""
+
+msgid "Gateway"
+msgstr ""
+
+msgid "Hidden"
+msgstr ""
+
+msgid "Interference lists other APs sharing or overlapping the active channel. Busy percentage is measured from the radio survey."
+msgstr ""
+
+msgid "Internet"
+msgstr ""
+
+msgid "Invalid gateway address"
+msgstr ""
+
+msgid "Invalid target"
+msgstr ""
+
+
+
+msgid "Last checked: %s"
+msgstr ""
+
+msgid "No DFS / radar events found in the kernel or system logs."
+msgstr ""
+
+msgid "No active radios."
+msgstr ""
+
+msgid "No co-channel or overlapping APs detected."
+msgstr ""
+
+msgid "No connected clients."
+msgstr ""
+
+msgid "No default gateway"
+msgstr ""
+
+msgid "No log entries."
+msgstr ""
+
+msgid "No matches in %s lines"
+msgstr ""
+
+msgid "No matching log lines."
+msgstr ""
+
+msgid "No reply"
+msgstr ""
+
+msgid "Not reported"
+msgstr ""
+
+msgid "Not supported"
+msgstr ""
+
+msgid "Pass"
+msgstr ""
+
+msgid "Overlap"
+msgstr ""
+
+msgid "Ping failed"
+msgstr ""
+
+msgid "Reachable"
+msgstr ""
+
+
+
+msgid "Roaming"
+msgstr ""
+
+msgid "Run scan"
+msgstr ""
+
+msgid "Run test"
+msgstr ""
+
+msgid "Scan data unavailable on this radio."
+msgstr ""
+
+msgid "Server: %s"
+msgstr ""
+
+msgid "Showing %s of %s matching lines"
+msgstr ""
+
+msgid "Showing last %s of %s lines"
+msgstr ""
+
+msgid "Supported"
+msgstr ""
+
+msgid "Testing…"
+msgstr ""
+
+msgid "Tests: %s"
+msgstr ""
+
+msgid "Timed out"
+msgstr ""
+
+
+msgid "via %s"
 msgstr ""

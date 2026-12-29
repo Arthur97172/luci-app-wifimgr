@@ -1132,12 +1132,19 @@ async function hostapd_del_client(ifname, mac) {
 async function list_phys() {
     try {
         const res = await fs.exec('/bin/sh', ['-c',
-            'ls -1 /sys/class/ieee80211 2>/dev/null | grep -E "^phy[0-9]+$"'
+            'for p in /sys/class/ieee80211/*; do ' +
+            '[ -e "$p" ] && basename "$p"; done'
         ]);
         if (res.code === 0) {
             const phys = res.stdout.trim().split('\n')
-                .filter(x => /^phy\d+$/.test(x))
-                .sort((a, b) => parseInt(a.slice(3)) - parseInt(b.slice(3)));
+                .map(x => x.trim()).filter(Boolean)
+                .sort((a, b) => {
+                    const ma = /^phy(\d+)$/.exec(a), mb = /^phy(\d+)$/.exec(b);
+                    if (ma && mb) return parseInt(ma[1]) - parseInt(mb[1]);
+                    if (ma) return -1;
+                    if (mb) return 1;
+                    return a.localeCompare(b);
+                });
             if (phys.length) return phys;
         }
     } catch(e) {}
@@ -1145,8 +1152,9 @@ async function list_phys() {
 }
 
 // Resolve UCI wifi-device section -> Linux phy name.
-// Primary match: UCI device `path` (PCI/platform device path) against sysfs
-// /sys/class/ieee80211/phy*/device. Fallback: section order among wifi-device
+// Primary match: explicit UCI `phy` option (Qualcomm/qcawifi uses names like wl0),
+// then UCI device `path` (PCI/platform device path) against sysfs
+// /sys/class/ieee80211/*/device. Fallback: section order among wifi-device
 // sections (never parses digits out of custom section names).
 async function phy_for_radio(radio_id) {
     const phys = await list_phys();
@@ -1154,7 +1162,7 @@ async function phy_for_radio(radio_id) {
         const [uciRes, linkRes] = await Promise.all([
             fs.exec('/sbin/uci', ['-X', 'show', 'wireless']),
             fs.exec('/bin/sh', ['-c',
-                'for p in /sys/class/ieee80211/phy*; do ' +
+                'for p in /sys/class/ieee80211/*; do ' +
                 '[ -e "$p" ] || continue; ' +
                 'echo "$(basename "$p")|$(readlink -f "$p/device" 2>/dev/null)"; done'
             ])
@@ -1163,6 +1171,8 @@ async function phy_for_radio(radio_id) {
             const w = parseUciOutput(uciRes.stdout).wireless || {};
             const devs = Object.keys(w).filter(id => w[id] && w[id]['.type'] === 'wifi-device');
             const idx = devs.indexOf(String(radio_id || ''));
+            const phyOpt = idx >= 0 ? String(w[radio_id].phy || '').trim() : '';
+            if (phyOpt) return phyOpt;
             const path = idx >= 0 ? String(w[radio_id].path || '').replace(/^\/+|\/+$/g, '') : '';
             if (path) {
                 for (const line of (linkRes.stdout || '').split('\n')) {
@@ -1185,7 +1195,7 @@ async function phy_for_radio(radio_id) {
 async function mt76_debug_phy() {
     try {
         const res = await fs.exec('/bin/sh', ['-c',
-            'for p in /sys/kernel/debug/ieee80211/phy*; do' +
+            'for p in /sys/kernel/debug/ieee80211/*; do' +
             '  [ -d "$p/mt76" ] && basename "$p" && break;' +
             'done'
         ]);
@@ -1212,11 +1222,41 @@ async function all_wifi_ifaces() {
 
 // --- GROUP 4: iw functions (read-only, no mutex) ---
 
+async function phy_index_names() {
+    try {
+        const res = await fs.exec('/bin/sh', ['-c',
+            'for p in /sys/class/ieee80211/*; do ' +
+            '[ -e "$p" ] || continue; ' +
+            'echo "$(basename "$p")|$(cat "$p/index" 2>/dev/null)"; done'
+        ]);
+        if (res.code !== 0) return {};
+        const byIndex = {};
+        for (const line of (res.stdout || '').split('\n')) {
+            const bar = line.indexOf('|');
+            if (bar <= 0) continue;
+            const name = line.slice(0, bar).trim();
+            const idx = line.slice(bar + 1).trim();
+            if (name && /^\d+$/.test(idx)) byIndex['phy' + idx] = name;
+        }
+        return byIndex;
+    } catch(e) {
+        return {};
+    }
+}
+
 async function iw_dev() {
     try {
         const res = await fs.exec('/usr/sbin/iw', ['dev']);
         if (res.code !== 0) return mkErr('exec_failed');
-        return ok({ raw: res.stdout, interfaces: parseIwDev(res.stdout) });
+        const parsed = parseIwDev(res.stdout);
+        // `iw dev` prints phy#N (wiphy index), which for drivers like ath12k may
+        // differ from the sysfs PHY name (e.g. phy#0 -> wl0). Normalize keys to
+        // sysfs names so phy_for_radio() results match interface lookups.
+        const byIndex = await phy_index_names();
+        const interfaces = {};
+        for (const key of Object.keys(parsed))
+            interfaces[byIndex[key] || key] = parsed[key];
+        return ok({ raw: res.stdout, interfaces: interfaces });
     } catch(e) {
         return mkErr('exec_failed');
     }
@@ -1252,6 +1292,70 @@ async function iw_survey_noise() {
         }
         if (!found) return mkErr('exec_failed');
         return ok(result);
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
+async function iw_survey_channels() {
+    try {
+        const ifaces = await all_wifi_ifaces();
+        let candidates = ifaces.filter(x => /ap/i.test(x.ifname)).map(x => x.ifname);
+        candidates = candidates.concat(ifaces.map(x => x.ifname));
+        if (!candidates.length) candidates = ['phy0.0-ap0', 'phy0.1-ap0', 'phy0.2-ap0'];
+        candidates = [...new Set(candidates)];
+        const all = [];
+        for (const iface of candidates) {
+            let res;
+            try { res = await fs.exec('/usr/sbin/iw', ['dev', iface, 'survey', 'dump']); }
+            catch(e) { continue; }
+            if (res.code !== 0) continue;
+            let cur = null;
+            const flush = () => {
+                if (!cur) return;
+                cur.busy_pct = (cur.active_ms != null && cur.active_ms > 0 && cur.busy_ms != null)
+                    ? Math.round((cur.busy_ms / cur.active_ms) * 1000) / 10 : null;
+                all.push(cur);
+                cur = null;
+            };
+            for (const line of (res.stdout || '').split('\n')) {
+                const fm = line.match(/frequency:\s*(\d+)\s*MHz(.*)$/);
+                if (fm) {
+                    flush();
+                    cur = {
+                        ifname: iface,
+                        freq: parseInt(fm[1], 10),
+                        in_use: /\[in use\]/.test(fm[2] || ''),
+                        noise: null,
+                        active_ms: null,
+                        busy_ms: null,
+                        receive_ms: null,
+                        bss_receive_ms: null,
+                        transmit_ms: null,
+                        busy_pct: null
+                    };
+                    continue;
+                }
+                if (!cur) continue;
+                let m;
+                if ((m = line.match(/noise:\s*([-\d]+)\s*dBm/))) cur.noise = parseInt(m[1], 10);
+                else if ((m = line.match(/channel active time:\s*(\d+)\s*ms/))) cur.active_ms = parseInt(m[1], 10);
+                else if ((m = line.match(/channel busy time:\s*(\d+)\s*ms/))) cur.busy_ms = parseInt(m[1], 10);
+                else if ((m = line.match(/channel receive time:\s*(\d+)\s*ms/))) cur.receive_ms = parseInt(m[1], 10);
+                else if ((m = line.match(/channel BSS receive time:\s*(\d+)\s*ms/))) cur.bss_receive_ms = parseInt(m[1], 10);
+                else if ((m = line.match(/channel transmit time:\s*(\d+)\s*ms/))) cur.transmit_ms = parseInt(m[1], 10);
+            }
+            flush();
+        }
+        const active = [];
+        const seen = {};
+        for (const s of all) {
+            if (!s.in_use) continue;
+            if (seen[s.freq]) continue;
+            seen[s.freq] = true;
+            active.push(s);
+        }
+        return ok(active);
     } catch(e) {
         return mkErr('exec_failed');
     }
@@ -1497,68 +1601,6 @@ async function sysfs_read(path) {
     }
 }
 
-async function sysfs_thermal() {
-    try {
-        const res = await fs.exec('/bin/sh', ['-c',
-            'for d in /sys/class/thermal/thermal_zone*; do' +
-            '  name=$(cat "$d/type" 2>/dev/null);' +
-            '  temp=$(cat "$d/temp" 2>/dev/null);' +
-            '  [ -n "$name" ] && echo "$name:$temp";' +
-            'done'
-        ]);
-        if (res.code !== 0) return mkErr('exec_failed');
-        const zones = {};
-        for (const line of res.stdout.trim().split('\n')) {
-            const colon = line.indexOf(':');
-            if (colon > 0) {
-                const name = line.substring(0, colon);
-                const temp = parseInt(line.substring(colon + 1));
-                zones[name] = temp;
-            }
-        }
-        return ok(zones);
-    } catch(e) {
-        return mkErr('exec_failed');
-    }
-}
-
-// WiFi chip (mt7996) per-band temperatures via hwmon under phy0 PCIe device.
-// Returns { band0: milliC, band1: milliC, band2: milliC } — null fields if unavailable.
-async function sysfs_wifi_temp() {
-    try {
-        const res = await fs.exec('/bin/sh', ['-c',
-            'for d in /sys/class/ieee80211/phy*/hwmon* /sys/class/ieee80211/phy*/hwmon/hwmon*; do' +
-            '  [ -d "$d" ] || continue;' +
-            '  name=$(cat "$d/name" 2>/dev/null);' +
-            '  temp=$(cat "$d/temp1_input" 2>/dev/null);' +
-            '  [ -n "$name" ] && [ -n "$temp" ] && echo "$name:$temp";' +
-            'done'
-        ]);
-        if (res.code !== 0 || !res.stdout.trim()) return ok({ band0: null, band1: null, band2: null });
-        const bands = [null, null, null];
-        const unnumbered = [];
-        for (const line of res.stdout.trim().split('\n')) {
-            const colon = line.indexOf(':');
-            if (colon <= 0) continue;
-            const name = line.substring(0, colon);
-            const val = parseInt(line.substring(colon + 1));
-            if (isNaN(val)) continue;
-            const m = name.match(/\.(\d+)$/);
-            if (m) {
-                const idx = parseInt(m[1]);
-                if (idx >= 0 && idx < 3 && bands[idx] == null) bands[idx] = val;
-            } else {
-                unnumbered.push(val);
-            }
-        }
-        for (let i = 0; i < unnumbered.length && i < 3; i++)
-            if (bands[i] == null) bands[i] = unnumbered[i];
-        return ok({ band0: bands[0], band1: bands[1], band2: bands[2] });
-    } catch(e) {
-        return ok({ band0: null, band1: null, band2: null });
-    }
-}
-
 async function sysfs_fw_version() {
     try {
         const phy = await mt76_debug_phy();
@@ -1653,7 +1695,7 @@ async function sysfs_kernel_version() {
 async function sysfs_wifi_hardware() {
     try {
         const res = await fs.exec('/bin/sh', ['-c',
-            'for p in /sys/class/ieee80211/phy*; do' +
+            'for p in /sys/class/ieee80211/*; do' +
             '  [ -e "$p" ] || continue;' +
             '  phy=$(basename "$p");' +
             '  drv=$(basename "$(readlink -f "$p/device/driver" 2>/dev/null)" 2>/dev/null);' +
@@ -1773,6 +1815,124 @@ async function system_clear_logs() {
         const res = await fs.exec('/bin/sh', ['-c', '/etc/init.d/log restart >/dev/null 2>&1']);
         if (res.code !== 0) return mkErr('exec_failed');
         return ok(null);
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
+async function system_dmesg() {
+    try {
+        const res = await fs.exec('/bin/dmesg', []);
+        if (res.code !== 0) return mkErr('exec_failed');
+        return ok(res.stdout || '');
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
+function parsePingLatency(out) {
+    const m = String(out || '').match(/round-trip[^=]*=\s*[\d.]+\/([\d.]+)\/[\d.]+/);
+    if (m) return Math.round(parseFloat(m[1]) * 10) / 10;
+    const t = String(out || '').match(/time[=<]\s*([\d.]+)\s*ms/);
+    return t ? Math.round(parseFloat(t[1]) * 10) / 10 : null;
+}
+
+async function pingTarget(target) {
+    if (!/^[0-9a-fA-F:.]+$/.test(String(target || '')) || String(target).charAt(0) === '-')
+        return { target, ok: false, latency_ms: null, error: 'invalid_target' };
+    try {
+        const res = await fs.exec('/bin/sh', ['-c', 'ping -c 1 -W 2 ' + target + ' 2>&1']);
+        const out = (res.stdout || '') + (res.stderr || '');
+        if (res.code === 0)
+            return { target, ok: true, latency_ms: parsePingLatency(out), error: null };
+        return { target, ok: false, latency_ms: null, error: /timeout|100% packet loss|unreachable/i.test(out) ? 'no_reply' : 'ping_failed' };
+    } catch(e) {
+        return { target, ok: false, latency_ms: null, error: 'exec_failed' };
+    }
+}
+
+async function system_connectivity_check() {
+    try {
+        let gateway = null, dev = null;
+        try {
+            const routeRes = await fs.exec('/bin/sh', ['-c', 'ip -4 route show default 2>/dev/null | head -n 1']);
+            if (routeRes.code === 0 && routeRes.stdout) {
+                const parts = routeRes.stdout.trim().split(/\s+/);
+                const vi = parts.indexOf('via');
+                const di = parts.indexOf('dev');
+                if (vi >= 0) gateway = parts[vi + 1] || null;
+                if (di >= 0) dev = parts[di + 1] || null;
+            }
+        } catch(e) {}
+
+        const gwPromise = gateway && /^[0-9a-fA-F:.]+$/.test(gateway)
+            ? pingTarget(gateway)
+            : Promise.resolve({ target: gateway, ok: false, latency_ms: null, error: gateway ? 'invalid_gateway' : 'no_gateway' });
+
+        const dnsStart = Date.now();
+        const dnsPromise = (async () => {
+            try {
+                const res = await fs.exec('/bin/sh', ['-c', 'timeout 4 nslookup -type=a openwrt.org 2>&1']);
+                const out = (res.stdout || '') + (res.stderr || '');
+                let server = null, inAnswer = false;
+                const addresses = [];
+                for (const raw of out.split('\n')) {
+                    const line = raw.trim();
+                    let m;
+                    if ((m = line.match(/^Server:\s*(.+)$/i))) server = m[1].trim();
+                    else if (/^Name:\s*/i.test(line)) inAnswer = true;
+                    else if (inAnswer && (m = line.match(/^Address(?:es)?(?:\s*\d+)?:\s*(.+)$/i))) {
+                        const tokens = m[1].split(/[\s,]+/);
+                        for (const tok of tokens) {
+                            const ip = tok.replace(/^#.*$/, '');
+                            if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip) ||
+                                (/^[0-9a-fA-F:]+$/.test(ip) && ip.indexOf(':') >= 0))
+                                addresses.push(ip);
+                        }
+                    }
+                }
+                const latency_ms = Date.now() - dnsStart;
+                const okDns = res.code === 0 && addresses.length > 0;
+                return {
+                    server, host: 'openwrt.org', ok: okDns,
+                    latency_ms: okDns ? latency_ms : null,
+                    addresses: [...new Set(addresses)],
+                    error: okDns ? null : ((res.code === 124 || res.code === 143) ? 'timeout' : 'resolve_failed')
+                };
+            } catch(e) {
+                return { server: null, host: 'openwrt.org', ok: false, latency_ms: null, addresses: [], error: 'exec_failed' };
+            }
+        })();
+
+        const [gwRes, dnsRes, in1, in2] = await Promise.all([
+            gwPromise,
+            dnsPromise,
+            pingTarget('1.1.1.1'),
+            pingTarget('8.8.8.8')
+        ]);
+
+        const attempts = [in1, in2];
+        const first = in1.ok ? in1 : (in2.ok ? in2 : null);
+        const internet = {
+            target: first ? first.target : null,
+            ok: !!first,
+            latency_ms: first ? first.latency_ms : null,
+            attempts,
+            error: first ? null : 'no_reply'
+        };
+
+        return ok({
+            checked_at: Date.now(),
+            gateway: {
+                ip: gateway,
+                dev,
+                ok: gwRes.ok,
+                latency_ms: gwRes.latency_ms,
+                error: gwRes.error
+            },
+            dns: dnsRes,
+            internet
+        });
     } catch(e) {
         return mkErr('exec_failed');
     }
@@ -2332,8 +2492,7 @@ const System = {
     client_network_info,
     sysfs_read,
     iw_survey_noise,
-    sysfs_thermal,
-    sysfs_wifi_temp,
+    iw_survey_channels,
     sysfs_fw_version,
     sysfs_sku_disable,
     sysfs_txpower_info,
@@ -2349,6 +2508,8 @@ const System = {
     system_reboot,
     system_logs,
     system_clear_logs,
+    system_dmesg,
+    system_connectivity_check,
     system_exec,
     wireless_backup,
     wireless_restore,

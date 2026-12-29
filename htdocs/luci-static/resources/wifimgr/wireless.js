@@ -1457,11 +1457,13 @@ async function clients_get_all() {
                 const txBitrate = sta['tx bitrate'] || rateToBitrate(ubRate.tx);
                 const rxBitrate = sta['rx bitrate'] || rateToBitrate(ubRate.rx);
 
+                const capData = Object.assign({}, sta._ubus || {}, sf, sta);
                 clients.push({
                     mac:            sta.mac,
                     ifname:         sta.iface || ifname,
                     is_mld:         links.length > 0,
-                    flags:          extractClientFlags(Object.assign({}, sta._ubus || {}, sf, sta)),
+                    flags:          extractClientFlags(capData),
+                    roaming:        extractClientRoaming(capData),
                     signal,
                     tx_bitrate:     txBitrate,
                     rx_bitrate:     rxBitrate,
@@ -1591,6 +1593,48 @@ async function mesh_get_all() {
     }
 
     return l2ok(meshes);
+}
+
+function parseCapabilityBytes(v) {
+    if (Array.isArray(v))
+        return v.map(x => parseInt(x, 10)).filter(x => !isNaN(x) && x >= 0 && x <= 255);
+    if (typeof v === 'number' && !isNaN(v)) return [v];
+    if (typeof v !== 'string') return [];
+    const s = v.trim();
+    if (!s) return [];
+    if (/^0x[0-9a-f]+$/i.test(s) || (/^[0-9a-f]+$/i.test(s) && /[a-f]/i.test(s))) {
+        const hex = s.replace(/^0x/i, '');
+        const out = [];
+        for (let i = 0; i + 1 < hex.length; i += 2)
+            out.push(parseInt(hex.substring(i, i + 2), 16));
+        return out;
+    }
+    return s.split(/[\s,]+/).map(x => parseInt(x, 10))
+        .filter(x => !isNaN(x) && x >= 0 && x <= 255);
+}
+
+function extractClientRoaming(staData) {
+    if (!staData) return null;
+    const sec = staData.security && typeof staData.security === 'object' ? staData.security : {};
+    const akmRaw = sec.akm;
+    const akm = Array.isArray(akmRaw) ? akmRaw.join(' ') : String(akmRaw || '');
+    const ext = parseCapabilityBytes(staData.extended_capabilities || staData.ext_capab);
+    const rrm = parseCapabilityBytes(staData.rrm || staData.rrm_enabled_capabilities);
+    const preauth = staData.preauth === true || staData.preauth === '1' ||
+        String(staData.preauth || '').toLowerCase() === 'true';
+    const r = /(?:^|[\s,;])FT(?:[-_\s]|$)/i.test(akm) || preauth;
+    const k = rrm.some(x => x !== 0);
+    const v = ext.length > 2 && (ext[2] & 0x08) !== 0;
+    const known = akmRaw != null || staData.extended_capabilities != null ||
+        staData.ext_capab != null || staData.rrm != null ||
+        staData.rrm_enabled_capabilities != null || staData.preauth != null;
+    return {
+        r, k, v, known,
+        akm: akm || null,
+        rrm: rrm.length ? rrm : null,
+        ext_cap: ext.length ? ext : null,
+        preauth
+    };
 }
 
 function extractClientFlags(staData) {
@@ -2146,7 +2190,23 @@ function detectWifiHardware(hardware, dmesg) {
     let fwFromLog = null;
     const wm = dm.match(/WM Firmware Version:\s*([^,\n]+)(?:,\s*Build Time:\s*(\d+))?/i);
     if (wm) fwFromLog = 'WM ' + wm[1].trim() + (wm[2] ? ' (build ' + wm[2] + ')' : '');
-    else {
+    if (!fwFromLog) {
+        // Qualcomm ath11k/ath12k: "fw_version 0x... fw_build_timestamp ... fw_build_id QC_IMAGE_VERSION_STRING=..."
+        const athLine = dm.split('\n').find(l => /ath(?:12k|11k)/i.test(l) &&
+            /(fw_version|fw_build_id|QC_IMAGE_VERSION_STRING|firmware)/i.test(l));
+        if (athLine) {
+            const img = athLine.match(/QC_IMAGE_VERSION_STRING=(\S+)/i);
+            const bid = athLine.match(/fw_build_id[=:\s]+(?:[A-Z0-9_]+=)?(\S+)/i);
+            const hex = athLine.match(/fw_version[=:\s]+(0x[0-9a-f]+)/i);
+            const ts = athLine.match(/fw_build_timestamp\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/i);
+            const v = (img && img[1]) || (bid && bid[1]) || (hex && hex[1]);
+            if (v) {
+                fwFromLog = v + (ts ? ' (build ' + ts[1] + ')' : '');
+                if (fwFromLog.length > 180) fwFromLog = fwFromLog.substring(0, 177) + '...';
+            }
+        }
+    }
+    if (!fwFromLog) {
         const line = dm.split('\n').find(l => /firmware/i.test(l) &&
             /(ath12k|iwlwifi|mt79|wcn|qcn|version|WLAN\.rmi|fw_ver|api)/i.test(l));
         if (line) {
@@ -2172,12 +2232,10 @@ function detectWifiHardware(hardware, dmesg) {
 }
 
 async function system_get_info() {
-    const [fwRes, kernRes, skuRes, thermalRes, wifiTempRes, regRes, hwRes, dmesgRes] = await Promise.all([
+    const [fwRes, kernRes, skuRes, regRes, hwRes, dmesgRes] = await Promise.all([
         system.sysfs_fw_version(),
         system.sysfs_kernel_version(),
         system.sysfs_sku_disable(),
-        system.sysfs_thermal(),
-        system.sysfs_wifi_temp(),
         system.iw_reg(),
         system.sysfs_wifi_hardware(),
         system.system_dmesg_wifi()
@@ -2197,8 +2255,6 @@ async function system_get_info() {
         fw_version:  fwRes.ok && fwRes.data ? fwRes.data : detected.fw_from_log,
         kernel:      kernRes.ok    ? kernRes.data     : null,
         sku_active:  toSkuActive(skuRes),
-        thermal:     thermalRes.ok ? thermalRes.data  : null,
-        wifi_temp:   wifiTempRes.ok ? wifiTempRes.data : null,
         country,
         chipset:     detected.chipset,
         driver:      detected.driver,
@@ -2332,6 +2388,255 @@ async function system_apply_poll() {
     if (all_up) phase = 'ready';
 
     return l2ok({ phase, elapsed_s, ready: all_up, all_up });
+}
+
+// --- Diagnostic helpers: channel interference / co-channel APs ---
+
+function bandKeyFromFreq(freq) {
+    const f = Number(freq);
+    if (!isFinite(f) || f <= 0) return null;
+    if (f < 3000) return '2g';
+    if (f < 5925) return '5g';
+    return '6g';
+}
+
+function channelNumberToFreq(ch, bandKey) {
+    const n = Number(ch);
+    if (!isFinite(n) || n <= 0) return null;
+    if (bandKey === '6g') return n === 2 ? 5935 : 5950 + n * 5;
+    if (bandKey === '5g') return 5000 + n * 5;
+    if (bandKey === '2g') return n === 14 ? 2484 : 2407 + n * 5;
+    return null;
+}
+
+function parseIwChannel(raw) {
+    const s = String(raw || '');
+    const m = s.match(/(\d+)\s*\((\d+)\s*MHz\)/);
+    if (!m) return null;
+    const wm = s.match(/width:\s*(\d+)\s*MHz/);
+    const cm = s.match(/center1:\s*(\d+)\s*MHz/);
+    const freq = parseInt(m[2], 10);
+    return {
+        channel: parseInt(m[1], 10),
+        freq,
+        width_mhz: wm ? parseInt(wm[1], 10) : null,
+        center_freq: cm ? parseInt(cm[1], 10) : freq
+    };
+}
+
+function htmodeWidth(hm) {
+    const m = String(hm || '').match(/(\d{2,3})/);
+    return m ? parseInt(m[1], 10) : null;
+}
+
+function scanBssWidthMhz(bss) {
+    const eht = bss && bss.eht_operation;
+    const he  = bss && bss.he_operation;
+    const vht = bss && bss.vht_operation;
+    const ht  = bss && bss.ht_operation;
+    if (eht && Number(eht.channel_width) > 20) return Number(eht.channel_width);
+    if (he  && Number(he.channel_width)  > 20) return Number(he.channel_width);
+    if (vht && Number(vht.channel_width) > 20) return Number(vht.channel_width);
+    if (ht) {
+        if (Number(ht.channel_width) === 2040 || Number(ht.channel_width) === 40 ||
+            ht.secondary_channel_offset === 'above' || ht.secondary_channel_offset === 'below')
+            return 40;
+        return 20;
+    }
+    return 20;
+}
+
+function scanBssCenterFreq(bss, primaryFreq, bandKey, width) {
+    const ht = bss && bss.ht_operation;
+    if (bandKey === '2g' && width === 40 && ht) {
+        if (ht.secondary_channel_offset === 'above') return primaryFreq + 10;
+        if (ht.secondary_channel_offset === 'below') return primaryFreq - 10;
+    }
+    const ops = [bss && bss.eht_operation, bss && bss.he_operation, bss && bss.vht_operation]
+        .filter(Boolean);
+    for (const op of ops) {
+        if (Number(op.channel_width) !== Number(width)) continue;
+        const c = Number(op.center_freq_1);
+        if (!isFinite(c) || c <= 0) continue;
+        if (c > 2000) return c;
+        const f = channelNumberToFreq(c, bandKey);
+        if (f) return f;
+    }
+    if (width === 40 && ht) {
+        if (ht.secondary_channel_offset === 'above') return primaryFreq + 10;
+        if (ht.secondary_channel_offset === 'below') return primaryFreq - 10;
+    }
+    return primaryFreq;
+}
+
+function isValidDfsChannel(freq, channel) {
+    const f = Number(freq) || channelNumberToFreq(channel, '5g');
+    if (!f) return false;
+    return (f >= 5260 && f <= 5320) || (f >= 5500 && f <= 5720);
+}
+
+async function channel_diagnostics_get() {
+    const [radiosRes, devRes, surveyRes, dfsRes] = await Promise.all([
+        radio_get_all(),
+        system.iw_dev(),
+        system.iw_survey_channels(),
+        system.sysfs_dfs_status()
+    ]);
+    if (!radiosRes.ok) return l2err('radio_get_all failed');
+
+    const iwIfaces = {};
+    if (devRes.ok) {
+        for (const phyData of Object.values(devRes.data.interfaces || {}))
+            for (const [iname, idata] of Object.entries(phyData.interfaces || {}))
+                iwIfaces[iname] = idata;
+    }
+
+    // Collect all local BSSIDs so scans never report our own APs as interference.
+    const ownBssids = new Set();
+    for (const idata of Object.values(iwIfaces)) {
+        if (!idata) continue;
+        if (idata.addr) ownBssids.add(String(idata.addr).toLowerCase());
+        for (const lk of Object.values(idata.mld_links || {})) {
+            if (lk && lk.addr) ownBssids.add(String(lk.addr).toLowerCase());
+        }
+    }
+    const infoIfnames = Object.keys(iwIfaces).filter(n => {
+        const t = iwIfaces[n] && iwIfaces[n].type;
+        return /ap|mesh/i.test(n) || (t && /AP|mesh/i.test(t));
+    });
+    const infoResults = await Promise.all(infoIfnames.map(n =>
+        system.ubus_iwinfo_info(n).catch(() => ({ ok: false }))));
+    infoResults.forEach(r => {
+        if (r && r.ok && r.data && r.data.bssid)
+            ownBssids.add(String(r.data.bssid).toLowerCase());
+    });
+
+    const surveys = {};
+    if (surveyRes.ok && Array.isArray(surveyRes.data)) {
+        for (const s of surveyRes.data) {
+            if (s && s.freq != null && surveys[s.freq] === undefined) surveys[s.freq] = s;
+        }
+    }
+
+    const activeRadios = (radiosRes.data || []).filter(r => r && r.up);
+    const scanCache = {};
+    function getScan(rid, phy) {
+        const key = phy || rid;
+        if (!scanCache[key]) scanCache[key] = system.iwinfo_scan(rid).catch(() => ({ ok: false, data: [] }));
+        return scanCache[key];
+    }
+
+    const results = await Promise.all(activeRadios.map(async r => {
+        let iwIf = null;
+        const candidates = [r.primary_ifname].concat(r.ifnames || []);
+        for (const n of candidates) {
+            if (n && iwIfaces[n]) { iwIf = iwIfaces[n]; break; }
+        }
+        if (!iwIf) {
+            for (const [iname, idata] of Object.entries(iwIfaces)) {
+                if (r.phy && iname.indexOf(r.phy) === 0) { iwIf = idata; break; }
+            }
+        }
+        const parsed = iwIf && parseIwChannel(iwIf.channel);
+        let ownFreq = parsed ? parsed.freq : (r.freq || null);
+        let ownChannel = parsed ? parsed.channel : (typeof r.channel === 'number' ? r.channel : null);
+        let ownWidth = parsed && parsed.width_mhz ? parsed.width_mhz : htmodeWidth(r.htmode);
+        let ownCenter = parsed && parsed.center_freq ? parsed.center_freq : ownFreq;
+        const band = bandKeyFromFreq(ownFreq) || r.band || null;
+        if (!ownFreq && ownChannel) ownFreq = channelNumberToFreq(ownChannel, band);
+        if (!ownChannel && ownFreq) {
+            const c = band === '6g' ? (ownFreq >= 5950 ? (ownFreq - 5950) / 5 : null)
+                : band === '5g' ? (ownFreq - 5000) / 5
+                : band === '2g' ? (ownFreq - 2407) / 5 : null;
+            ownChannel = c != null && isFinite(c) ? Math.round(c) : null;
+        }
+        if (!ownWidth) ownWidth = 20;
+        if (!ownCenter) ownCenter = ownFreq;
+
+        const ownRange = (ownCenter != null && ownWidth)
+            ? { start: ownCenter - ownWidth / 2, end: ownCenter + ownWidth / 2 } : null;
+
+        const scanRes = await getScan(r.id, r.phy);
+        const scanList = (scanRes && scanRes.ok && Array.isArray(scanRes.data)) ? scanRes.data : [];
+        const interfering = [];
+        let coCount = 0, overlapCount = 0;
+        const seenBss = new Set();
+        for (const bss of scanList) {
+            if (!bss || !bss.bssid) continue;
+            const bssid = String(bss.bssid).toLowerCase();
+            if (ownBssids.has(bssid)) continue;
+            const bFreq = Number(bss.mhz);
+            if (!isFinite(bFreq) || !bandKeyFromFreq(bFreq)) continue;
+            if (bFreq < 3000 ? band !== '2g' : bFreq < 5925 ? band !== '5g' : band !== '6g') continue;
+            const bWidth = scanBssWidthMhz(bss);
+            const bCenter = scanBssCenterFreq(bss, bFreq, band, bWidth);
+            const bChannel = bss.channel != null ? parseInt(bss.channel, 10) : null;
+            const coChannel = (ownFreq != null && bFreq === ownFreq) ||
+                (ownChannel != null && bChannel != null && bChannel === ownChannel);
+            const overlap = !coChannel && ownRange && bCenter != null &&
+                (bCenter - bWidth / 2) < ownRange.end && (bCenter + bWidth / 2) > ownRange.start;
+            if (!coChannel && !overlap) continue;
+            if (seenBss.has(bssid)) continue;
+            seenBss.add(bssid);
+            if (coChannel) coCount++; else overlapCount++;
+            if (interfering.length >= 20) continue;
+            interfering.push({
+                ssid: bss.ssid || null,
+                bssid: bss.bssid,
+                mode: bss.mode || null,
+                signal: bss.signal != null ? Number(bss.signal) : null,
+                channel: bChannel,
+                freq: bFreq,
+                width_mhz: bWidth,
+                relation: coChannel ? 'co-channel' : 'overlap'
+            });
+        }
+        interfering.sort((a, b) => {
+            if (a.relation !== b.relation) return a.relation === 'co-channel' ? -1 : 1;
+            return (b.signal == null ? -999 : b.signal) - (a.signal == null ? -999 : a.signal);
+        });
+        const survey = ownFreq != null ? surveys[ownFreq] : null;
+        return {
+            id: r.id,
+            band: band || r.band || null,
+            phy: r.phy || null,
+            ifname: r.primary_ifname || (iwIf && iwIf.ifname) || null,
+            channel: ownChannel,
+            freq: ownFreq,
+            width_mhz: ownWidth,
+            center_freq: ownCenter,
+            noise: survey && survey.noise != null ? survey.noise : (r.noise != null ? r.noise : null),
+            busy_pct: survey && survey.busy_pct != null ? survey.busy_pct : (r.chan_util != null ? r.chan_util : null),
+            chan_util: r.chan_util != null ? r.chan_util : null,
+            dfs_channel: isValidDfsChannel(ownFreq, ownChannel),
+            co_channel_count: coCount,
+            overlap_count: overlapCount,
+            interfering,
+            scan_count: scanList.length,
+            scan_available: !!(scanRes && scanRes.ok)
+        };
+    }));
+
+    results.sort((a, b) => radio_sort_index(a.id) - radio_sort_index(b.id));
+    return l2ok({
+        checked_at: Date.now(),
+        radios: results,
+        dfs_status: dfsRes.ok ? dfsRes.data : null
+    });
+}
+
+async function system_get_dmesg() {
+    const res = await system.system_dmesg();
+    return res.ok ? res.data : null;
+}
+
+async function connectivity_check() {
+    return system.system_connectivity_check();
+}
+
+function radio_sort_index(id) {
+    const m = String(id || '').match(/(\d+)$/);
+    return m ? parseInt(m[1], 10) : 999;
 }
 
 async function system_get_logs() {
@@ -2512,7 +2817,8 @@ const Wireless = {
     // uplink
     uplink_get_all, uplink_scan, uplink_scan_all, uplink_connect, uplink_disconnect, uplink_get_status,
     // system
-    system_get_info, system_apply, system_apply_poll, system_all_up, system_get_logs, system_clear_logs, system_get_txpower_info,
+    system_get_info, system_apply, system_apply_poll, system_all_up, system_get_logs, system_get_dmesg, system_clear_logs, system_get_txpower_info,
+    connectivity_check, channel_diagnostics_get,
     // relayd
     relayd_setup, relayd_remove, relayd_get, fw_wan_add_network, repeater_fw_remove,
     uci_configure_network_iface,

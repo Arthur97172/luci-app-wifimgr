@@ -1978,3 +1978,250 @@
 	flex-wrap: wrap;
 	gap: 8px;
 }
+
+/* ------------------------------------------------------------------ */
+/* Step 2 diagnostics: connectivity / channels / roaming / log filter  */
+/* ------------------------------------------------------------------ */
+
+.wm-help-line {
+	color: var(--wm-muted);
+	font-size: 0.75rem;
+	line-height: 1.5;
+}
+
+.wm-diag-note {
+	color: var(--wm-faint);
+	font-size: 0.7rem;
+	line-height: 1.5;
+	margin-top: 6px;
+}
+
+.wm-log-toolbar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-bottom: 2px;
+	min-width: 0;
+}
+
+.wm-log-filter {
+	flex: 1 1 220px;
+	min-width: 0;
+	font-size: 11px;
+	padding: 3px 8px;
+	height: auto;
+}
+
+.wm-log-pre {
+	color: var(--wm-muted);
+	font-size: 11px;
+	max-height: 280px;
+	overflow-y: auto;
+	margin: 6px 0 0;
+	white-space: pre-wrap;
+	word-break: break-word;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	line-height: 1.45;
+}
+
+.wm-log-pre.wm-log-empty {
+	color: var(--wm-faint);
+	font-style: italic;
+}
+
+.wm-conn-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: 8px;
+}
+
+.wm-conn-row {
+	background: var(--wm-surface-2);
+	border: 1px solid var(--wm-border);
+	border-radius: 6px;
+	padding: 8px 10px;
+	min-width: 0;
+}
+
+.wm-conn-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.wm-conn-label {
+	color: var(--wm-muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.wm-conn-detail {
+	color: var(--wm-text);
+	font-size: 12px;
+	margin-top: 5px;
+	word-break: break-word;
+	line-height: 1.4;
+}
+
+.wm-conn-sub {
+	color: var(--wm-muted);
+	font-size: 11px;
+	margin-top: 3px;
+	word-break: break-word;
+}
+
+.wm-chan-radio {
+	padding: 8px 0;
+	border-top: 1px solid var(--wm-surface-2);
+}
+
+.wm-log-toolbar + .wm-chan-radio {
+	border-top: none;
+	padding-top: 4px;
+}
+
+.wm-chan-head {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 10px;
+}
+
+.wm-chan-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 11px;
+	margin-top: 6px;
+}
+
+.wm-chan-table th {
+	text-align: left;
+	padding: 3px 6px;
+	font-weight: normal;
+	color: var(--wm-muted);
+	border-bottom: 1px solid var(--wm-border);
+	white-space: nowrap;
+}
+
+.wm-chan-table td {
+	padding: 3px 6px;
+	color: var(--wm-text);
+	border-bottom: 1px solid var(--wm-surface-2);
+	vertical-align: middle;
+	word-break: break-word;
+}
+
+.wm-chan-table tr:last-child td {
+	border-bottom: none;
+}
+
+.wm-dfs-section {
+	margin-top: 6px;
+}
+
+.wm-dfs-section .wm-section-label {
+	margin-top: 8px;
+}
+
+.wm-dfs-count {
+	color: var(--wm-warn);
+	font-size: 12px;
+}
+
+.wm-dfs-pre {
+	max-height: 140px;
+}
+
+.wm-roam-list {
+	display: flex;
+	flex-direction: column;
+	max-height: 300px;
+	overflow-y: auto;
+}
+
+.wm-roam-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+	padding: 6px 0;
+	border-bottom: 1px solid var(--wm-surface-2);
+}
+
+.wm-roam-row:last-child {
+	border-bottom: none;
+}
+
+.wm-roam-client {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
+}
+
+.wm-roam-caps {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.wm-roam-chips {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.wm-roam-chip {
+	display: inline-block;
+	padding: 1px 6px;
+	border-radius: 3px;
+	font-size: 11px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	border: 1px solid transparent;
+	white-space: nowrap;
+}
+
+.wm-roam-on {
+	color: var(--wm-ok);
+	background: var(--wm-ok-soft);
+	border-color: var(--wm-ok-border);
+}
+
+.wm-roam-off {
+	color: var(--wm-muted);
+	background: var(--wm-neutral-soft);
+	border-color: var(--wm-border);
+}
+
+.wm-roam-unknown {
+	color: var(--wm-faint);
+	background: transparent;
+	border-color: var(--wm-border);
+	border-style: dashed;
+}
+
+.wm-roam-help {
+	margin-top: 10px;
+	padding-top: 8px;
+	border-top: 1px solid var(--wm-border);
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+@media (max-width: 600px) {
+	.wm-log-filter {
+		flex-basis: 100%;
+	}
+
+	.wm-chan-table th,
+	.wm-chan-table td {
+		padding: 3px 4px;
+	}
+}

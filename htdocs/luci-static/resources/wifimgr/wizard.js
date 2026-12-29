@@ -44,14 +44,22 @@ async function load_all() {
 }
 
 // Load diagnostics data (heavier, not polled at main interval).
-async function load_diag() {
-    const [sysinfoRes, logsRes] = await Promise.all([
+async function load_diag(opts) {
+    opts = opts || {};
+    const includeChannels = opts.channels === true;
+    const [sysinfoRes, logsRes, dmesgRes, connRes, chanRes] = await Promise.all([
         wireless.system_get_info(),
-        wireless.system_get_logs()
+        wireless.system_get_logs(),
+        wireless.system_get_dmesg(),
+        wireless.connectivity_check(),
+        includeChannels ? wireless.channel_diagnostics_get() : Promise.resolve(null)
     ]);
     return {
-        sysinfo: sysinfoRes.ok ? sysinfoRes.data : null,
-        logs:    logsRes
+        sysinfo:      sysinfoRes.ok ? sysinfoRes.data : null,
+        logs:         logsRes,
+        dmesg:        dmesgRes,
+        connectivity: connRes && connRes.ok ? connRes.data : null,
+        channels:     chanRes && chanRes.ok ? chanRes.data : null
     };
 }
 

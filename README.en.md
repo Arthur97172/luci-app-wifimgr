@@ -6,7 +6,7 @@ A general-purpose WiFi management plugin for OpenWrt / LuCI: manage wireless net
 
 The page lives under **Network → WiFi Manager** (`admin/network/wifimgr`) and has four tabs: **Network Management**, **Radio Management**, **Network Diagnostics** and **Running Logs**. Connected clients are shown in the **Clients** section below the network list on the Network Management tab.
 
-Current version: **1.6.0-r1**.
+Current version: **1.7.0-r1**.
 
 ## Installation
 
@@ -83,7 +83,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 - Lists connected clients (including MLO clients) with MAC, hostname, IP address, SSID, signal, TX/RX rates, WiFi generation, cumulative download / upload traffic since association and connection state.
 - IP and hostname are resolved automatically from DHCP leases and the ARP table (including per-link MLO MACs); cumulative traffic comes from the `iw station dump` TX/RX byte counters and resets when the client reconnects.
-- Expanding a client shows per-link details and Neg-TTLM, and allows disconnecting that client.
+- Expanding a client shows per-link details, Neg-TTLM, 802.11r / 11k / 11v roaming capabilities, and allows disconnecting that client.
 - Filter clients by SSID or radio, search by MAC / hostname / IP / SSID, and sort by signal, speed, traffic, connected time, hostname, SSID, IP or MAC; filters and sorting persist across automatic polling updates.
 - In addition to cumulative traffic, a live download / upload throughput rate is calculated for each client between polls (sampled about every 10 seconds).
 - Shows total clients, WiFi 7 client count and average signal.
@@ -100,20 +100,23 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 ### Network Diagnostics
 
-- Chipset / driver / hardware ID, firmware version, WiFi temperature, SoC temperature, country / regulatory domain and kernel version.
+- Chipset / driver / hardware ID, firmware version, country / regulatory domain and kernel version.
+- Connectivity check: checks the default gateway (ICMP), DNS resolution of `openwrt.org`, and Internet reachability via `1.1.1.1` / `8.8.8.8`, showing latency and per-attempt results, with a manual re-test button.
 - Radio statistics (including actual / configured TX power per radio) and recent throughput sparklines.
+- Channel interference and DFS: per-radio channel / width / channel busy percentage / noise, co-channel and overlapping AP lists (SSID, BSSID, signal, channel, width, interference type), and DFS / radar events matched from the kernel and system logs. Opening Network Diagnostics does not run a channel scan automatically; click Run scan to collect and display interference data.
+- Client roaming capabilities: lists connected clients' 802.11r / 802.11k / 802.11v support, negotiated AKM and an explanation of each capability.
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
 - Configuration backup / restore and snapshots: download a JSON bundle covering `wireless`, `network`, `dhcp` and `firewall`, preview the current configs or upload a backup to inspect section summaries and contents before restoring selected files; a snapshot of the current configuration is created automatically before every restore or rollback (stored in `/etc/wifimgr-snapshots/`, up to 10 kept), and snapshots can be created, previewed or rolled back from the Snapshots dialog. Writes are verified and related network / DHCP / firewall / WiFi services are reloaded as needed. Legacy plain wireless `.txt` backups remain supported.
-- LuCI update card: shows the installed full version (`1.6.0-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
+- LuCI update card: shows the installed full version (`1.7.0-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
 
 ### Running Logs
 
-- View, download and clear the system log; the log is always displayed without expanding, and the log area stays visible after clearing.
+- View, filter (space-separated keywords matched with AND), download and clear the system log; the log is always displayed without expanding, and the log area stays visible after clearing.
 - If the optional `mlo-steerd` dynamic MLO link steering daemon is installed (script `/root/mlo-steerd.sh`, running process or UCI config present), an extra `mlo-steerd` card appears on this tab with daemon start/stop, steering mode (Auto / All links ON / 5G only) and daemon log; it is hidden when the daemon is not installed.
 
 ## Device compatibility
 
-- Not limited to MT7996 / BPI-R4. The backend discovers PHYs, radios, bands and hardware dynamically from `/sys/class/ieee80211/phy*`, `iw dev`, `iw phy`, UCI, sysfs and the kernel log, so it works with generic OpenWrt WiFi devices.
+- Not limited to MT7996 / BPI-R4. The backend discovers PHYs, radios, bands and hardware dynamically from `/sys/class/ieee80211/*`, `iw dev`, `iw phy`, UCI, sysfs and the kernel log, so it works with generic OpenWrt WiFi devices.
 - Explicitly supported wireless chipsets / platforms:
   - **MediaTek mt76 / mt7996 family**: MT7996 / MT7996AV, MT7995 / MT7995AV, MT7992 / MT7991
   - **MediaTek mt7925**: MT7925 / MT7927
@@ -124,7 +127,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Antenna counting supports both legacy `antenna_mask` and newer `Band N:` NSS / streams output.
 - When `hostapd_cli` / `wpa_cli` are missing, the plugin falls back to hostapd ubus `get_status` / `get_clients` / `del_client` and `iw dev <if> link`, so status, client lists and disconnect work on newer OpenWrt builds.
 - Firmware version falls back to the kernel log when mt76 debugfs is absent; non-mt76 drivers hide mt76-only SKU / TX-power-mode and advanced radio knobs while keeping generic channel, width, power and country settings.
-- hwmon temperatures, DFS state and mt76 debug data are matched to the actual PHY automatically; the MT7996-family boot-time TX power fix only runs when the mt76 `sku_disable` debugfs entry exists and is skipped on other devices.
+- DFS state and mt76 debug data are matched to the actual PHY automatically; the MT7996-family boot-time TX power fix only runs when the mt76 `sku_disable` debugfs entry exists and is skipped on other devices.
 - The 6 GHz band is automatically restricted to WPA3 / OWE encryption, and channel, width and encryption options follow the bands actually available.
 
 ## Interface

@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: luci-app-wifimgr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 00:00+0000\n"
-"PO-Revision-Date: 2026-12-27 00:00+0000\n"
+"POT-Creation-Date: 2026-12-29 00:00+0000\n"
+"PO-Revision-Date: 2026-12-29 00:00+0000\n"
 "Last-Translator: Arthur97172 <Arthur97172@users.noreply.github.com>\n"
 "Language-Team: Chinese (Simplified)\n"
 "Language: zh_Hans\n"
@@ -1481,9 +1481,6 @@ msgstr "塔吉克斯坦"
 msgid "Tanzania"
 msgstr "坦桑尼亚"
 
-msgid "Temp:"
-msgstr "温度："
-
 msgid "Thailand"
 msgstr "泰国"
 
@@ -2400,10 +2397,190 @@ msgid "Legacy wireless backup: only /etc/config/wireless will be restored."
 msgstr "旧版无线备份：只会恢复 /etc/config/wireless。"
 
 msgid "Backs up wireless, network, DHCP and firewall configurations. A snapshot of the current configuration is created automatically before every restore or rollback (up to 10 kept)."
-msgstr "备份无线、网络、DHCP、防火墙和无线定时配置。每次恢复或回滚前会自动创建当前配置的快照（最多保留 10 个）。"
+msgstr "备份无线、网络、DHCP 和防火墙配置。每次恢复或回滚前会自动创建当前配置的快照（最多保留 10 个）。"
 
 msgid "CONFIG BACKUP & SNAPSHOTS"
 msgstr "配置备份与快照"
 
 msgid "Invalid parameters"
 msgstr "参数无效"
+
+msgid "%s DFS / radar event(s) found"
+msgstr "找到 %s 条 DFS / 雷达事件"
+
+msgid "%s MHz"
+msgstr "%s MHz"
+
+msgid "%s ms"
+msgstr "%s ms"
+
+msgid "802.11k — Radio Resource Measurement: client reports neighbor measurement support (RRM enabled capabilities)."
+msgstr "802.11k — 无线资源测量：客户端可报告邻居测量支持（RRM 启用能力）。"
+
+msgid "802.11r — Fast BSS Transition (FT): client negotiated an FT AKM or preauthentication."
+msgstr "802.11r — 快速 BSS 转换（FT）：客户端协商了 FT AKM 或预认证。"
+
+msgid "802.11v — BSS Transition Management: client advertises network-assisted roaming support in Extended Capabilities."
+msgstr "802.11v — BSS 转换管理：客户端在扩展能力中声明支持网络辅助漫游。"
+
+msgid "BSSID"
+msgstr "BSSID"
+
+msgid "Busy"
+msgstr "繁忙"
+
+msgid "CH"
+msgstr "信道"
+
+msgid "CHANNEL INTERFERENCE & DFS"
+msgstr "信道干扰与 DFS"
+
+msgid "CLIENT ROAMING CAPABILITIES"
+msgstr "客户端漫游能力"
+
+msgid "CONNECTIVITY CHECK"
+msgstr "连通性检测"
+
+msgid "No channel scan data yet. Click Run scan to analyze channel interference."
+msgstr "尚未运行信道扫描。点击“运行扫描”分析信道干扰。"
+
+msgid "Checks the default gateway (ICMP), DNS resolution of openwrt.org, and Internet reachability via 1.1.1.1 / 8.8.8.8."
+msgstr "检测默认网关（ICMP）、openwrt.org 的 DNS 解析，以及通过 1.1.1.1 / 8.8.8.8 的互联网连通性。"
+
+msgid "Co-channel"
+msgstr "同信道"
+
+msgid "Command failed"
+msgstr "命令失败"
+
+msgid "Connectivity check unavailable."
+msgstr "连通性检测不可用。"
+
+msgid "DFS / radar events"
+msgstr "DFS / 雷达事件"
+
+msgid "DFS events are matched from kernel and system log entries containing radar, DFS, CAC or channel-switch messages."
+msgstr "DFS 事件是从包含 radar、DFS、CAC 或信道切换消息的内核日志和系统日志中匹配得到的。"
+
+msgid "DFS status"
+msgstr "DFS 状态"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "DNS lookup failed"
+msgstr "DNS 解析失败"
+
+msgid "Data is reported by the AP after association. A feature only works when both the client and AP support it and roaming is configured."
+msgstr "数据由 AP 在客户端关联后上报。仅当客户端和 AP 均支持该功能且已配置漫游时，该功能才会生效。"
+
+
+msgid "Filter logs (space-separated keywords)"
+msgstr "过滤日志（以空格分隔关键词）"
+
+msgid "Gateway"
+msgstr "网关"
+
+msgid "Hidden"
+msgstr "隐藏"
+
+msgid "Interference lists other APs sharing or overlapping the active channel. Busy percentage is measured from the radio survey."
+msgstr "干扰列表显示共享或重叠当前活动信道的其他 AP。繁忙百分比来自射频 survey 测量。"
+
+msgid "Internet"
+msgstr "互联网"
+
+msgid "Invalid gateway address"
+msgstr "网关地址无效"
+
+msgid "Invalid target"
+msgstr "目标无效"
+
+
+
+msgid "Last checked: %s"
+msgstr "上次检测：%s"
+
+msgid "No DFS / radar events found in the kernel or system logs."
+msgstr "内核日志或系统日志中未发现 DFS / 雷达事件。"
+
+msgid "No active radios."
+msgstr "没有启用的射频。"
+
+msgid "No co-channel or overlapping APs detected."
+msgstr "未检测到同信道或重叠信道的 AP。"
+
+msgid "No connected clients."
+msgstr "没有已连接的客户端。"
+
+msgid "No default gateway"
+msgstr "没有默认网关"
+
+msgid "No log entries."
+msgstr "没有日志条目。"
+
+msgid "No matches in %s lines"
+msgstr "在 %s 行中未找到匹配项"
+
+msgid "No matching log lines."
+msgstr "没有匹配的日志行。"
+
+msgid "No reply"
+msgstr "无响应"
+
+msgid "Not reported"
+msgstr "未上报"
+
+msgid "Not supported"
+msgstr "不支持"
+
+msgid "Pass"
+msgstr "通过"
+
+msgid "Overlap"
+msgstr "重叠"
+
+msgid "Ping failed"
+msgstr "Ping 失败"
+
+msgid "Reachable"
+msgstr "可达"
+
+
+
+msgid "Roaming"
+msgstr "漫游"
+
+msgid "Run scan"
+msgstr "运行扫描"
+
+msgid "Run test"
+msgstr "运行检测"
+
+msgid "Scan data unavailable on this radio."
+msgstr "此射频的扫描数据不可用。"
+
+msgid "Server: %s"
+msgstr "服务器：%s"
+
+msgid "Showing %s of %s matching lines"
+msgstr "显示匹配的 %s 行，共 %s 行"
+
+msgid "Showing last %s of %s lines"
+msgstr "显示最后 %s 行，共 %s 行"
+
+msgid "Supported"
+msgstr "支持"
+
+msgid "Testing…"
+msgstr "检测中…"
+
+msgid "Tests: %s"
+msgstr "检测结果：%s"
+
+msgid "Timed out"
+msgstr "超时"
+
+
+msgid "via %s"
+msgstr "经由 %s"

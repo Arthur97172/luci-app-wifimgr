@@ -67,6 +67,9 @@ var _formTouchBound = false; // document-level change/input listeners registered
 var _clientUi = { q: '', ssid: '', radio: '', sort: 'signal-desc' }; // client filter/sort state — survives polls
 var _clientRatePrev = {}; // MAC → { ts, tx, rx } previous sample
 var _clientRates = {};    // MAC → { down, up, ts } bytes/second
+var _logFilters = { sys: '' }; // Running Logs keyword filter — survives refreshes
+var _pageEl = null; // root page element for focus checks
+var _diagLoading = false; // prevents overlapping diagnostics/channel scans
 
 // ── STATIC TAB LIST ───────────────────────────────────────────────────────────
 // Networks (including connected Clients) | Radios | Network Diagnostics | Running Logs
@@ -3931,6 +3934,9 @@ function renderClients(data) {
                     });
                     b.appendChild(flags);
                 }
+                if (c.roaming) {
+                    b.appendChild(rowEl(lbl('Roaming'), roamingChips(c.roaming)));
+                }
 
                 if (c.hostname || c.ip_address) {
                     b.appendChild(rowEl(lbl('Hostname'), val(c.hostname || '—')));
@@ -5264,6 +5270,321 @@ function renderBackupCard() {
     return card(spClass('CONFIG BACKUP & SNAPSHOTS', 'wm-card-title'), body);
 }
 
+// ── DIAGNOSTICS HELPERS (connectivity / channels / roaming) ─────────────────
+
+function connErrorText(code) {
+    switch (code) {
+        case 'no_gateway':      return tr('No default gateway');
+        case 'invalid_gateway': return tr('Invalid gateway address');
+        case 'no_reply':        return tr('No reply');
+        case 'timeout':         return tr('Timed out');
+        case 'resolve_failed':  return tr('DNS lookup failed');
+        case 'ping_failed':     return tr('Ping failed');
+        case 'invalid_target':  return tr('Invalid target');
+        case 'exec_failed':     return tr('Command failed');
+        default:                return tr('Failed');
+    }
+}
+
+function latencyPart(ms) {
+    return ms != null ? ' · ' + tfmt('%s ms', ms) : '';
+}
+
+function renderConnectivityCard(conn) {
+    var status = sp('', 'font-size:11px;color:var(--wm-muted)');
+    var testBtn = btnSecondary('Run test', function() {
+        if (testBtn.disabled) return;
+        testBtn.disabled = true;
+        testBtn.style.opacity = '0.6';
+        testBtn.textContent = tr('Testing…');
+        status.textContent = '';
+        wireless.connectivity_check().then(function(res) {
+            if (!res || !res.ok) {
+                testBtn.disabled = false;
+                testBtn.style.opacity = '';
+                testBtn.textContent = tr('Run test');
+                status.textContent = tfmt('Error: %s', connErrorText(res && res.error));
+                return;
+            }
+            if (_diag) _diag.connectivity = res.data;
+            refreshTab('diagnostics');
+        }).catch(function(e) {
+            testBtn.disabled = false;
+            testBtn.style.opacity = '';
+            testBtn.textContent = tr('Run test');
+            status.textContent = tfmt('Error: %s', humanError(e && e.message ? e.message : String(e || '')));
+        });
+    });
+    testBtn.style.cssText = 'font-size:11px;padding:2px 10px';
+
+    var body = node('div', {});
+    body.appendChild(node('div', { 'class': 'wm-log-toolbar' }, testBtn, status));
+
+    if (!conn) {
+        body.appendChild(node('div', { 'class': 'wm-help-line' }, 'Connectivity check unavailable.'));
+        return card(spClass('CONNECTIVITY CHECK', 'wm-card-title'), body);
+    }
+
+    var gw   = conn.gateway || {};
+    var dns  = conn.dns || {};
+    var inet = conn.internet || {};
+    var grid = node('div', { 'class': 'wm-conn-grid' });
+
+    function metricRow(label, ok, detail, sub) {
+        var row = node('div', { 'class': 'wm-conn-row' });
+        row.appendChild(node('div', { 'class': 'wm-conn-head' },
+            spClass(label, 'wm-conn-label'),
+            node('span', { 'class': 'wm-badge ' + (ok ? 'wm-badge-ok' : 'wm-badge-danger') }, ok ? 'Pass' : 'Failed')));
+        row.appendChild(node('div', { 'class': 'wm-conn-detail' }, detail));
+        if (sub) row.appendChild(node('div', { 'class': 'wm-conn-sub' }, sub));
+        return row;
+    }
+
+    // Gateway
+    var gwSubParts = [];
+    if (gw.ip) gwSubParts.push(gw.ip);
+    if (gw.dev) gwSubParts.push(tfmt('via %s', gw.dev));
+    var gwDetail = gw.ok ? (gw.latency_ms != null ? tfmt('%s ms', gw.latency_ms) : tr('Reachable'))
+        : connErrorText(gw.error || (gw.ip ? 'no_reply' : 'no_gateway'));
+    grid.appendChild(metricRow('Gateway', !!gw.ok, gwDetail, gwSubParts.join(' · ')));
+
+    // DNS
+    var dnsAddrs = (dns.addresses || []).join(', ');
+    var dnsDetail = dns.ok
+        ? (dns.host || 'openwrt.org') + (dnsAddrs ? ' → ' + dnsAddrs : '')
+        : connErrorText(dns.error || 'resolve_failed');
+    var dnsSubParts = [];
+    if (dns.server) dnsSubParts.push(tfmt('Server: %s', dns.server));
+    if (dns.ok && dns.latency_ms != null) dnsSubParts.push(tfmt('%s ms', dns.latency_ms));
+    grid.appendChild(metricRow('DNS', !!dns.ok, dnsDetail, dnsSubParts.join(' · ')));
+
+    // Internet
+    var inetDetail = inet.ok
+        ? (inet.target || '1.1.1.1') + latencyPart(inet.latency_ms)
+        : connErrorText(inet.error || 'no_reply');
+    var attempts = Array.isArray(inet.attempts) ? inet.attempts : [];
+    var attemptStr = attempts.map(function(a) {
+        var t = a && a.target ? a.target : '?';
+        return t + ' ' + (a && a.ok ? '✓' : '✗');
+    }).join(' · ');
+    grid.appendChild(metricRow('Internet', !!inet.ok, inetDetail,
+        attemptStr ? tfmt('Tests: %s', attemptStr) : ''));
+
+    body.appendChild(grid);
+    if (conn.checked_at) {
+        body.appendChild(node('div', { 'class': 'wm-diag-note' },
+            tfmt('Last checked: %s', new Date(conn.checked_at).toLocaleTimeString())));
+    }
+    body.appendChild(node('div', { 'class': 'wm-diag-note' },
+        'Checks the default gateway (ICMP), DNS resolution of openwrt.org, and Internet reachability via 1.1.1.1 / 8.8.8.8.'));
+
+    return card(spClass('CONNECTIVITY CHECK', 'wm-card-title'), body);
+}
+
+function extractDfsEvents(diag) {
+    if (!diag) return [];
+    var re = /(?:^|[^a-z])(?:radar|dfs|cac)(?:[^a-z]|$)|channel switch|pre-?cac/i;
+    var out = [];
+    function collect(text, source) {
+        if (text == null) return;
+        String(text).split('\n').forEach(function(line) {
+            if (line && re.test(line)) out.push({ source: source, line: line });
+        });
+    }
+    collect(diag.dmesg, 'kernel');
+    collect(diag.logs, 'syslog');
+    if (out.length > 50) out = out.slice(-50);
+    return out;
+}
+
+function chanStat(label, value, color) {
+    return node('span', { style: 'font-size:12px;white-space:nowrap' },
+        sp(label, 'color:var(--wm-muted)'),
+        document.createTextNode(' '),
+        sp(value, 'color:' + (color || 'var(--wm-text)')));
+}
+
+function renderChannelDiagCard(chdiag, diag) {
+    var status = sp('', 'font-size:11px;color:var(--wm-muted)');
+    var scanBtn = btnSecondary('Run scan', function() {
+        if (scanBtn.disabled) return;
+        scanBtn.disabled = true;
+        scanBtn.style.opacity = '0.6';
+        scanBtn.textContent = tr('Scanning…');
+        status.textContent = '';
+        wireless.channel_diagnostics_get().then(function(res) {
+            if (!res || !res.ok) {
+                scanBtn.disabled = false;
+                scanBtn.style.opacity = '';
+                scanBtn.textContent = tr('Run scan');
+                status.textContent = tfmt('Error: %s', humanError((res && res.error) || 'failed'));
+                return;
+            }
+            if (_diag) _diag.channels = res.data;
+            refreshTab('diagnostics');
+        }).catch(function(e) {
+            scanBtn.disabled = false;
+            scanBtn.style.opacity = '';
+            scanBtn.textContent = tr('Run scan');
+            status.textContent = tfmt('Error: %s', humanError(e && e.message ? e.message : String(e || '')));
+        });
+    });
+    scanBtn.style.cssText = 'font-size:11px;padding:2px 10px';
+
+    var body = node('div', {});
+    body.appendChild(node('div', { 'class': 'wm-log-toolbar' }, scanBtn, status));
+
+    var radios = chdiag && Array.isArray(chdiag.radios) ? chdiag.radios : [];
+    if (!chdiag) {
+        body.appendChild(node('div', { 'class': 'wm-help-line' },
+            'No channel scan data yet. Click Run scan to analyze channel interference.'));
+    } else if (!radios.length) {
+        body.appendChild(node('div', { 'class': 'wm-help-line' }, 'No active radios.'));
+    } else {
+        radios.forEach(function(rd) {
+            var wrap = node('div', { 'class': 'wm-chan-radio' });
+            var head = node('div', { 'class': 'wm-chan-head' });
+            head.appendChild(bandPill(rd.id));
+            if (rd.ifname) head.appendChild(sp(rd.ifname, 'color:var(--wm-faint);font-size:11px;font-family:monospace'));
+            if (rd.dfs_channel) head.appendChild(node('span', { 'class': 'wm-badge wm-badge-warn' }, 'DFS'));
+
+            var busy = rd.busy_pct != null ? rd.busy_pct : rd.chan_util;
+            var busyColor = busy == null ? 'var(--wm-muted)'
+                : busy >= 70 ? 'var(--wm-danger)'
+                : busy >= 50 ? 'var(--wm-warn)' : 'var(--wm-ok)';
+            var chStr = rd.channel != null
+                ? String(rd.channel) + (rd.freq ? ' (' + rd.freq + ' MHz)' : '') : '—';
+            head.appendChild(chanStat('CH', chStr));
+            if (rd.width_mhz) head.appendChild(chanStat('Width', rd.width_mhz + ' MHz'));
+            head.appendChild(chanStat('Busy', busy != null ? Math.round(busy) + '%' : 'n/a', busyColor));
+            if (rd.noise != null) head.appendChild(chanStat('Noise', rd.noise + ' dBm'));
+            head.appendChild(chanStat('Co-channel', String(rd.co_channel_count || 0),
+                (rd.co_channel_count || 0) > 0 ? 'var(--wm-warn)' : 'var(--wm-text)'));
+            head.appendChild(chanStat('Overlap', String(rd.overlap_count || 0),
+                (rd.overlap_count || 0) > 0 ? 'var(--wm-warn)' : 'var(--wm-text)'));
+            wrap.appendChild(head);
+
+            if (!rd.scan_available) {
+                wrap.appendChild(node('div', { 'class': 'wm-help-line' }, 'Scan data unavailable on this radio.'));
+            } else if (!rd.interfering || !rd.interfering.length) {
+                wrap.appendChild(node('div', { 'class': 'wm-help-line' }, 'No co-channel or overlapping APs detected.'));
+            } else {
+                var tbl = node('table', { 'class': 'wm-chan-table' });
+                var th = node('tr', {});
+                ['SSID', 'BSSID', 'Signal', 'CH', 'Width', 'Type'].forEach(function(h) {
+                    th.appendChild(node('th', {}, h));
+                });
+                tbl.appendChild(th);
+                rd.interfering.forEach(function(ap) {
+                    var trEl = node('tr', {});
+                    function td(txt, style) {
+                        var cell = node('td', style ? { style: style } : {});
+                        cell.appendChild(document.createTextNode(txt == null ? '—' : String(txt)));
+                        return cell;
+                    }
+                    trEl.appendChild(td(ap.ssid || tr('Hidden')));
+                    trEl.appendChild(td(ap.bssid || '—', 'font-family:monospace;font-size:10.5px'));
+                    var sigCell = node('td', {});
+                    if (ap.signal != null) {
+                        var sc = ap.signal >= -65 ? 'var(--wm-ok)'
+                            : ap.signal >= -75 ? 'var(--wm-warn)' : 'var(--wm-danger)';
+                        sigCell.appendChild(sp(ap.signal + ' dBm', 'color:' + sc));
+                    } else {
+                        sigCell.appendChild(sp('—', 'color:var(--wm-faint)'));
+                    }
+                    trEl.appendChild(sigCell);
+                    trEl.appendChild(td(ap.channel != null ? ap.channel : (ap.freq && ap.freq < 3000 ? ap.freq : (ap.freq ? tfmt('%s MHz', ap.freq) : '—'))));
+                    trEl.appendChild(td(ap.width_mhz ? ap.width_mhz + ' MHz' : '—'));
+                    var relCell = node('td', {});
+                    var co = ap.relation === 'co-channel';
+                    relCell.appendChild(node('span', {
+                        'class': 'wm-badge ' + (co ? 'wm-badge-warn' : 'wm-badge-neutral')
+                    }, co ? 'Co-channel' : 'Overlap'));
+                    trEl.appendChild(relCell);
+                    tbl.appendChild(trEl);
+                });
+                wrap.appendChild(node('div', { 'class': 'wm-table-wrap' }, tbl));
+            }
+            body.appendChild(wrap);
+        });
+    }
+
+    // DFS / radar event summary
+    var dfsWrap = node('div', { 'class': 'wm-dfs-section' });
+    dfsWrap.appendChild(spClass('DFS / radar events', 'wm-section-label'));
+    if (chdiag && chdiag.dfs_status) {
+        dfsWrap.appendChild(node('div', { 'class': 'wm-diag-meta-row' },
+            spClass('DFS status', 'wm-diag-meta-label'),
+            spClass(String(chdiag.dfs_status), 'wm-diag-meta-value')));
+    }
+    var events = extractDfsEvents(diag);
+    if (!events.length) {
+        dfsWrap.appendChild(node('div', { 'class': 'wm-help-line' },
+            'No DFS / radar events found in the kernel or system logs.'));
+    } else {
+        dfsWrap.appendChild(node('div', { 'class': 'wm-dfs-count' },
+            tfmt('%s DFS / radar event(s) found', events.length)));
+        var evPre = node('pre', { 'class': 'wm-log-pre wm-dfs-pre' });
+        evPre.textContent = events.map(function(e) { return '[' + e.source + '] ' + e.line; }).join('\n');
+        dfsWrap.appendChild(evPre);
+    }
+    dfsWrap.appendChild(node('div', { 'class': 'wm-diag-note' },
+        'DFS events are matched from kernel and system log entries containing radar, DFS, CAC or channel-switch messages.'));
+    body.appendChild(dfsWrap);
+    body.appendChild(node('div', { 'class': 'wm-diag-note' },
+        'Interference lists other APs sharing or overlapping the active channel. Busy percentage is measured from the radio survey.'));
+
+    return card(spClass('CHANNEL INTERFERENCE & DFS', 'wm-card-title'), body);
+}
+
+function roamingChip(label, supported, known) {
+    var cls = !known ? 'wm-roam-chip wm-roam-unknown'
+        : supported ? 'wm-roam-chip wm-roam-on' : 'wm-roam-chip wm-roam-off';
+    var txt = label + (known ? (supported ? ' ✓' : ' ✗') : ' ?');
+    var title = !known ? 'Not reported' : supported ? 'Supported' : 'Not supported';
+    return node('span', { 'class': cls, title: title }, txt);
+}
+
+function roamingChips(roam) {
+    var known = !!(roam && roam.known);
+    return node('span', { 'class': 'wm-roam-chips' },
+        roamingChip('11r', !!(roam && roam.r), known),
+        roamingChip('11k', !!(roam && roam.k), known),
+        roamingChip('11v', !!(roam && roam.v), known));
+}
+
+function renderRoamingCard(clients) {
+    var body = node('div', {});
+    var list = clients || [];
+    if (!list.length) {
+        body.appendChild(node('div', { 'class': 'wm-help-line' }, 'No connected clients.'));
+    } else {
+        var wrap = node('div', { 'class': 'wm-roam-list' });
+        list.forEach(function(c) {
+            var row = node('div', { 'class': 'wm-roam-row' });
+            var left = node('div', { 'class': 'wm-roam-client' });
+            left.appendChild(sp(c.mac, 'color:var(--wm-strong);font-family:monospace;font-size:12px'));
+            if (c.hostname) left.appendChild(sp(c.hostname, 'color:var(--wm-text);font-size:12px'));
+            if (c.ip_address) left.appendChild(sp(c.ip_address, 'color:var(--wm-info);font-size:11px;font-family:monospace'));
+            row.appendChild(left);
+            var right = node('div', { 'class': 'wm-roam-caps' });
+            right.appendChild(roamingChips(c.roaming));
+            if (c.roaming && c.roaming.known && c.roaming.akm)
+                right.appendChild(sp(c.roaming.akm, 'color:var(--wm-muted);font-size:11px;font-family:monospace;white-space:nowrap'));
+            row.appendChild(right);
+            wrap.appendChild(row);
+        });
+        body.appendChild(wrap);
+    }
+    body.appendChild(node('div', { 'class': 'wm-roam-help' },
+        node('div', { 'class': 'wm-help-line' }, '802.11r — Fast BSS Transition (FT): client negotiated an FT AKM or preauthentication.'),
+        node('div', { 'class': 'wm-help-line' }, '802.11k — Radio Resource Measurement: client reports neighbor measurement support (RRM enabled capabilities).'),
+        node('div', { 'class': 'wm-help-line' }, '802.11v — BSS Transition Management: client advertises network-assisted roaming support in Extended Capabilities.'),
+        node('div', { 'class': 'wm-help-line' }, 'Data is reported by the AP after association. A feature only works when both the client and AP support it and roaming is configured.')
+    ));
+    return card(spClass('CLIENT ROAMING CAPABILITIES', 'wm-card-title'), body);
+}
+
 function renderDiagnostics(diag) {
     var el  = node('div', {});
 
@@ -5282,27 +5603,7 @@ function renderDiagnostics(diag) {
 
     function diagTitle(text) { return spClass(text, 'wm-card-title'); }
 
-    // Thermal inline — compact, tucked into Firmware card footer
-    var wifiTemp = sysinfo.wifi_temp || {};
-    var thermal  = sysinfo.thermal  || {};
-    var TEMP_BANDS = [['band0','2.4G'],['band1','5G'],['band2','6G']];
-    var socTemps = ['eth2p5g-thermal','eth2p5g-1-thermal'].map(function(n) { return thermal[n]; }).filter(function(v) { return v != null; });
-    var tempRow = node('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:6px;border-top:1px solid var(--wm-border)' },
-        sp('Temp:', 'color:var(--wm-faint);font-size:11px')
-    );
-    TEMP_BANDS.forEach(function(b) {
-        var mc = wifiTemp[b[0]];
-        if (mc == null) return;
-        var t = Math.round(mc / 1000);
-        var c = t > 80 ? 'var(--wm-danger)' : t > 65 ? 'var(--wm-warn)' : 'var(--wm-ok)';
-        tempRow.appendChild(sp(b[1] + ' ' + t + '°', 'font-size:11px;color:' + c));
-    });
-    if (socTemps.length) {
-        var st = Math.round(Math.max.apply(null, socTemps) / 1000);
-        tempRow.appendChild(sp('SoC ' + st + '°', 'font-size:11px;color:var(--wm-faint)'));
-    }
-
-    // Device / firmware + temperature card
+    // Device / firmware card
     var devRows = [];
     if (sysinfo.chipset) devRows.push([tr('Chipset'), sysinfo.chipset]);
     if (sysinfo.driver)  devRows.push([tr('Driver'), sysinfo.driver]);
@@ -5318,9 +5619,14 @@ function renderDiagnostics(diag) {
         devInfoEl,
         node('div', { 'class': 'wm-diag-fw' },
             spClass(tr('Firmware'), 'wm-diag-meta-label'),
-            node('pre', { 'class': 'wm-pre wm-diag-fw-value' }, sysinfo.fw_version || '—')),
-        tempRow
+            node('pre', { 'class': 'wm-pre wm-diag-fw-value' }, sysinfo.fw_version || '—'))
     ));
+
+    // Gateway / DNS / Internet connectivity checks
+    el.appendChild(renderConnectivityCard(diag.connectivity));
+
+    // Channel interference, co-channel APs and DFS / radar events
+    el.appendChild(renderChannelDiagCard(diag.channels, diag));
 
     // Per-radio WiFi stats card (including configured Mesh Point interfaces)
     var activeRadios = radios.filter(function(r) { return r.up; });
@@ -5401,6 +5707,9 @@ function renderDiagnostics(diag) {
         });
         el.appendChild(statsCard);
     }
+
+    // 802.11r / 802.11k / 802.11v client roaming capabilities
+    el.appendChild(renderRoamingCard(clients));
 
     // Config backup / snapshots
     el.appendChild(renderBackupCard());
@@ -5627,52 +5936,117 @@ function renderSteerdCard(sd) {
     return card(spClass('mlo-steerd', 'wm-card-title'), body);
 }
 
+var LOG_VIEW_MAX = 300;
+
+function filterLogLines(lines, query) {
+    var toks = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!toks.length) return lines;
+    return lines.filter(function(line) {
+        var low = line.toLowerCase();
+        for (var i = 0; i < toks.length; i++) {
+            if (low.indexOf(toks[i]) < 0) return false;
+        }
+        return true;
+    });
+}
+
+function createLogViewer(text, filterKey, emptyText) {
+    var input = inputField(_logFilters[filterKey] || '', 'Filter logs (space-separated keywords)');
+    input.classList.add('wm-log-filter');
+    var pre = node('pre', { 'class': 'wm-log-pre' });
+    var status = sp('', 'font-size:11px;color:var(--wm-muted)');
+    var raw = text == null ? '' : String(text);
+
+    function renderView() {
+        var lines = raw ? raw.replace(/\n+$/, '').split('\n') : [];
+        var total = lines.length;
+        if (!total) {
+            pre.textContent = tr(emptyText || 'No log entries.');
+            pre.classList.add('wm-log-empty');
+            status.textContent = '';
+            return;
+        }
+        pre.classList.remove('wm-log-empty');
+        var q = input.value.trim();
+        var matched = q ? filterLogLines(lines, q) : lines;
+        if (!matched.length) {
+            pre.textContent = tr('No matching log lines.');
+            pre.classList.add('wm-log-empty');
+            status.textContent = tfmt('No matches in %s lines', total);
+            return;
+        }
+        var shown = matched.slice(-LOG_VIEW_MAX);
+        pre.textContent = shown.join('\n');
+        status.textContent = q
+            ? tfmt('Showing %s of %s matching lines', shown.length, matched.length)
+            : tfmt('Showing last %s of %s lines', shown.length, total);
+    }
+
+    input.addEventListener('input', function() {
+        _logFilters[filterKey] = input.value;
+        renderView();
+    });
+    renderView();
+
+    return {
+        input: input,
+        pre: pre,
+        status: status,
+        setText: function(t) { raw = t == null ? '' : String(t); renderView(); },
+        refresh: renderView
+    };
+}
+
+function downloadTextFile(filename, text) {
+    var blob = new Blob([text == null ? '' : String(text)], { type: 'text/plain' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+}
+
 function renderLogs(diag) {
     var el = node('div', {});
     if (!diag) {
         el.appendChild(node('div', { style: 'color:var(--wm-muted);padding:20px 0' }, 'Loading diagnostics...'));
     } else {
+        // ── System Logs ──────────────────────────────────────────────────────
         var logText = diag.logs != null ? String(diag.logs) : '';
-        var tail = logText.split('\n').slice(-100).join('\n');
-        var dlBtn = btn('Download logs', null, function() {
-            var blob = new Blob([logText], { type: 'text/plain' });
-            var url = URL.createObjectURL(blob);
-            var a = document.createElement('a');
-            a.href = url;
-            a.download = 'wifimgr-syslog.txt';
-            a.click();
-            setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-        });
+        var sysViewer = createLogViewer(logText, 'sys', 'No log entries.');
+        var dlBtn = btn('Download logs', null, function() { downloadTextFile('wifimgr-syslog.txt', logText); });
         dlBtn.style.cssText = 'font-size:11px;padding:2px 10px';
-        var logStatus = sp('', 'font-size:11px;color:var(--wm-muted);margin-left:6px');
-        var logPre = node('pre', { style: 'color:var(--wm-muted);font-size:11px;max-height:280px;overflow-y:auto;margin:6px 0 0;white-space:pre-wrap' }, tail);
         var clearBtn = btnDanger('Clear logs', function() {
             if (clearBtn.disabled) return;
             clearBtn.disabled = true;
             clearBtn.style.opacity = '0.6';
-            logStatus.textContent = '';
+            sysViewer.status.textContent = '';
             wizard.clear_logs().then(function(res) {
                 clearBtn.disabled = false;
                 clearBtn.style.opacity = '';
                 if (!res || !res.ok) {
-                    logStatus.textContent = tfmt('Error: %s', (res && res.error) || tr('failed'));
+                    sysViewer.status.textContent = tfmt('Error: %s', humanError((res && res.error) || 'failed'));
                     return;
                 }
                 // Keep the log card and clear its contents immediately; refresh data in background.
                 diag.logs = '';
-                logPre.textContent = '';
-                logStatus.textContent = tr('Logs cleared');
+                logText = '';
+                sysViewer.setText('');
+                sysViewer.status.textContent = tr('Logs cleared');
                 loadDiag();
             }).catch(function(e) {
                 clearBtn.disabled = false;
                 clearBtn.style.opacity = '';
-                logStatus.textContent = tfmt('Error: %s', String(e));
+                sysViewer.status.textContent = tfmt('Error: %s', String(e));
             });
         });
         clearBtn.style.cssText = 'font-size:11px;padding:2px 10px';
-        var btnRow = node('div', { style: 'display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:2px' }, dlBtn, clearBtn, logStatus);
-        var body = node('div', {}, btnRow, logPre);
-        el.appendChild(card(spClass('System Logs', 'wm-card-title'), body));
+        var sysToolbar = node('div', { 'class': 'wm-log-toolbar' },
+            sysViewer.input, dlBtn, clearBtn, sysViewer.status);
+        var sysBody = node('div', {}, sysToolbar, sysViewer.pre);
+        el.appendChild(card(spClass('System Logs', 'wm-card-title'), sysBody));
+
     }
 
     var steerdCard = renderSteerdCard(_steerdData);
@@ -5732,12 +6106,25 @@ function refreshAll() {
 }
 
 function loadDiag() {
-    wizard.load_diag().then(function(d) {
+    if (_diagLoading) return;
+    _diagLoading = true;
+    var prevChannels = _diag && _diag.channels;
+    // Channel interference/DFS is manual-only: keep previously scanned data,
+    // never run an iw scan automatically when opening diagnostics or polling.
+    wizard.load_diag({ channels: false }).then(function(d) {
+        _diagLoading = false;
+        if (!d.channels)
+            d.channels = prevChannels || (_diag && _diag.channels) || null;
         _diag  = d;
         _diagTs = Date.now();
-        refreshTab('diagnostics');
-        refreshTab('logs');
-    }).catch(function() {});
+        var ae = document.activeElement;
+        var editing = !!(ae && _pageEl && _pageEl.contains(ae) &&
+            /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName));
+        if (!editing) {
+            refreshTab('diagnostics');
+            refreshTab('logs');
+        }
+    }).catch(function() { _diagLoading = false; });
 }
 
 // ── MAIN VIEW ─────────────────────────────────────────────────────────────────
@@ -5769,6 +6156,9 @@ return view.extend({
         _clientUi        = { q: '', ssid: '', radio: '', sort: 'signal-desc' };
         _clientRatePrev  = {};
         _clientRates     = {};
+        _logFilters      = { sys: '' };
+        _pageEl          = null;
+        _diagLoading     = false;
         applyClientRates(data.clients || []);
 
         _onApplied = function() {
@@ -5884,6 +6274,7 @@ return view.extend({
         // ── Page ──
         var page = node('div', { 'class': 'wm-page' },
             statusDetails, tabNav, content);
+        _pageEl = page;
 
         // ── Poll ──
         poll.add(function() {
