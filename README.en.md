@@ -95,19 +95,19 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Shows band, channel, width, TX power and live state per radio.
 - Expanding each band's radio card lets you edit the WiFi mode (Legacy, N, AC, AX, BE — with only compatible choices per band), adapting the channel width list and showing or hiding options by mode; also edit channel, channel width, TX power, DFS / background radar, scan options, LPI, TWT, legacy rates, spatial reuse, explicit TxBF and preamble puncturing.
 - Each radio card has an **Advanced parameters** collapsible for Beacon Interval (15–65535 ms, default 100), RTS/CTS Threshold (0–2347, blank = off), Fragmentation Threshold (256–2346, blank = off) and Cell Density (default / Disabled / Normal / High / Very High).
-- Switch global TX power mode: regulatory (regdb), eFuse max, or manual per-radio dBm.
+- Switch global TX power mode: regulatory (regdb), eFuse max, or manual per-radio dBm. MediaTek platforms map to mt76's `txpower_mode` / `sku_idx` / `txpower`; Qualcomm ath12k platforms use standard mac80211 `txpower`: regulatory clears `txpower` so `iw phy ... set txpower auto` applies driver/regdb limits, eFuse max fixes power at the supported 30 dBm ceiling (still clamped by regulatory and hardware limits), and manual writes the fixed per-radio dBm value.
 - Scan channels to get recommended channels and nearby network counts.
 
 ### Network Diagnostics
 
 - Chipset / driver / hardware ID, firmware version, country / regulatory domain and kernel version.
-- Connectivity check: checks the default gateway (ICMP), DNS resolution of `openwrt.org`, and Internet reachability via `1.1.1.1` / `8.8.8.8`, showing latency and per-attempt results, with a manual re-test button.
+- Connectivity check: checks the default gateway (ICMP), DNS resolution of `openwrt.org`, and Internet reachability via `1.1.1.1` / `8.8.8.8`, showing latency and per-attempt results, with a manual re-test button. Opening Network Diagnostics does not run the check automatically; click Run test to collect and display results.
 - Radio statistics (including actual / configured TX power per radio) and recent throughput sparklines.
 - Channel interference and DFS: per-radio channel / width / channel busy percentage / noise, co-channel and overlapping AP lists (SSID, BSSID, signal, channel, width, interference type), and DFS / radar events matched from the kernel and system logs. Opening Network Diagnostics does not run a channel scan automatically; click Run scan to collect and display interference data.
 - Client roaming capabilities: lists connected clients' 802.11r / 802.11k / 802.11v support, negotiated AKM and an explanation of each capability.
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
 - Configuration backup / restore and snapshots: download a JSON bundle covering `wireless`, `network`, `dhcp` and `firewall`, preview the current configs or upload a backup to inspect section summaries and contents before restoring selected files; a snapshot of the current configuration is created automatically before every restore or rollback (stored in `/etc/wifimgr-snapshots/`, up to 10 kept), and snapshots can be created, previewed or rolled back from the Snapshots dialog. Writes are verified and related network / DHCP / firewall / WiFi services are reloaded as needed. Legacy plain wireless `.txt` backups remain supported.
-- LuCI update card: shows the installed full version (`1.7.0-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
+- LuCI update card: shows the installed full version (`1.8.0-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
 
 ### Running Logs
 

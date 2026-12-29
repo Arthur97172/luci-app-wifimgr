@@ -47,11 +47,12 @@ async function load_all() {
 async function load_diag(opts) {
     opts = opts || {};
     const includeChannels = opts.channels === true;
+    const includeConnectivity = opts.connectivity === true;
     const [sysinfoRes, logsRes, dmesgRes, connRes, chanRes] = await Promise.all([
         wireless.system_get_info(),
         wireless.system_get_logs(),
         wireless.system_get_dmesg(),
-        wireless.connectivity_check(),
+        includeConnectivity ? wireless.connectivity_check() : Promise.resolve(null),
         includeChannels ? wireless.channel_diagnostics_get() : Promise.resolve(null)
     ]);
     return {

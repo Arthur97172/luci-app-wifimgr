@@ -1172,6 +1172,9 @@ msgstr ""
 msgid "Regulatory (country regdb)"
 msgstr ""
 
+msgid "Regulatory: automatic TX power — driver and firmware enforce country regdb limits."
+msgstr ""
+
 msgid "Regulatory: country SKU table enforced — stays within legal limits."
 msgstr ""
 
@@ -1704,6 +1707,9 @@ msgid "disabled  (default)"
 msgstr ""
 
 msgid "eFuse max (hardware maximum)"
+msgstr ""
+
+msgid "eFuse max: fixed at the maximum supported 30 dBm; actual output still respects regulatory and hardware limits."
 msgstr ""
 
 msgid "eFuse max: hardware maximum, ignores country limits. Use only if you know what you're doing."
@@ -2453,7 +2459,7 @@ msgstr ""
 msgid "Command failed"
 msgstr ""
 
-msgid "Connectivity check unavailable."
+msgid "Not run yet. Click Run test to check gateway, DNS, and internet connectivity."
 msgstr ""
 
 msgid "DFS / radar events"

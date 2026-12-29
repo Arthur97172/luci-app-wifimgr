@@ -4168,7 +4168,8 @@ function renderRadios(data) {
     // Unknown family keeps the legacy mt76 controls; known non-mt76 drivers hide
     // mt76-only knobs and the mt76 SKU/TX-power-mode selector.
     var isMt76  = !family || family === 'mt76' || family === 'mt7996' || family === 'mt7992' || family === 'mt7925';
-    var showTxMode = !family || family === 'mt7996' || family === 'mt7992';
+    var showTxMode = !family || family === 'mt7996' || family === 'mt7992' || family === 'ath12k';
+    var isAth12k = family === 'ath12k';
     var el     = node('div', {});
 
     // Country + TX power mode card — both system-wide settings
@@ -4186,12 +4187,16 @@ function renderRadios(data) {
         return opts;
     }
     var sysApplyDiv = node('div', {});
-    var modeHints = {
+    var modeHints = isAth12k ? {
+        regdb:     'Regulatory: automatic TX power — driver and firmware enforce country regdb limits.',
+        efuse_max: 'eFuse max: fixed at the maximum supported 30 dBm; actual output still respects regulatory and hardware limits.',
+        manual:    'Manual: enter dBm limits in the radio cards below, then click Apply here — mode and limits are saved in one step.'
+    } : {
         regdb:     'Regulatory: country SKU table enforced — stays within legal limits.',
         efuse_max: 'eFuse max: hardware maximum, ignores country limits. Use only if you know what you\'re doing.',
         manual:    'Manual: enter dBm limits in the radio cards below, then click Apply here — mode and limits are saved in one step.'
     };
-    var modeHintEl = sp(modeHints[curTxMode] || '', 'color:var(--wm-muted);font-size:11px;margin-bottom:8px;display:block');
+    var modeHintEl = sp(tr(modeHints[curTxMode] || ''), 'color:var(--wm-muted);font-size:11px;margin-bottom:8px;display:block');
     function collectTxChanges() {
         return radioTxSelects.filter(function(item) {
             var cur = item.txSel.value.trim();
@@ -5321,7 +5326,7 @@ function renderConnectivityCard(conn) {
     body.appendChild(node('div', { 'class': 'wm-log-toolbar' }, testBtn, status));
 
     if (!conn) {
-        body.appendChild(node('div', { 'class': 'wm-help-line' }, 'Connectivity check unavailable.'));
+        body.appendChild(node('div', { 'class': 'wm-help-line' }, 'Not run yet. Click Run test to check gateway, DNS, and internet connectivity.'));
         return card(spClass('CONNECTIVITY CHECK', 'wm-card-title'), body);
     }
 
@@ -6109,12 +6114,16 @@ function loadDiag() {
     if (_diagLoading) return;
     _diagLoading = true;
     var prevChannels = _diag && _diag.channels;
-    // Channel interference/DFS is manual-only: keep previously scanned data,
-    // never run an iw scan automatically when opening diagnostics or polling.
-    wizard.load_diag({ channels: false }).then(function(d) {
+    var prevConnectivity = _diag && _diag.connectivity;
+    // Channel interference/DFS and the connectivity test are manual-only: keep
+    // previously collected data and never run them automatically when opening
+    // diagnostics or polling, so the diagnostics view loads faster.
+    wizard.load_diag({ channels: false, connectivity: false }).then(function(d) {
         _diagLoading = false;
         if (!d.channels)
             d.channels = prevChannels || (_diag && _diag.channels) || null;
+        if (!d.connectivity)
+            d.connectivity = prevConnectivity || (_diag && _diag.connectivity) || null;
         _diag  = d;
         _diagTs = Date.now();
         var ae = document.activeElement;

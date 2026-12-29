@@ -1172,6 +1172,9 @@ msgstr "正在重启 — 约 60 秒后重新连接"
 msgid "Regulatory (country regdb)"
 msgstr "法规限制（国家 regdb）"
 
+msgid "Regulatory: automatic TX power — driver and firmware enforce country regdb limits."
+msgstr "法规限制：自动发射功率 — 由驱动与固件执行国家 regdb 限制。"
+
 msgid "Regulatory: country SKU table enforced — stays within legal limits."
 msgstr "法规限制：强制执行国家 SKU 表 — 保持在合法范围内。"
 
@@ -1705,6 +1708,9 @@ msgstr "已禁用（默认）"
 
 msgid "eFuse max (hardware maximum)"
 msgstr "eFuse 最大（硬件上限）"
+
+msgid "eFuse max: fixed at the maximum supported 30 dBm; actual output still respects regulatory and hardware limits."
+msgstr "eFuse 最大：固定为支持的上限 30 dBm；实际输出仍受法规与硬件限制。"
 
 msgid "eFuse max: hardware maximum, ignores country limits. Use only if you know what you're doing."
 msgstr "eFuse 最大：硬件上限，忽略国家限制。请仅在了解风险时使用。"
@@ -2453,8 +2459,8 @@ msgstr "同信道"
 msgid "Command failed"
 msgstr "命令失败"
 
-msgid "Connectivity check unavailable."
-msgstr "连通性检测不可用。"
+msgid "Not run yet. Click Run test to check gateway, DNS, and internet connectivity."
+msgstr "尚未检测。点击“运行检测”检查网关、DNS 与互联网连通性。"
 
 msgid "DFS / radar events"
 msgstr "DFS / 雷达事件"

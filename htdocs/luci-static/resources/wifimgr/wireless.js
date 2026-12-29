@@ -259,9 +259,26 @@ function normalizeUciFlag(v) {
     return null;
 }
 
-function effectiveTxMode(sec) {
+// Max fixed TX power requested for ath12k "eFuse max" mode. Standard mac80211
+// has no SKU/eFuse bypass switch: fixed power is still clamped by regulatory
+// and hardware limits, so request the highest UI/legal ceiling (30 dBm).
+const ATH12K_EFUSE_MAX_DBM = '30';
+
+function platformFromHardware(hardware) {
+    const hw = Array.isArray(hardware) ? hardware : [];
+    const drivers = hw.map(h => String(h.driver || '')).join(' ');
+    if (/ath12k/i.test(drivers) || hw.some(h => /^17cb$/i.test(String(h.vendor || '')))) return 'ath12k';
+    if (/^(mt76|mt79)/i.test(drivers) || hw.some(h => /^14c3$/i.test(String(h.vendor || '')))) return 'mt76';
+    return null;
+}
+
+function effectiveTxMode(sec, platform) {
     if (!sec) return 'regdb';
-    return sec.txpower_mode || (sec.sku_idx === undefined ? 'efuse_max' : (sec.txpower !== undefined ? 'manual' : 'regdb'));
+    if (sec.txpower_mode) return sec.txpower_mode;
+    // Standard mac80211 / ath12k: UCI txpower present → fixed dBm, absent → auto.
+    if (platform === 'ath12k')
+        return sec.txpower !== undefined ? 'manual' : 'regdb';
+    return sec.sku_idx === undefined ? 'efuse_max' : (sec.txpower !== undefined ? 'manual' : 'regdb');
 }
 
 // sysfs_sku_disable result → sku_active bool
@@ -298,12 +315,13 @@ function parseBitrate(raw, dir) {
 // --- BLOCK 1: radio ---
 
 async function radio_get_all() {
-    const [uciRes, ubusRes, skuRes, iwDevRes, noiseRes] = await Promise.all([
+    const [uciRes, ubusRes, skuRes, iwDevRes, noiseRes, hwRes] = await Promise.all([
         system.uci_read('wireless'),
         system.ubus_wireless_status(),
         system.sysfs_sku_disable(),
         system.iw_dev(),
-        system.iw_survey_noise()
+        system.iw_survey_noise(),
+        system.sysfs_wifi_hardware()
     ]);
     if (!uciRes.ok) return l2err('uci_read failed');
 
@@ -311,6 +329,7 @@ async function radio_get_all() {
     const ubusData = ubusRes.ok ? ubusRes.data : {};
     const skuActive = toSkuActive(skuRes);
     const noiseByFreq = noiseRes.ok ? noiseRes.data : {};
+    const platform = (hwRes.ok ? platformFromHardware(hwRes.data) : null) || (skuRes.ok ? 'mt76' : null);
 
     // Build ifname→txpower map from iw dev (most accurate source)
     const iwTxpower = {};
@@ -373,7 +392,7 @@ async function radio_get_all() {
         const h    = hRes.ok ? hRes.data : {};
 
         // txpower_actual: manual mode → UCI value (configured cap); otherwise iw dev → hostapd max_txpower fallback
-        const txMode = sec.txpower_mode || (sec.sku_idx === undefined ? 'efuse_max' : (sec.txpower !== undefined ? 'manual' : 'regdb'));
+        const txMode = effectiveTxMode(sec, platform);
         const txActual = (txMode === 'manual' && sec.txpower !== undefined)
             ? uciInt(sec.txpower)
             : (iwTxpower[legacyIf] ?? (h.max_txpower ? parseInt(h.max_txpower) : null));
@@ -394,7 +413,7 @@ async function radio_get_all() {
             noscan:           uciBool(sec.noscan),
             background_radar: uciBool(sec.background_radar),
             txpower_uci:      sec.txpower !== undefined ? uciInt(sec.txpower) : null,
-            txpower_mode:     effectiveTxMode(sec),
+            txpower_mode:     txMode,
             lpi_psd:          sec.lpi_psd          !== undefined ? uciBool(sec.lpi_psd)          : null,
             lpi_bcn_enhance:  sec.lpi_bcn_enhance  !== undefined ? uciBool(sec.lpi_bcn_enhance)  : null,
             lpi_sku_idx:      sec.lpi_sku_idx      !== undefined ? uciInt(sec.lpi_sku_idx)        : null,
@@ -510,11 +529,16 @@ async function radio_set(id, params) {
     return { ok: true, restartRequired, errors: [], warnings };
 }
 
-// System-wide TX power mode — writes txpower_mode + sku_idx to all 3 radios simultaneously.
-// regdb:     sku_idx='0' (driver applies country SKU table), clears txpower
-// efuse_max: sku_idx=null (driver skips SKU table → eFuse limits, ignores iw txpower), clears txpower
-// manual:    sku_idx='0' (required — driver only respects iw txpower cap when SKU table active),
-//            preserves per-radio txpower (set via radio cards)
+// System-wide TX power mode — writes the mode to all 3 radios simultaneously.
+// MediaTek mt76:
+//   regdb:     sku_idx='0' (driver applies country SKU table), clears txpower
+//   efuse_max: sku_idx=null (driver skips SKU table → eFuse limits, ignores iw txpower), clears txpower
+//   manual:    sku_idx='0' (required — driver only respects iw txpower cap when SKU table active),
+//              preserves per-radio txpower (set via radio cards)
+// Qualcomm ath12k (standard mac80211, no SKU/eFuse option):
+//   regdb:     clears txpower → netifd/mac80211 runs `iw phy <phy> set txpower auto` (regdb limits)
+//   efuse_max: sets txpower to 30 dBm → `iw phy <phy> set txpower fixed 3000` (max supported; driver still clamps)
+//   manual:    preserves per-radio txpower dBm → `iw phy <phy> set txpower fixed <dBm*100>`
 async function system_set_txpower_mode(mode) {
     if (!['regdb', 'efuse_max', 'manual'].includes(mode))
         return { ok: false, restartRequired: 'none', errors: ['Invalid TX power mode'] };
@@ -522,16 +546,29 @@ async function system_set_txpower_mode(mode) {
     const ids = await radio_ids();
     const uciRes = await system.uci_read('wireless');
     const wData = uciRes.ok ? (uciRes.data.wireless || {}) : {};
+    const hwRes = await system.sysfs_wifi_hardware();
+    const platform = hwRes.ok ? platformFromHardware(hwRes.data) : null;
+    const isAth12k = platform === 'ath12k';
     const touched = [];
     for (const rid of ids) {
-        const prev = wData[rid] ? {
+        const prev = wData[rid] ? (isAth12k ? {
+            txpower_mode: wData[rid].txpower_mode ?? null,
+            txpower: wData[rid].txpower ?? null
+        } : {
             txpower_mode: wData[rid].txpower_mode ?? null,
             sku_idx: wData[rid].sku_idx ?? null,
             txpower: wData[rid].txpower ?? null,
             lpi_sku_idx: wData[rid].lpi_sku_idx ?? null
-        } : null;
+        }) : null;
         const write = { txpower_mode: mode };
-        if (mode === 'efuse_max') {
+        if (isAth12k) {
+            if (mode === 'regdb') {
+                write.txpower = null;
+            } else if (mode === 'efuse_max') {
+                write.txpower = ATH12K_EFUSE_MAX_DBM;
+            }
+            // manual: preserve each radio's existing txpower dBm value.
+        } else if (mode === 'efuse_max') {
             write.sku_idx = null;
             write.txpower = null;
             write.lpi_sku_idx = null;
