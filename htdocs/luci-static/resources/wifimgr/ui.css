@@ -35,12 +35,12 @@
 	--wm-ok-border: rgba(31, 157, 99, 0.42);
 	--wm-warn-border: rgba(202, 139, 4, 0.45);
 	--wm-danger-border: rgba(214, 69, 69, 0.42);
-	--wm-pp-off-fg: #8b1a1a;
-	--wm-pp-off-soft: rgba(139, 26, 26, 0.14);
-	--wm-pp-off-border: rgba(139, 26, 26, 0.5);
-	--wm-pp-on-fg: #14532d;
-	--wm-pp-on-soft: rgba(20, 83, 45, 0.14);
-	--wm-pp-on-border: rgba(20, 83, 45, 0.5);
+	--wm-pp-off-fg: #ffffff;
+	--wm-pp-off-bg: #dc2626;
+	--wm-pp-off-border: #b91c1c;
+	--wm-pp-on-fg: #ffffff;
+	--wm-pp-on-bg: #15803d;
+	--wm-pp-on-border: #166534;
 	--wm-accent-border: rgba(47, 111, 237, 0.42);
 	--wm-chip-bg: rgba(128, 128, 128, 0.13);
 	--wm-hover: rgba(47, 111, 237, 0.08);
@@ -89,12 +89,12 @@
 	--wm-ok-border: rgba(95, 211, 155, 0.48);
 	--wm-warn-border: rgba(229, 173, 87, 0.48);
 	--wm-danger-border: rgba(255, 122, 118, 0.48);
-	--wm-pp-off-fg: #b84a4a;
-	--wm-pp-off-soft: rgba(184, 74, 74, 0.2);
-	--wm-pp-off-border: rgba(184, 74, 74, 0.55);
-	--wm-pp-on-fg: #2f8f62;
-	--wm-pp-on-soft: rgba(47, 143, 98, 0.2);
-	--wm-pp-on-border: rgba(47, 143, 98, 0.55);
+	--wm-pp-off-fg: #ffffff;
+	--wm-pp-off-bg: #dc2626;
+	--wm-pp-off-border: #b91c1c;
+	--wm-pp-on-fg: #ffffff;
+	--wm-pp-on-bg: #15803d;
+	--wm-pp-on-border: #166534;
 	--wm-accent-border: rgba(111, 157, 255, 0.5);
 	--wm-chip-bg: rgba(160, 170, 185, 0.15);
 	--wm-hover: rgba(111, 157, 255, 0.1);
@@ -526,17 +526,18 @@
 	box-sizing: border-box;
 	font-family: inherit;
 	font-size: 10px;
+	font-weight: 700;
 	line-height: 1;
 	border-radius: 3px;
 	cursor: pointer;
 	border: 1px solid var(--wm-pp-off-border);
-	background: var(--wm-pp-off-soft);
+	background: var(--wm-pp-off-bg);
 	color: var(--wm-pp-off-fg);
 }
 
 .wm-pp-bit.wm-pp-active {
 	border-color: var(--wm-pp-on-border);
-	background: var(--wm-pp-on-soft);
+	background: var(--wm-pp-on-bg);
 	color: var(--wm-pp-on-fg);
 }
 
