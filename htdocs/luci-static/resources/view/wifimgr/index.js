@@ -4443,6 +4443,41 @@ function renderRadios(data) {
             }, 5000);
         }
 
+        function resetRadioForm() {
+            while (applyDiv.firstChild) applyDiv.removeChild(applyDiv.firstChild);
+            if (!Array.from(chSel.options).some(function(o) { return o.value === chCur; }))
+                chSel.appendChild(node('option', { value: chCur }, chCur));
+            chSel.value = chCur;
+            modeSel.value = wifiModeFromHtmode(r.htmode);
+            applyWidthOptionsForMode(htSel, htRow, r.id, modeSel.value);
+            var curWidth = wifiWidthFromHtmode(r.htmode);
+            htSel.value = Array.from(htSel.options).some(function(o) { return o.value === curWidth; }) ? curWidth : 'auto';
+            txSel.value = r.txpower_uci != null ? String(r.txpower_uci) : '';
+            bgIn.checked = !!r.background_radar;
+            nsIn.checked = !!r.noscan;
+            disIn.checked = !!r.disabled;
+            if (lpiPsdIn) lpiPsdIn.checked = !!r.lpi_psd;
+            if (lpiEnhIn) lpiEnhIn.checked = !!r.lpi_bcn_enhance;
+            if (lpiSkuIn) lpiSkuIn.value = r.lpi_sku_idx != null ? String(r.lpi_sku_idx) : '';
+            twtIn.checked = !!r.he_twt_responder;
+            if (legIn) legIn.checked = !!r.legacy_rates;
+            if (srIn) srIn.checked = !!r.sr_enable;
+            if (txbfIn) txbfIn.checked = !!r.etxbfen;
+            beaconIn.value = r.beacon_int != null ? String(r.beacon_int) : '';
+            rtsIn.value = r.rts != null ? String(r.rts) : '';
+            fragIn.value = r.frag != null ? String(r.frag) : '';
+            cellDensitySel.value = r.cell_density != null ? String(r.cell_density) : '';
+            if (ppModeIn) {
+                ppModeIn.value = String(r.pp_mode || 0);
+                ppBitmapWrap.style.display = ppModeIn.value === '2' ? '' : 'none';
+                if (ppBitButtons) ppBitButtons.forEach(function(pb, i) {
+                    pb._ppActive = !((Number(r.pp_bitmap) || 0) & (1 << i));
+                    pb.classList.toggle('wm-pp-active', pb._ppActive);
+                    pb.title = tr(pb._ppActive ? 'Active (click to puncture)' : 'Punctured (click to restore)');
+                });
+            }
+        }
+
         var bodyFn = function() {
             var b = node('div', { style: 'margin-top:10px' });
             if (tpIfname) {
@@ -4635,7 +4670,8 @@ function renderRadios(data) {
                         }
                     }
                     applyFlow(applyDiv, function() { return wireless.radio_set(r.id, p); }, _onApplied);
-                })
+                }),
+                btnSecondary('Cancel', resetRadioForm)
             ));
             b.appendChild(applyDiv);
             return b;
