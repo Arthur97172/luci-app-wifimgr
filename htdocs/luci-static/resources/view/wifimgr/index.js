@@ -1816,7 +1816,6 @@ function wizardAP(onDone) {
                         if (res && res.ok) {
                             if (rR.warnings && rR.warnings.length)
                                 res.warnings = (res.warnings || []).concat(rR.warnings);
-                            if (radioChanged) res.restartRequired = 'reboot';
                             return res;
                         }
                         if (radioChanged) {

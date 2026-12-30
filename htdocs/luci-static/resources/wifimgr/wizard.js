@@ -222,7 +222,15 @@ async function wizard_iface(radio_id, mode, params) {
 
     const res = await wireless.iface_add(radio_id, mode, write);
     if (!res.ok) return { ok: false, sid: null, restartRequired: 'none', errors: res.errors || [], warnings: res.warnings || [] };
-    return { ok: true, sid: res.sid, restartRequired: 'reboot', errors: [], warnings: res.warnings || [] };
+
+    // Reloading WiFi with an existing MLD on this radio is unsafe on some drivers.
+    const mldsRes = await wireless.mld_get_all();
+    const mlds = (mldsRes && mldsRes.ok !== false) ? (Array.isArray(mldsRes) ? mldsRes : (mldsRes.data || [])) : [];
+    const isMloRadio = mlds.some(function(m) {
+        return Array.isArray(m.radios) && m.radios.indexOf(radio_id) !== -1;
+    });
+
+    return { ok: true, sid: res.sid, restartRequired: isMloRadio ? 'reboot' : 'wifi', errors: [], warnings: res.warnings || [] };
 }
 
 // Wizard: relayd bridge (STA uplink on wwan, relay_bridge bridges wwan↔lan).
@@ -243,7 +251,7 @@ async function wizard_relayd(radio_id, params) {
         return { ok: false, sid: null, restartRequired: 'none', errors: ['relayd_setup failed: ' + (relRes.error || 'unknown')] };
     }
 
-    return { ok: true, sid: staRes.sid, restartRequired: 'reboot', errors: [], warnings: staRes.warnings || [] };
+    return { ok: true, sid: staRes.sid, restartRequired: 'wifi', errors: [], warnings: staRes.warnings || [] };
 }
 
 // Wizard: Repeater (STA uplink + local AP on separate radio).

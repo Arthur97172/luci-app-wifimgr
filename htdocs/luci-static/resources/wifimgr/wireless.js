@@ -2483,6 +2483,13 @@ async function system_all_up(iwRaw) {
         if (!ubusData[id] || ubusData[id].up !== true) return false;
     }
 
+    const MODE_IW_TYPES = {
+        sta: 'managed',
+        monitor: 'monitor',
+        mesh: 'mesh point',
+        adhoc: 'IBSS'
+    };
+    const claimed = new Set();
     let nonDisabledIfaces = 0;
     let verified = 0;
     for (const [sid, sec] of Object.entries(wData)) {
@@ -2500,11 +2507,25 @@ async function system_all_up(iwRaw) {
             if (active.size > 0 && !active.has(ifname)) continue;
             const hRes = await system.hostapd_ubus_stat(ifname);
             if (!hRes.ok || hRes.data.status !== 'ENABLED') return false;
+            claimed.add(ifname);
             verified++;
         } else {
             // STA / MLO STA / mesh / adhoc / monitor: ensure kernel interface exists.
-            if (!ifname) continue;
-            if (!active.has(ifname)) return false;
+            if (ifname) {
+                if (!active.has(ifname)) return false;
+                claimed.add(ifname);
+                verified++;
+                continue;
+            }
+            // Monitor interfaces are absent from ubus ifname maps; match them by
+            // kernel interface type instead so readiness still completes.
+            const wantType = MODE_IW_TYPES[mode];
+            if (!wantType) continue;
+            const match = Array.from(active).find(function(n) {
+                return !claimed.has(n) && types[n] === wantType;
+            });
+            if (!match) return false;
+            claimed.add(match);
             verified++;
         }
     }
