@@ -1985,6 +1985,12 @@ msgstr ""
 msgid "Package installation failed"
 msgstr ""
 
+msgid "Update process ended unexpectedly"
+msgstr ""
+
+msgid "Update timed out"
+msgstr ""
+
 msgid "Update command failed"
 msgstr ""
 

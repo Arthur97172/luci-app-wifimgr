@@ -1985,6 +1985,12 @@ msgstr "文件校验失败"
 msgid "Package installation failed"
 msgstr "软件包安装失败"
 
+msgid "Update process ended unexpectedly"
+msgstr "更新进程意外结束"
+
+msgid "Update timed out"
+msgstr "更新超时"
+
 msgid "Update command failed"
 msgstr "更新命令执行失败"
 

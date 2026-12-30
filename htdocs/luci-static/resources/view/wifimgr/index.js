@@ -4752,6 +4752,8 @@ function luciUpdateErrorText(err, detail) {
         download_failed: 'Download failed',
         checksum_failed: 'Checksum verification failed',
         install_failed: 'Package installation failed',
+        worker_lost: 'Update process ended unexpectedly',
+        timeout: 'Update timed out',
         exec_failed: 'Update command failed'
     };
     var msg = tr(map[err] || err || 'failed');

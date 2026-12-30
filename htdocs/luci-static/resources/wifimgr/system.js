@@ -2555,6 +2555,7 @@ async function menu_visibility_set(key, visible) {
 }
 
 const UPDATE_SCRIPT = '/usr/libexec/wifimgr-update';
+const UPDATE_STATUS_SCRIPT = '/usr/libexec/wifimgr-update-status';
 
 function parseUpdateResponse(stdout, code) {
     const info = {};
@@ -2566,6 +2567,9 @@ function parseUpdateResponse(stdout, code) {
         const eq = line.indexOf('=');
         if (eq > 0) info[line.substring(0, eq)] = line.substring(eq + 1);
     });
+    if (code === 0 && okFlag && info.STATE === 'started') {
+        return { ok: true, started: true };
+    }
     if (code === 0 && okFlag) {
         return {
             ok: true, status: 'OK', verified: true, error: null,
@@ -2577,6 +2581,9 @@ function parseUpdateResponse(stdout, code) {
             }
         };
     }
+    if (code === 0 && info.STATE === 'running') {
+        return { ok: false, pending: true, error: 'pending', detail: '', latest: null };
+    }
     return {
         ok: false, status: 'ERROR', verified: true,
         data: null,
@@ -2586,13 +2593,54 @@ function parseUpdateResponse(stdout, code) {
     };
 }
 
-async function system_update_run(action, extraArgs) {
+async function system_update_run_script(script, action, extraArgs) {
     try {
-        const res = await fs.exec('/bin/sh', [UPDATE_SCRIPT, action].concat(extraArgs || []));
+        const args = [script];
+        if (action) args.push(action);
+        const res = await fs.exec('/bin/sh', args.concat(extraArgs || []));
         return parseUpdateResponse(res.stdout, res.code);
     } catch(e) {
         return mkErr('exec_failed');
     }
+}
+
+async function system_update_run(action, extraArgs) {
+    return system_update_run_script(UPDATE_SCRIPT, action, extraArgs);
+}
+
+async function system_update_wait_result() {
+    // Poll the standalone status helper so installation can take longer than
+    // the LuCI RPC timeout and keeps working while the package is replaced.
+    for (let attempts = 0; attempts < 900; attempts++) {
+        await sleep(attempts === 0 ? 500 : 1000);
+        let res;
+        try {
+            res = await system_update_run_script(UPDATE_STATUS_SCRIPT, '');
+        } catch(e) {
+            continue;
+        }
+        if (res && res.pending)
+            continue;
+        // exec_failed here is a transient RPC failure while polling, not a
+        // final worker result; keep polling until the worker reports back.
+        if (res && !res.ok && res.error === 'exec_failed')
+            continue;
+        return res || {
+            ok: false, status: 'ERROR', verified: false, data: null,
+            error: 'exec_failed', detail: '', latest: null
+        };
+    }
+    return {
+        ok: false, status: 'ERROR', verified: false, data: null,
+        error: 'timeout', detail: '', latest: null
+    };
+}
+
+async function system_update_run_background(action, extraArgs) {
+    const res = await system_update_run(action, extraArgs);
+    if (res && res.started)
+        return system_update_wait_result();
+    return res;
 }
 
 async function system_update_check() {
@@ -2606,13 +2654,13 @@ async function system_update_version() {
 async function system_update_install(currentVersion) {
     const v = String(currentVersion || '');
     if (!/^[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$/.test(v)) return mkErr('invalid_version');
-    return system_update_run('install', [v]);
+    return system_update_run_background('install-bg', [v]);
 }
 
 async function system_update_reinstall(currentVersion, allowDowngrade) {
     const v = String(currentVersion || '');
     if (!/^[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$/.test(v)) return mkErr('invalid_version');
-    return system_update_run('reinstall', [v, allowDowngrade ? '1' : '0']);
+    return system_update_run_background('reinstall-bg', [v, allowDowngrade ? '1' : '0']);
 }
 
 // --- GROUP 8: mlo-steerd daemon control ---
