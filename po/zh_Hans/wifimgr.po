@@ -2348,6 +2348,18 @@ msgstr "正在创建快照…"
 msgid "Snapshot created."
 msgstr "快照已创建。"
 
+msgid "Deleting snapshot…"
+msgstr "正在删除快照…"
+
+msgid "Snapshot deleted."
+msgstr "快照已删除。"
+
+msgid "Delete snapshot %s? This cannot be undone."
+msgstr "删除快照 %s？此操作无法撤销。"
+
+msgid "Could not delete snapshot"
+msgstr "无法删除快照"
+
 msgid "A snapshot of the current configuration is created automatically before every restore or rollback. Up to 10 snapshots are kept."
 msgstr "每次恢复或回滚前都会自动创建当前配置的快照，最多保留 10 个快照。"
 

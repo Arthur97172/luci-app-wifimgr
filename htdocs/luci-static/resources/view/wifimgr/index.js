@@ -4854,6 +4854,7 @@ function backupErrorText(err) {
         exec_failed: 'System command failed',
         invalid_args: 'Invalid request',
         not_found: 'Snapshot not found',
+        delete_failed: 'Could not delete snapshot',
         busy: 'Another operation is in progress',
         hardware_busy: 'Another operation is in progress'
     };
@@ -5139,10 +5140,35 @@ function openSnapshotsModal() {
                             if (_onApplied) _onApplied();
                         });
                     });
+                    var delBtn = btnDanger('Delete', function() {
+                        if (delBtn.disabled) return;
+                        if (!confirm(tfmt('Delete snapshot %s? This cannot be undone.', backupDateText(snap.created)))) return;
+                        delBtn.disabled = true;
+                        prevBtn.disabled = true;
+                        rollBtn.disabled = true;
+                        status.textContent = tr('Deleting snapshot…');
+                        wireless.config_snapshot_delete(snap.id).then(function(res) {
+                            if (res && res.ok) {
+                                status.textContent = tr('Snapshot deleted.');
+                                loadList();
+                            } else {
+                                delBtn.disabled = false;
+                                prevBtn.disabled = false;
+                                rollBtn.disabled = false;
+                                status.textContent = tfmt('Error: %s', backupErrorText(res && res.error));
+                            }
+                        }).catch(function(e) {
+                            delBtn.disabled = false;
+                            prevBtn.disabled = false;
+                            rollBtn.disabled = false;
+                            status.textContent = tfmt('Error: %s', backupErrorText(e));
+                        });
+                    });
                     prevBtn.style.cssText = 'font-size:11px;padding:2px 10px';
                     rollBtn.style.cssText = 'font-size:11px;padding:2px 10px';
+                    delBtn.style.cssText = 'font-size:11px;padding:2px 10px';
                     item.appendChild(info);
-                    item.appendChild(node('div', { 'class': 'wm-actions' }, prevBtn, rollBtn));
+                    item.appendChild(node('div', { 'class': 'wm-actions' }, prevBtn, rollBtn, delBtn));
                     listWrap.appendChild(item);
                 });
             }).catch(function(e) {

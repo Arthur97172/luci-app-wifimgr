@@ -2461,6 +2461,28 @@ async function config_snapshot_restore(id) {
     return applyConfigRestore(configs, { reason: 'pre-rollback' });
 }
 
+async function config_snapshot_delete(id) {
+    if (!SNAPSHOT_ID_RE.test(String(id || ''))) return mkErr('invalid_args');
+    if (hwBusy) return busy();
+    const path = SNAPSHOT_DIR + '/' + String(id) + '.json';
+    const quoted = "'" + path.replace(/'/g, "'\\''") + "'";
+    try {
+        const chk = await fs.exec('/bin/sh', ['-c',
+            '[ -f ' + quoted + ' ] && echo 1 || echo 0']);
+        if (chk.code !== 0) return mkErr('exec_failed');
+        if ((chk.stdout || '').trim() !== '1') return mkErr('not_found');
+        const res = await fs.exec('/bin/sh', ['-c', 'rm -f -- ' + quoted]);
+        if (res.code !== 0) return mkErr('delete_failed');
+        const verify = await fs.exec('/bin/sh', ['-c',
+            '[ -e ' + quoted + ' ] && echo 1 || echo 0']);
+        if (verify.code !== 0 || (verify.stdout || '').trim() !== '0')
+            return mkErr('delete_failed');
+        return ok({ id: String(id) });
+    } catch(e) {
+        return mkErr('exec_failed');
+    }
+}
+
 // --- Native LuCI menu visibility ---
 // Marker files are checked by root/usr/share/luci/menu.d/wifimgr-hide.json.
 // Absent markers keep the native pages hidden (the default); creating a marker
@@ -2758,6 +2780,7 @@ const System = {
     config_snapshots_list,
     config_snapshot_get,
     config_snapshot_restore,
+    config_snapshot_delete,
     menu_visibility_get,
     menu_visibility_set,
     system_update_check,

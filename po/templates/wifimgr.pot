@@ -2348,6 +2348,18 @@ msgstr ""
 msgid "Snapshot created."
 msgstr ""
 
+msgid "Deleting snapshot…"
+msgstr ""
+
+msgid "Snapshot deleted."
+msgstr ""
+
+msgid "Delete snapshot %s? This cannot be undone."
+msgstr ""
+
+msgid "Could not delete snapshot"
+msgstr ""
+
 msgid "A snapshot of the current configuration is created automatically before every restore or rollback. Up to 10 snapshots are kept."
 msgstr ""
 
