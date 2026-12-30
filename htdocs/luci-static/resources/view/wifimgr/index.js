@@ -121,7 +121,7 @@ var _rssiMloBufs   = {}; // ifname → { link_id: Array<number|null> } — per-l
 var _updateStatus  = null; // updates collapsible status header on poll
 var WIFIMGR_VERSION = '@@PKG_VERSION@@';
 var LUCI_UPDATE_URL = 'https://github.com/Arthur97172/luci-app-wifimgr';
-var _luciUpdate = { checked: false, latest: null, busy: false, status: '' };
+var _luciUpdate = { checked: false, latest: null, busy: false, status: '', installed: null, versionLoaded: false, versionLoading: false };
 var _formTouchBound = false; // document-level change/input listeners registered once
 var _clientUi = { q: '', ssid: '', radio: '', sort: 'signal-desc' }; // client filter/sort state — survives polls
 var _clientRatePrev = {}; // MAC → { ts, tx, rx } previous sample
@@ -4700,6 +4700,44 @@ function compareUpdateVersion(a, b) {
     return 0;
 }
 
+function currentWifimgrVersion() {
+    return (_luciUpdate && parseUpdateVersion(_luciUpdate.installed))
+        ? _luciUpdate.installed
+        : WIFIMGR_VERSION;
+}
+
+function refreshInstalledVersionUI() {
+    var v = currentWifimgrVersion();
+    var cards = document.querySelectorAll('.wm-update-installed');
+    for (var i = 0; i < cards.length; i++) cards[i].textContent = v;
+    var labels = document.querySelectorAll('.wm-version-label');
+    for (var j = 0; j < labels.length; j++) labels[j].textContent = 'v' + v;
+}
+
+function applyBackendInstalledVersion(v) {
+    var nv = String(v || '').trim();
+    if (!parseUpdateVersion(nv)) return false;
+    _luciUpdate.installed = nv;
+    refreshInstalledVersionUI();
+    return true;
+}
+
+// Ask the backend for the actual installed WebUI version. Once per page load,
+// falling back to the compile-time constant when the backend call fails.
+function loadInstalledVersion(force) {
+    if (_luciUpdate.versionLoading) return;
+    if (!force && _luciUpdate.versionLoaded) return;
+    _luciUpdate.versionLoaded = true;
+    _luciUpdate.versionLoading = true;
+    wireless.update_version().then(function(res) {
+        _luciUpdate.versionLoading = false;
+        if (res && res.ok && res.data && res.data.version)
+            applyBackendInstalledVersion(res.data.version);
+    }).catch(function() {
+        _luciUpdate.versionLoading = false;
+    });
+}
+
 function luciUpdateErrorText(err, detail) {
     var map = {
         network: 'Unable to reach GitHub',
@@ -4722,7 +4760,7 @@ function luciUpdateErrorText(err, detail) {
 
 function renderLuciUpdateCard() {
     var st = _luciUpdate;
-    var installedEl = spClass(WIFIMGR_VERSION, 'wm-diag-meta-value wm-update-installed');
+    var installedEl = spClass(currentWifimgrVersion(), 'wm-diag-meta-value wm-update-installed');
     var latestEl = spClass(st.latest || '', 'wm-diag-meta-value wm-update-latest');
     var statusEl = spClass(st.status || '', 'wm-update-status');
     var linkEl = node('a', {
@@ -4768,7 +4806,9 @@ function renderLuciUpdateCard() {
             st.checked = true;
             st.latest = (res.data && res.data.latest) || null;
             latestEl.textContent = st.latest || '';
-            if (st.latest && compareUpdateVersion(st.latest, WIFIMGR_VERSION) > 0)
+            if (res.data && res.data.version)
+                applyBackendInstalledVersion(res.data.version);
+            if (st.latest && compareUpdateVersion(st.latest, currentWifimgrVersion()) > 0)
                 setStatus('Update available');
             else
                 setStatus('Already up to date');
@@ -4785,14 +4825,15 @@ function renderLuciUpdateCard() {
 
     function startInstall(allowDowngrade) {
         if (st.busy) return;
+        var installedVersion = currentWifimgrVersion();
         var hasNewer = st.checked && st.latest &&
-            (compareUpdateVersion(st.latest, WIFIMGR_VERSION) > 0);
+            (compareUpdateVersion(st.latest, installedVersion) > 0);
         st.busy = true;
         setStatus('Updating…');
         syncButtons();
         var task = hasNewer
-            ? wireless.update_install(WIFIMGR_VERSION)
-            : wireless.update_reinstall(WIFIMGR_VERSION, !!allowDowngrade);
+            ? wireless.update_install(installedVersion)
+            : wireless.update_reinstall(installedVersion, !!allowDowngrade);
         task.then(function(res) {
             if (!hasNewer && res && !res.ok && res.error === 'downgrade_required') {
                 st.busy = false;
@@ -4815,6 +4856,8 @@ function renderLuciUpdateCard() {
                 syncButtons();
                 return;
             }
+            if (!(res.data && applyBackendInstalledVersion(res.data.version)))
+                loadInstalledVersion(true);
             setStatus('Update installed — reloading…');
             setTimeout(function() {
                 try { window.location.reload(); } catch (e) {}
@@ -4831,6 +4874,7 @@ function renderLuciUpdateCard() {
     };
 
     syncButtons();
+    loadInstalledVersion();
 
     var meta = node('div', { 'class': 'wm-diag-meta wm-update-meta' },
         node('div', { 'class': 'wm-diag-meta-row' },
@@ -6301,7 +6345,7 @@ return view.extend({
         _steerdData      = null;
         _negTtlmCache    = {};
         _updateStatus    = null;
-        _luciUpdate      = { checked: false, latest: null, busy: false, status: '' };
+        _luciUpdate      = { checked: false, latest: null, busy: false, status: '', installed: null, versionLoaded: false, versionLoading: false };
         _netExpandState  = {};
         _lastFormTouch   = 0;
         _pendingTxMode   = null;
@@ -6322,6 +6366,7 @@ return view.extend({
         _pageEl          = null;
         _diagLoading     = false;
         applyClientRates(data.clients || []);
+        loadInstalledVersion();
 
         _onApplied = function() {
             _lastFormTouch = 0;
@@ -6379,7 +6424,8 @@ return view.extend({
             node('summary', { 'class': 'wm-status-summary' },
                 node('div', { 'class': 'wm-status-summary-main' },
                     node('span', { 'class': 'wm-status-caption' }, 'WiFi Manager'),
-                    sp('v' + WIFIMGR_VERSION, 'color:var(--wm-faint);font-size:11px'),
+                    node('span', { 'class': 'wm-version-label', style: 'color:var(--wm-faint);font-size:11px' },
+                        'v' + currentWifimgrVersion()),
                     statusCaption
                 ),
                 chevronEl('wm-status-chevron')));

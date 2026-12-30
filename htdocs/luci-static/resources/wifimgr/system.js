@@ -2572,6 +2572,7 @@ function parseUpdateResponse(stdout, code) {
             data: {
                 pm: info.PM || null,
                 latest: info.LATEST || null,
+                version: info.VERSION || null,
                 i18nInstalled: info.I18N === '1'
             }
         };
@@ -2596,6 +2597,10 @@ async function system_update_run(action, extraArgs) {
 
 async function system_update_check() {
     return system_update_run('check', []);
+}
+
+async function system_update_version() {
+    return system_update_run('version', []);
 }
 
 async function system_update_install(currentVersion) {
@@ -2797,6 +2802,7 @@ const System = {
     menu_visibility_get,
     menu_visibility_set,
     system_update_check,
+    system_update_version,
     system_update_install,
     system_update_reinstall,
     // GROUP 8: mlo-steerd

@@ -3004,6 +3004,10 @@ async function update_check() {
     return system.system_update_check();
 }
 
+async function update_version() {
+    return system.system_update_version();
+}
+
 async function update_install(currentVersion) {
     return system.system_update_install(currentVersion);
 }
@@ -3118,7 +3122,7 @@ const Wireless = {
     config_snapshot_delete:  system.config_snapshot_delete,
     menu_visibility_get:     system.menu_visibility_get,
     menu_visibility_set:     system.menu_visibility_set,
-    update_check, update_install, update_reinstall,
+    update_check, update_version, update_install, update_reinstall,
     // steerd
     steerd_get_status, steerd_start, steerd_stop,
     steerd_get_mode, steerd_set_mode,

@@ -5,6 +5,7 @@
 # LuCI WiFi Manager self-update helper.
 #
 # Usage:
+#   wifimgr-update version
 #   wifimgr-update check
 #   wifimgr-update install <current-version>
 #   wifimgr-update reinstall <current-version> [allow-downgrade]
@@ -12,6 +13,7 @@
 # Output is a small line protocol consumed by system.js:
 #   OK
 #   PM=apk|opkg
+#   VERSION=<installed-version>
 #   LATEST=<tag>
 #   I18N=0|1
 #
@@ -126,6 +128,29 @@ detect_pm() {
 		fi
 	else
 		fail unsupported_pm
+	fi
+}
+
+# Return the version of the installed WebUI code, falling back to package metadata.
+read_installed_version() {
+	_wm_idx="/www/luci-static/resources/view/wifimgr/index.js"
+	_wm_ver=""
+	if [ -f "$_wm_idx" ]; then
+		_wm_ver=$(grep -o "WIFIMGR_VERSION *= *'[^']*'" "$_wm_idx" 2>/dev/null | \
+			head -n 1 | sed "s/.*'\([^']*\)'.*/\1/")
+	fi
+	if ! validate_version "$_wm_ver"; then
+		_wm_ver=""
+		if [ "$PM" = "apk" ]; then
+			_wm_ver=$(apk list -I luci-app-wifimgr 2>/dev/null | \
+				sed -n 's/^luci-app-wifimgr-\([0-9][0-9A-Za-z.-]*\) .*/\1/p' | head -n 1)
+		elif [ "$PM" = "opkg" ]; then
+			_wm_ver=$(opkg list-installed 2>/dev/null | \
+				awk '$1 == "luci-app-wifimgr" { print $3; exit }')
+		fi
+	fi
+	if validate_version "$_wm_ver"; then
+		printf '%s' "$_wm_ver"
 	fi
 }
 
@@ -249,8 +274,16 @@ clear_luci_cache() {
 
 case "$ACTION" in
 	check|install|reinstall) ;;
+	version) ;;
 	*) fail invalid_action ;;
 esac
+
+if [ "$ACTION" = "version" ]; then
+	detect_pm
+	_installed=$(read_installed_version)
+	printf 'OK\nPM=%s\nVERSION=%s\n' "$PM" "$_installed"
+	exit 0
+fi
 
 if [ "$ACTION" = "install" ] || [ "$ACTION" = "reinstall" ]; then
 	CURRENT="${2:-}"
@@ -281,7 +314,8 @@ fi
 prepare_assets
 
 if [ "$ACTION" = "check" ]; then
-	printf 'OK\nPM=%s\nLATEST=%s\nI18N=%s\n' "$PM" "$TAG" "$I18N_INSTALLED"
+	_installed=$(read_installed_version)
+	printf 'OK\nPM=%s\nLATEST=%s\nI18N=%s\nVERSION=%s\n' "$PM" "$TAG" "$I18N_INSTALLED" "$_installed"
 	exit 0
 fi
 
@@ -300,4 +334,5 @@ fi
 
 install_packages "$_main_file" "$_i18n_file"
 clear_luci_cache
-printf 'OK\nPM=%s\nLATEST=%s\nI18N=%s\n' "$PM" "$TAG" "$I18N_INSTALLED"
+_installed=$(read_installed_version)
+printf 'OK\nPM=%s\nLATEST=%s\nI18N=%s\nVERSION=%s\n' "$PM" "$TAG" "$I18N_INSTALLED" "$_installed"
