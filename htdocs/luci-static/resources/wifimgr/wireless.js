@@ -268,6 +268,8 @@ function platformFromHardware(hardware) {
     const hw = Array.isArray(hardware) ? hardware : [];
     const drivers = hw.map(h => String(h.driver || '')).join(' ');
     if (/ath12k/i.test(drivers) || hw.some(h => /^17cb$/i.test(String(h.vendor || '')))) return 'ath12k';
+    // MT7921/MT7922 use standard mac80211 txpower (no mt76 SKU/eFuse switch).
+    if (/^mt792[12]/i.test(drivers)) return 'mt7921';
     if (/^(mt76|mt79)/i.test(drivers) || hw.some(h => /^14c3$/i.test(String(h.vendor || '')))) return 'mt76';
     return null;
 }
@@ -275,8 +277,8 @@ function platformFromHardware(hardware) {
 function effectiveTxMode(sec, platform) {
     if (!sec) return 'regdb';
     if (sec.txpower_mode) return sec.txpower_mode;
-    // Standard mac80211 / ath12k: UCI txpower present → fixed dBm, absent → auto.
-    if (platform === 'ath12k')
+    // Standard mac80211 (ath12k / mt7921): UCI txpower present → fixed dBm, absent → auto.
+    if (platform === 'ath12k' || platform === 'mt7921')
         return sec.txpower !== undefined ? 'manual' : 'regdb';
     return sec.sku_idx === undefined ? 'efuse_max' : (sec.txpower !== undefined ? 'manual' : 'regdb');
 }
@@ -546,6 +548,10 @@ async function radio_set(id, params) {
 //   regdb:     clears txpower → netifd/mac80211 runs `iw phy <phy> set txpower auto` (regdb limits)
 //   efuse_max: sets txpower to 30 dBm → `iw phy <phy> set txpower fixed 3000` (max supported; driver still clamps)
 //   manual:    preserves per-radio txpower dBm → `iw phy <phy> set txpower fixed <dBm*100>`
+// MediaTek mt7921/mt7922 (standard mac80211 mt76, no SKU/eFuse switch):
+//   regdb:     clears txpower → `iw phy <phy> set txpower auto` (regdb limits)
+//   efuse_max: sets txpower to 30 dBm → `iw phy <phy> set txpower fixed 3000` (max supported; driver still clamps)
+//   manual:    preserves per-radio txpower dBm → `iw phy <phy> set txpower fixed <dBm*100>`
 async function system_set_txpower_mode(mode) {
     if (!['regdb', 'efuse_max', 'manual'].includes(mode))
         return { ok: false, restartRequired: 'none', errors: ['Invalid TX power mode'] };
@@ -555,10 +561,11 @@ async function system_set_txpower_mode(mode) {
     const wData = uciRes.ok ? (uciRes.data.wireless || {}) : {};
     const hwRes = await system.sysfs_wifi_hardware();
     const platform = hwRes.ok ? platformFromHardware(hwRes.data) : null;
-    const isAth12k = platform === 'ath12k';
+    const isMt7921 = platform === 'mt7921';
+    const isStdTx = platform === 'ath12k' || isMt7921;
     const touched = [];
     for (const rid of ids) {
-        const prev = wData[rid] ? (isAth12k ? {
+        const prev = wData[rid] ? (isStdTx ? {
             txpower_mode: wData[rid].txpower_mode ?? null,
             txpower: wData[rid].txpower ?? null
         } : {
@@ -568,7 +575,7 @@ async function system_set_txpower_mode(mode) {
             lpi_sku_idx: wData[rid].lpi_sku_idx ?? null
         }) : null;
         const write = { txpower_mode: mode };
-        if (isAth12k) {
+        if (isStdTx) {
             if (mode === 'regdb') {
                 write.txpower = null;
             } else if (mode === 'efuse_max') {
@@ -601,7 +608,7 @@ async function system_set_txpower_mode(mode) {
         touched.push({ rid, prev });
     }
     if (errors.length) return { ok: false, restartRequired: 'none', errors };
-    return { ok: true, restartRequired: 'reboot', errors: [] };
+    return { ok: true, restartRequired: isMt7921 ? 'wifi' : 'reboot', errors: [] };
 }
 
 async function radio_get_channels(id) {
@@ -2182,6 +2189,8 @@ function detectWifiHardware(hardware, dmesg) {
         family = 'mt7925'; chipset = 'MediaTek MT7927';
     } else if (hasId('14C3:7925', '14C3:0717')) {
         family = 'mt7925'; chipset = 'MediaTek MT7925';
+    } else if (hasId('14C3:7920')) {
+        family = 'mt7921'; chipset = 'MediaTek MT7921';
     } else if (hasId('17CB:1109')) {
         family = 'ath12k'; chipset = 'Qualcomm QCN9274 / QCN6274';
     } else if (hasId('17CB:1107')) {
@@ -2212,6 +2221,9 @@ function detectWifiHardware(hardware, dmesg) {
         family = 'ath12k'; chipset = 'Qualcomm QCN9274 / QCN6274 / WCN7850 / WCN7851';
     } else if (has(/iwlwifi/)) {
         family = 'iwlwifi'; chipset = 'Intel Wi-Fi 7 (BE series)';
+    } else if (driver && /^mt792[12]/i.test(driver)) {
+        family = 'mt7921';
+        chipset = /^mt7922/i.test(driver) ? 'MediaTek MT7922' : 'MediaTek MT7921';
     } else if (driver && /^mt79(9|2)/i.test(driver)) {
         family = 'mt76'; chipset = 'MediaTek WiFi 7 (mt76)';
     } else if (driver && /^mt79/i.test(driver)) {

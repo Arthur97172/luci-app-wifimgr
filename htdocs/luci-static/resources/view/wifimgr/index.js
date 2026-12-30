@@ -4184,8 +4184,11 @@ function renderRadios(data) {
     var family  = String(sysinfo.family || '').toLowerCase();
     // Unknown family keeps the legacy mt76 controls; known non-mt76 drivers hide
     // mt76-only knobs and the mt76 SKU/TX-power-mode selector.
-    var isMt76  = !family || family === 'mt76' || family === 'mt7996' || family === 'mt7992' || family === 'mt7925';
-    var showTxMode = !family || family === 'mt7996' || family === 'mt7992' || family === 'ath12k';
+    var isMt7921 = family === 'mt7921';
+    var isMt76  = !family || family === 'mt76' || family === 'mt7996' || family === 'mt7992' || family === 'mt7925' || isMt7921;
+    // MT7921/MT7922 use standard mac80211 txpower (no mt76 SKU switch):
+    // regulatory, eFuse max ceiling and manual are all supported.
+    var showTxMode = !family || family === 'mt7996' || family === 'mt7992' || family === 'ath12k' || isMt7921;
     var isAth12k = family === 'ath12k';
     var el     = node('div', {});
 
@@ -4204,7 +4207,7 @@ function renderRadios(data) {
         return opts;
     }
     var sysApplyDiv = node('div', {});
-    var modeHints = isAth12k ? {
+    var modeHints = (isAth12k || isMt7921) ? {
         regdb:     'Regulatory: automatic TX power — driver and firmware enforce country regdb limits.',
         efuse_max: 'eFuse max: fixed at the maximum supported 30 dBm; actual output still respects regulatory and hardware limits.',
         manual:    'Manual: enter dBm limits in the radio cards below, then click Apply here — mode and limits are saved in one step.'
@@ -4251,7 +4254,8 @@ function renderRadios(data) {
             return rollback().then(function() { return last; });
         });
     }
-    var applyTxBtn = btn('Apply & Reboot', null, function() {
+    var txApplyLabel = isMt7921 ? 'Save & Apply' : 'Apply & Reboot';
+    var applyTxBtn = btn(txApplyLabel, null, function() {
         applyFlow(sysApplyDiv, function() {
             var mode = txModeSel.value;
             var modeChanged = mode !== curTxMode;
@@ -4287,7 +4291,7 @@ function renderRadios(data) {
         var isManual = sel === 'manual';
         el.querySelectorAll('.txpower-manual-row').forEach(function(row) { row.style.display = isManual ? '' : 'none'; });
         modeHintEl.textContent = tr(modeHints[sel] || '');
-        applyTxBtn.textContent = tr('Apply & Reboot');
+        applyTxBtn.textContent = tr(txApplyLabel);
     };
     var topCard = node('div', { 'class': 'wm-radio-top' },
         node('div', { 'class': 'wm-radio-country-row' },

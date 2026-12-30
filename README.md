@@ -95,7 +95,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 - 按射频展示频段、信道、带宽、发射功率与实际状态。
 - 展开各频段射频卡片可编辑 WiFi 模式（Legacy、N、AC、AX、BE，按频段提供可用选项），并适配信道带宽列表、随模式显示或隐藏对应选项；同时可编辑信道、信道带宽、发射功率、DFS / 背景雷达、扫描选项、LPI、TWT、传统速率、空间复用、显式 TxBF、前导码打孔（Preamble Puncturing）等。
 - 每个射频卡片的「高级参数」折叠区可设置信标间隔（Beacon Interval，15–65535 ms，默认 100）、RTS/CTS 阈值（0–2347，留空关闭）、分片阈值（256–2346，留空关闭）与覆盖密度（Cell Density：默认 / 已禁用 / 正常 / 高 / 非常高）。
-- 切换全局发射功率模式：法规限制（regdb）、eFuse 最大、手动（按射频设置 dBm）。MediaTek 平台映射到 mt76 的 `txpower_mode` / `sku_idx` / `txpower`；Qualcomm ath12k 平台使用标准 mac80211 `txpower`：法规限制清空 `txpower` 由 `iw phy ... set txpower auto` 自动处理，eFuse 最大固定为支持的上限 30 dBm（仍受法规与硬件限制），手动按射频写入固定 dBm。
+- 切换全局发射功率模式：法规限制（regdb）、eFuse 最大、手动（按射频设置 dBm）。MediaTek MT7996/MT7992 平台映射到 mt76 的 `txpower_mode` / `sku_idx` / `txpower`；MediaTek MT7921/MT7922 与 Qualcomm ath12k 平台使用标准 mac80211 `txpower`：法规限制清空 `txpower` 由 `iw phy ... set txpower auto` 自动处理，eFuse 最大固定为支持的上限 30 dBm（仍受法规与硬件限制，MT7921/MT7922 无 SKU/eFuse 绕过开关，本质为请求 30 dBm 上限并由驱动/硬件钳制），手动按射频写入固定 dBm。
 - 扫描信道并给出推荐信道与附近网络数量。
 
 ### 网络诊断
@@ -108,7 +108,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 - MLO / WiFi 7 内部信息与各链路状态；在 MT7996 平台显示 MLD 能力详情，其他平台隐藏 MT7996 专用说明。
 - 配置备份 / 恢复与快照：可下载包含 `wireless`、`network`、`dhcp`、`firewall` 的 JSON 配置备份，预览当前配置或上传备份预览各文件段落摘要与内容后选择恢复；每次恢复或回滚前自动创建当前配置快照（保存在 `/etc/wifimgr-snapshots/`，最多保留 10 个），可在「快照」对话框中创建、预览、回滚或删除快照，写入后自动校验并按需重载网络 / DHCP / 防火墙 / WiFi 服务；同时兼容旧版纯无线 `.txt` 配置备份。
 - 原生菜单显示：在同一卡片内提供三个独立开关，分别控制「网络 → 无线」「状态 → 信道分析」「状态 → 实时信息 → 无线」的显示或隐藏，默认全部隐藏；切换后刷新 LuCI 使侧边栏菜单生效。
-- LuCI 更新：显示完整已安装版本（`1.9.7-r1`），从 GitHub Releases 检查最新版本；检查更新后始终可点击安装更新：存在更高版本时升级安装，否则覆盖安装最新 Release（当前版本更高时需确认降级）。自动识别 `.apk` / `.ipk`，同步更新已安装的中文语言包，并在 GitHub 提供摘要时用 SHA-256 校验下载文件。
+- LuCI 更新：显示完整已安装版本（`1.10.0-r1`），从 GitHub Releases 检查最新版本；检查更新后始终可点击安装更新：存在更高版本时升级安装，否则覆盖安装最新 Release（当前版本更高时需确认降级）。自动识别 `.apk` / `.ipk`，同步更新已安装的中文语言包，并在 GitHub 提供摘要时用 SHA-256 校验下载文件。
 
 ### 运行日志
 
@@ -128,7 +128,7 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 - 天线数量解析同时兼容旧版 `antenna_mask` 与新版按 `Band N:` 输出的 NSS / streams 格式。
 - 没有 `hostapd_cli` / `wpa_cli` 时自动回退到 hostapd ubus `get_status` / `get_clients` / `del_client` 与 `iw dev <if> link`，确保新版 OpenWrt 上状态、客户端与断开操作可用。
 - 固件版本在缺少 mt76 debugfs 时从内核日志提取；非 mt76 驱动自动隐藏 mt76 专用的 SKU / TX 功率模式和高级射频选项，保留通用信道、带宽、功率、国家等设置。
-- DFS 状态、mt76 调试信息等都按实际 PHY 自动匹配；MT7996 系列专用的开机 TX 功率修正脚本仅在检测到 mt76 `sku_disable` 调试接口时生效，其他设备自动跳过。
+- DFS 状态、mt76 调试信息等都按实际 PHY 自动匹配。
 - 6 GHz 频段自动限制为 WPA3 / OWE 加密，并按实际可用频段提供信道、带宽与加密选项。
 
 ## 界面
@@ -147,7 +147,6 @@ apk del luci-app-wifimgr        # OpenWrt 25.12+
 
 ## 附加组件
 
-- **MT7996 系列开机 TX 功率修正**（`/etc/hotplug.d/net/99-mt76-txpower-fix`）：仅在检测到 mt76 `sku_disable` 调试接口时生效，修正冷启动后 MT7996 / MT7995 / MT7992 系列部分频段发射功率异常的问题；其他设备不执行任何操作。同一 PHY 只运行一个修正任务，并带超时保护。
 - **mlo-steerd**：可选的 MLO 链路引导守护进程，不由本插件捆绑；如已安装则插件会在「运行日志」页显示控制卡片。
 
 ## 安全说明
@@ -175,7 +174,6 @@ luci-app-wifimgr/
 │   ├── templates/wifimgr.pot                 # 翻译模板
 │   └── zh_Hans/wifimgr.po                    # 简体中文翻译
 ├── root/
-│   ├── etc/hotplug.d/net/99-mt76-txpower-fix
 │   ├── usr/libexec/wifimgr-update           # GitHub Releases 自更新辅助脚本
 │   └── usr/share/
 │       ├── luci/menu.d/                      # 菜单与原生菜单显隐配置

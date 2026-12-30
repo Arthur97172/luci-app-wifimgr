@@ -95,7 +95,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Shows band, channel, width, TX power and live state per radio.
 - Expanding each band's radio card lets you edit the WiFi mode (Legacy, N, AC, AX, BE — with only compatible choices per band), adapting the channel width list and showing or hiding options by mode; also edit channel, channel width, TX power, DFS / background radar, scan options, LPI, TWT, legacy rates, spatial reuse, explicit TxBF and preamble puncturing.
 - Each radio card has an **Advanced parameters** collapsible for Beacon Interval (15–65535 ms, default 100), RTS/CTS Threshold (0–2347, blank = off), Fragmentation Threshold (256–2346, blank = off) and Cell Density (default / Disabled / Normal / High / Very High).
-- Switch global TX power mode: regulatory (regdb), eFuse max, or manual per-radio dBm. MediaTek platforms map to mt76's `txpower_mode` / `sku_idx` / `txpower`; Qualcomm ath12k platforms use standard mac80211 `txpower`: regulatory clears `txpower` so `iw phy ... set txpower auto` applies driver/regdb limits, eFuse max fixes power at the supported 30 dBm ceiling (still clamped by regulatory and hardware limits), and manual writes the fixed per-radio dBm value.
+- Switch global TX power mode: regulatory (regdb), eFuse max, or manual per-radio dBm. MediaTek MT7996/MT7992 platforms map to mt76's `txpower_mode` / `sku_idx` / `txpower`; MediaTek MT7921/MT7922 and Qualcomm ath12k platforms use standard mac80211 `txpower`: regulatory clears `txpower` so `iw phy ... set txpower auto` applies driver/regdb limits, eFuse max fixes power at the supported 30 dBm ceiling (still clamped by regulatory and hardware limits — MT7921/MT7922 have no SKU/eFuse bypass switch, so this requests the 30 dBm ceiling and lets the driver/hardware clamp it), and manual writes the fixed per-radio dBm value.
 - Scan channels to get recommended channels and nearby network counts.
 
 ### Network Diagnostics
@@ -108,7 +108,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
 - Configuration backup / restore and snapshots: download a JSON bundle covering `wireless`, `network`, `dhcp` and `firewall`, preview the current configs or upload a backup to inspect section summaries and contents before restoring selected files; a snapshot of the current configuration is created automatically before every restore or rollback (stored in `/etc/wifimgr-snapshots/`, up to 10 kept), and snapshots can be created, previewed, rolled back or deleted from the Snapshots dialog. Writes are verified and related network / DHCP / firewall / WiFi services are reloaded as needed. Legacy plain wireless `.txt` backups remain supported.
 - Native menu visibility: three independent switches in the same card control showing or hiding Network → Wireless, Status → Channel Analysis, and Status → Realtime Graphs → Wireless; all are hidden by default, and changes take effect in the sidebar after reloading LuCI.
-- LuCI update card: shows the installed full version (`1.9.7-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
+- LuCI update card: shows the installed full version (`1.10.0-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
 
 ### Running Logs
 
@@ -128,7 +128,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - Antenna counting supports both legacy `antenna_mask` and newer `Band N:` NSS / streams output.
 - When `hostapd_cli` / `wpa_cli` are missing, the plugin falls back to hostapd ubus `get_status` / `get_clients` / `del_client` and `iw dev <if> link`, so status, client lists and disconnect work on newer OpenWrt builds.
 - Firmware version falls back to the kernel log when mt76 debugfs is absent; non-mt76 drivers hide mt76-only SKU / TX-power-mode and advanced radio knobs while keeping generic channel, width, power and country settings.
-- DFS state and mt76 debug data are matched to the actual PHY automatically; the MT7996-family boot-time TX power fix only runs when the mt76 `sku_disable` debugfs entry exists and is skipped on other devices.
+- DFS state and mt76 debug data are matched to the actual PHY automatically.
 - The 6 GHz band is automatically restricted to WPA3 / OWE encryption, and channel, width and encryption options follow the bands actually available.
 
 ## Interface
@@ -147,7 +147,6 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 ## Bundled helpers
 
-- **MT7996-family boot-time TX power fix** (`/etc/hotplug.d/net/99-mt76-txpower-fix`): only acts when the mt76 `sku_disable` debugfs entry is present, fixing low TX power on some radios after cold boot on MT7996 / MT7995 / MT7992 family devices; it does nothing on other devices. One worker per PHY with a timeout guard.
 - **mlo-steerd**: optional MLO link steering daemon, not bundled with this plugin; if installed, the plugin shows a control card on the Running Logs tab.
 
 ## Security notes
@@ -175,7 +174,6 @@ luci-app-wifimgr/
 │   ├── templates/wifimgr.pot                 # Translation template
 │   └── zh_Hans/wifimgr.po                    # Simplified Chinese translation
 ├── root/
-│   ├── etc/hotplug.d/net/99-mt76-txpower-fix
 │   ├── usr/libexec/wifimgr-update           # GitHub Releases self-update helper
 │   └── usr/share/
 │       ├── luci/menu.d/                      # Menu and native-menu visibility config
