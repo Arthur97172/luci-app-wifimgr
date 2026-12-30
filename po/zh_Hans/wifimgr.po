@@ -1217,8 +1217,8 @@ msgstr "已恢复 — 正在重载无线配置…"
 msgid "Romania"
 msgstr "罗马尼亚"
 
-msgid "Router will reboot after changing the country (~60 seconds to reconnect)."
-msgstr "更改国家后路由器将重启（重新连接约需 60 秒）。"
+msgid "Changing the country reloads WiFi; connected clients may briefly disconnect."
+msgstr "更改国家后将重新加载 WiFi，已连接客户端可能会短暂断开。"
 
 msgid "Running"
 msgstr "运行中"
@@ -1285,6 +1285,9 @@ msgstr "沙特阿拉伯"
 
 msgid "Save"
 msgstr "保存"
+
+msgid "Save & Apply"
+msgstr "保存并应用"
 
 msgid "Saved"
 msgstr "已保存"
@@ -1814,8 +1817,8 @@ msgstr "— 请在 AP 路由器上部署 /root/mlo-steerd.sh"
 msgid "— dynamic MLO link steering + Neg-TTLM"
 msgstr "— 动态 MLO 链路引导 + Neg-TTLM"
 
-msgid "— reboot required to change"
-msgstr "— 更改后需要重启"
+msgid "— takes effect after WiFi reload"
+msgstr "— 重新加载 WiFi 后生效"
 
 msgid "↑ Upload"
 msgstr "↑ 上传"

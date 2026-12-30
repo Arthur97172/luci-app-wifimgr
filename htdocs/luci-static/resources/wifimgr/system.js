@@ -1933,13 +1933,25 @@ async function system_wifi_restart() {
     try {
         // Run wifi reload detached — rpcd returns immediately, reload happens in background.
         // Avoids rpcd timeout and properly tears down MLD interfaces (ubus down/up did not).
-        // nohup not available in OpenWrt busybox; subshell + & is sufficient (rpcd has no controlling tty)
-        await fs.exec('/bin/sh', ['-c', '( /sbin/wifi reload >/tmp/wifi-reload.log 2>&1 ) &']);
+        // Redirect outer subshell + stdin so LuCI fs.exec does not wait on the background job,
+        // and touch a completion marker so apply polling does not report the stale pre-reload state.
+        await fs.exec('/bin/sh', ['-c',
+            'rm -f /tmp/wifi-reload.done; ' +
+            '( /sbin/wifi reload; : > /tmp/wifi-reload.done ) >/tmp/wifi-reload.log 2>&1 < /dev/null &']);
         hwBusy = false;
         return { ok: true, status: 'PENDING_RELOAD', verified: false, data: null, error: null };
     } catch(e) {
         hwBusy = false;
         return mkErr('exec_failed');
+    }
+}
+
+async function system_wifi_reload_done() {
+    try {
+        const res = await fs.exec('/bin/sh', ['-c', '[ -f /tmp/wifi-reload.done ] && echo 1 || echo 0']);
+        return res.code === 0 && (res.stdout || '').trim() === '1';
+    } catch(e) {
+        return false;
     }
 }
 
@@ -2165,7 +2177,7 @@ async function wireless_restore(content) {
             hwBusy = false;
             return { ok: false, status: 'ERROR', verified: false, data: null, error: 'hw_mismatch' };
         }
-        await fs.exec('/bin/sh', ['-c', '( /sbin/wifi reload >/tmp/wifi-reload.log 2>&1 ) &']);
+        await fs.exec('/bin/sh', ['-c', '( /sbin/wifi reload ) >/tmp/wifi-reload.log 2>&1 < /dev/null &']);
         hwBusy = false;
         return { ok: true, status: 'PENDING_RELOAD', verified: false, data: null, error: null };
     } catch(e) {
@@ -2304,13 +2316,13 @@ async function rollbackConfigWrites(names, oldContents) {
 async function reloadConfigServices(names) {
     const cmds = [];
     if (names.indexOf('wireless') >= 0)
-        cmds.push('( /sbin/wifi reload >/tmp/wifi-reload.log 2>&1 ) &');
+        cmds.push('( /sbin/wifi reload ) >/tmp/wifi-reload.log 2>&1 < /dev/null &');
     if (names.indexOf('network') >= 0)
-        cmds.push('( /etc/init.d/network reload >/tmp/network-reload.log 2>&1 ) &');
+        cmds.push('( /etc/init.d/network reload ) >/tmp/network-reload.log 2>&1 < /dev/null &');
     if (names.indexOf('dhcp') >= 0 || names.indexOf('network') >= 0)
-        cmds.push('( /etc/init.d/dnsmasq restart >/tmp/dnsmasq-reload.log 2>&1 ) &');
+        cmds.push('( /etc/init.d/dnsmasq restart ) >/tmp/dnsmasq-reload.log 2>&1 < /dev/null &');
     if (names.indexOf('firewall') >= 0 || names.indexOf('network') >= 0)
-        cmds.push('( /etc/init.d/firewall reload >/tmp/firewall-reload.log 2>&1 ) &');
+        cmds.push('( /etc/init.d/firewall reload ) >/tmp/firewall-reload.log 2>&1 < /dev/null &');
     if (cmds.length)
         await fs.exec('/bin/sh', ['-c', cmds.join('; ')]);
 }
@@ -2766,6 +2778,7 @@ const System = {
     // GROUP 7: system
     system_wifi_restart,
     system_wifi_reload,
+    system_wifi_reload_done,
     system_reboot,
     system_logs,
     system_clear_logs,

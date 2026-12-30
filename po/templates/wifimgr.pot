@@ -1217,7 +1217,7 @@ msgstr ""
 msgid "Romania"
 msgstr ""
 
-msgid "Router will reboot after changing the country (~60 seconds to reconnect)."
+msgid "Changing the country reloads WiFi; connected clients may briefly disconnect."
 msgstr ""
 
 msgid "Running"
@@ -1284,6 +1284,9 @@ msgid "Saudi Arabia"
 msgstr ""
 
 msgid "Save"
+msgstr ""
+
+msgid "Save & Apply"
 msgstr ""
 
 msgid "Saved"
@@ -1814,7 +1817,7 @@ msgstr ""
 msgid "— dynamic MLO link steering + Neg-TTLM"
 msgstr ""
 
-msgid "— reboot required to change"
+msgid "— takes effect after WiFi reload"
 msgstr ""
 
 msgid "↑ Upload"

@@ -520,8 +520,15 @@ async function radio_set(id, params) {
     if (write.disabled === '1')
         warnings.push('Disabling radio changes MLD topology; re-enable requires power cycle');
 
-    // Country changes require a reboot; sku_idx is managed exclusively by system_set_txpower_mode.
-    const restartRequired = 'reboot';
+    // Regular radio parameters (including country) apply via wifi reload;
+    // re-enabling a disabled radio still needs a reboot.
+    let restartRequired = 'wifi';
+    if ('disabled' in write) {
+        const curRes = await system.uci_read('wireless');
+        const curSec = curRes.ok ? ((curRes.data.wireless || {})[id] || null) : null;
+        if (curSec && uciBool(curSec.disabled) && !uciBool(write.disabled))
+            restartRequired = 'reboot';
+    }
 
     const wRes = await system.uci_write('wireless', id, write);
     if (!wRes.ok) return { ok: false, restartRequired: 'none', errors: ['uci_write failed'], warnings };
@@ -2408,6 +2415,8 @@ async function system_apply_poll() {
     const elapsed_s = _applyStartTime
         ? Math.round((Date.now() - _applyStartTime) / 1000) : 0;
 
+    const reloadDone = await system.system_wifi_reload_done();
+
     const iwRes = await system.iw_dev();
     if (!iwRes.ok) return l2ok({ phase: 'resetting', elapsed_s, ready: false, all_up: false });
 
@@ -2420,8 +2429,9 @@ async function system_apply_poll() {
     let phase = hasIface ? 'starting' : 'resetting';
     if (hasAnyAP && hasMld) phase = 'mld_setup';
 
-    // all_up is definitive for every configured interface/radio.
-    const all_up = hasIface ? await system_all_up(raw) : false;
+    // all_up is definitive for every configured interface/radio, but only after
+    // the background wifi reload has completed (otherwise we read stale state).
+    const all_up = (reloadDone && hasIface) ? await system_all_up(raw) : false;
     if (all_up) phase = 'ready';
 
     return l2ok({ phase, elapsed_s, ready: all_up, all_up });
@@ -2963,6 +2973,7 @@ const Wireless = {
     // guest network
     guest_create,
     // passthrough
+    uci_read:         system.uci_read,
     iface_stats:      system.iface_stats,
     wireless_backup:  system.wireless_backup,
     wireless_restore: system.wireless_restore,

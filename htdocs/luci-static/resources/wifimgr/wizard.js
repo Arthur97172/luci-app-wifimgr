@@ -311,7 +311,7 @@ async function wizard_guest(radio_id, params) {
 }
 
 // Wizard: Country / Regulatory change.
-// Sets country on all 3 radios then restarts wifi. Does NOT touch sku_idx —
+// Sets country on all 3 radios then reloads wifi. Does NOT touch sku_idx —
 // that is managed exclusively by system_set_txpower_mode.
 // Returns { ok, restartRequired, errors }.
 async function wizard_country(country) {
@@ -338,7 +338,7 @@ async function wizard_country(country) {
     }
     if (errors.length) return { ok: false, restartRequired: 'none', errors, warnings };
 
-    return { ok: true, restartRequired: 'reboot', errors: [], warnings };
+    return { ok: true, restartRequired: 'wifi', errors: [], warnings };
 }
 
 // --- STEERD ---

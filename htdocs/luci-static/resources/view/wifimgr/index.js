@@ -2780,11 +2780,11 @@ function wizardCountry(onDone) {
 
         body.appendChild(node('div', {
             style: 'color:var(--wm-warn);font-size:12px;margin-bottom:12px;padding:8px 10px;background:var(--wm-warn-soft);border-radius:4px;border-left:3px solid var(--wm-warn)'
-        }, 'Router will reboot after changing the country (~60 seconds to reconnect).'));
+        }, 'Changing the country reloads WiFi; connected clients may briefly disconnect.'));
         body.appendChild(formRow('Country', countrySel));
 
         body.appendChild(node('div', { style: 'margin-top:14px' },
-            btn('Apply & Reboot', null, function() {
+            btn('Save & Apply', null, function() {
                 applyFlow(applyDiv, function() { return wizard.wizard_country(countrySel.value); },
                     function() { close(); if (onDone) onDone(); }, setCloseable);
             })
@@ -3580,7 +3580,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             }
         }
 
-        var saveBtn = btn('Save', null, function() {
+        var saveBtn = btn('Save & Apply', null, function() {
             var p = {};
             defs.forEach(function(d) {
                 var ctrl = ctrls[d.key];
@@ -3650,7 +3650,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             applyFlow(applyDiv, function() {
                 function applyIface() {
                     var ifaceProm = is_mld ? wireless.mld_set(sid, p) : wireless.iface_set(sid, p);
-                    return ifaceProm.then(function(r) { return Object.assign({ restartRequired: r.ok ? 'reboot' : 'none' }, r); });
+                    return ifaceProm.then(function(r) { return Object.assign({ restartRequired: r.ok ? 'wifi' : 'none' }, r); });
                 }
                 if (iface.mode === 'ap' && apRadio) {
                     var rp = { channel: apChSel.value || 'auto',
@@ -4293,7 +4293,7 @@ function renderRadios(data) {
             node('div', { 'class': 'wm-radio-country-line' },
                 spClass(tr('Country code'), 'wm-radio-country-label'),
                 node('span', { 'class': 'wm-radio-country' }, country),
-                spClass(tr('— reboot required to change'), 'wm-hint-inline')
+                spClass(tr('— takes effect after WiFi reload'), 'wm-hint-inline')
             ),
             node('div', { 'class': 'wm-actions' },
                 btn(tr('Edit'), null, function() { wizardCountry(_onApplied); })
@@ -4585,7 +4585,7 @@ function renderRadios(data) {
             b.appendChild(disRow);
             b.appendChild(spClass('Disabling this radio stops all networks on this band; re-enabling requires a reboot.', 'wm-radio-disabled-hint'));
             b.appendChild(node('div', { 'class': 'wm-actions' },
-                btn('Apply', null, function() {
+                btn('Save & Apply', null, function() {
                     if (disIn.checked && !r.disabled) {
                         if (!confirm(tr('WARNING: Disabling this radio changes the WiFi 7 topology. Re-enabling requires a power cycle. Continue?'))) return;
                     }
