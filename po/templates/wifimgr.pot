@@ -995,6 +995,9 @@ msgstr ""
 msgid "Network name is required."
 msgstr ""
 
+msgid "Network unreachable — cannot connect to the target network. The network may be out of range or the password may have changed. Remove and reconnect via the wizard."
+msgstr ""
+
 msgid "Networks"
 msgstr ""
 
