@@ -2455,6 +2455,14 @@ async function system_all_up(iwRaw) {
     const ubusData = ubusRes.ok ? ubusRes.data : {};
     const ifnameMap = buildIfnameMap(ubusData);
 
+    // No enabled wireless interfaces left (e.g. the last network was removed):
+    // there is nothing to wait for and the reload is complete.
+    let configuredIfaces = 0;
+    for (const sec of Object.values(wData)) {
+        if (sec['.type'] === 'wifi-iface' && !uciBool(sec.disabled)) configuredIfaces++;
+    }
+    if (configuredIfaces === 0) return true;
+
     // Parse all active iw interfaces and their types from raw iw dev output.
     const active = new Set();
     const types = {};
@@ -2555,7 +2563,7 @@ async function system_apply_poll() {
 
     // all_up is definitive for every configured interface/radio, but only after
     // the background wifi reload has completed (otherwise we read stale state).
-    const all_up = (reloadDone && hasIface) ? await system_all_up(raw) : false;
+    const all_up = reloadDone ? await system_all_up(raw) : false;
     if (all_up) phase = 'ready';
 
     return l2ok({ phase, elapsed_s, ready: all_up, all_up });

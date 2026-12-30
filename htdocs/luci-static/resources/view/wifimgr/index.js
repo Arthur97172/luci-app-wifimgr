@@ -2973,6 +2973,18 @@ function renderNetworks(data) {
     return el;
 }
 
+// Removing a regular interface only needs a WiFi reload. Keep the reboot
+// fallback for MLD interfaces and interfaces on a radio that has an MLD,
+// where WiFi reload unsafe on some drivers (EDCCA).
+function removalRestartRequired(isMld, iface) {
+    if (isMld) return 'reboot';
+    var devs = iface && iface.device ? (Array.isArray(iface.device) ? iface.device : [iface.device]) : [];
+    var onMldRadio = (_data && _data.mlds || []).some(function(m) {
+        return (m.radios || []).some(function(rid) { return devs.indexOf(rid) >= 0; });
+    });
+    return onMldRadio ? 'reboot' : 'wifi';
+}
+
 function netRow(type, iface, data, cliCount, country, isLast) {
     var sid    = iface.sid;
     var isMesh = iface.mode === 'mesh';
@@ -3075,7 +3087,9 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             var prom = is_mld ? wireless.mld_remove(sid) : wireless.iface_remove(sid);
             if (isRelaydUplink) prom = prom.then(function() { return wireless.relayd_remove(); });
             if (isRepeaterSta) prom = prom.then(function() { return wireless.repeater_fw_remove(); });
-            return prom.then(function(r) { return Object.assign({ restartRequired: 'reboot' }, r); });
+            return prom.then(function(r) {
+                return Object.assign({}, r, { restartRequired: r.ok ? removalRestartRequired(is_mld, iface) : 'none' });
+            });
         }, _onApplied);
     }, 'wm-icon-btn-danger wm-net-delete');
     var rowActions = node('div', { 'class': 'wm-net-actions' }, toggleBtn, removeBtn, editBtn);
@@ -3357,7 +3371,9 @@ function netRow(type, iface, data, cliCount, country, isLast) {
                 var prom = is_mld ? wireless.mld_remove(sid) : wireless.iface_remove(sid);
                 if (isRelaydUplink) prom = prom.then(function() { return wireless.relayd_remove(); });
                 if (isRepeaterSta) prom = prom.then(function() { return wireless.repeater_fw_remove(); });
-                return prom.then(function(r) { return Object.assign({ restartRequired: 'reboot' }, r); });
+                return prom.then(function(r) {
+                    return Object.assign({}, r, { restartRequired: r.ok ? removalRestartRequired(is_mld, iface) : 'none' });
+                });
             }, _onApplied);
         }));
         b.appendChild(btnBar);
@@ -3681,7 +3697,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
             applyFlow(applyDiv, function() {
                 var prom = is_mld ? wireless.mld_remove(sid) : wireless.iface_remove(sid);
                 return prom.then(function(r) {
-                    return Object.assign({ restartRequired: 'reboot' }, r);
+                    return Object.assign({}, r, { restartRequired: r.ok ? removalRestartRequired(is_mld, iface) : 'none' });
                 });
             }, function() {
                 if (_onApplied) _onApplied();
