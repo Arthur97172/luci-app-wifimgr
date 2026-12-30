@@ -27,6 +27,63 @@ var ENC_LABEL = {
     'owe':        'OWE (open secure)'
 };
 
+// ISO 3166-1 alpha-2 country/regulatory codes used by the inline country editor.
+var COUNTRY_OPTIONS = [['00','World (00)'], ['AD','Andorra'], ['AE','United Arab Emirates'], ['AF','Afghanistan'],
+            ['AG','Antigua and Barbuda'], ['AI','Anguilla'], ['AL','Albania'], ['AM','Armenia'], ['AO','Angola'],
+            ['AQ','Antarctica'], ['AR','Argentina'], ['AS','American Samoa'], ['AT','Austria'], ['AU','Australia'],
+            ['AW','Aruba'], ['AX','Åland Islands'], ['AZ','Azerbaijan'], ['BA','Bosnia and Herzegovina'],
+            ['BB','Barbados'], ['BD','Bangladesh'], ['BE','Belgium'], ['BF','Burkina Faso'], ['BG','Bulgaria'],
+            ['BH','Bahrain'], ['BI','Burundi'], ['BJ','Benin'], ['BL','Saint Barthélemy'], ['BM','Bermuda'],
+            ['BN','Brunei'], ['BO','Bolivia'], ['BQ','Bonaire, Sint Eustatius and Saba'], ['BR','Brazil'],
+            ['BS','Bahamas'], ['BT','Bhutan'], ['BV','Bouvet Island'], ['BW','Botswana'], ['BY','Belarus'],
+            ['BZ','Belize'], ['CA','Canada'], ['CC','Cocos (Keeling) Islands'], ['CD','Congo, Democratic Republic'],
+            ['CF','Central African Republic'], ['CG','Congo'], ['CH','Switzerland'], ['CI','Côte d\'Ivoire'],
+            ['CK','Cook Islands'], ['CL','Chile'], ['CM','Cameroon'], ['CN','China'], ['CO','Colombia'],
+            ['CR','Costa Rica'], ['CU','Cuba'], ['CV','Cabo Verde'], ['CW','Curaçao'], ['CX','Christmas Island'],
+            ['CY','Cyprus'], ['CZ','Czech Republic'], ['DE','Germany'], ['DJ','Djibouti'], ['DK','Denmark'],
+            ['DM','Dominica'], ['DO','Dominican Republic'], ['DZ','Algeria'], ['EC','Ecuador'], ['EE','Estonia'],
+            ['EG','Egypt'], ['EH','Western Sahara'], ['ER','Eritrea'], ['ES','Spain'], ['ET','Ethiopia'],
+            ['FI','Finland'], ['FJ','Fiji'], ['FK','Falkland Islands (Malvinas)'], ['FM','Micronesia'],
+            ['FO','Faroe Islands'], ['FR','France'], ['GA','Gabon'], ['GB','United Kingdom'], ['GD','Grenada'],
+            ['GE','Georgia'], ['GF','French Guiana'], ['GG','Guernsey'], ['GH','Ghana'], ['GI','Gibraltar'],
+            ['GL','Greenland'], ['GM','Gambia'], ['GN','Guinea'], ['GP','Guadeloupe'], ['GQ','Equatorial Guinea'],
+            ['GR','Greece'], ['GS','South Georgia and the South Sandwich Islands'], ['GT','Guatemala'], ['GU','Guam'],
+            ['GW','Guinea-Bissau'], ['GY','Guyana'], ['HK','Hong Kong'], ['HM','Heard Island and McDonald Islands'],
+            ['HN','Honduras'], ['HR','Croatia'], ['HT','Haiti'], ['HU','Hungary'], ['ID','Indonesia'],
+            ['IE','Ireland'], ['IL','Israel'], ['IM','Isle of Man'], ['IN','India'],
+            ['IO','British Indian Ocean Territory'], ['IQ','Iraq'], ['IR','Iran'], ['IS','Iceland'], ['IT','Italy'],
+            ['JE','Jersey'], ['JM','Jamaica'], ['JO','Jordan'], ['JP','Japan'], ['KE','Kenya'], ['KG','Kyrgyzstan'],
+            ['KH','Cambodia'], ['KI','Kiribati'], ['KM','Comoros'], ['KN','Saint Kitts and Nevis'],
+            ['KP','Korea, North'], ['KR','Korea, South'], ['KW','Kuwait'], ['KY','Cayman Islands'],
+            ['KZ','Kazakhstan'], ['LA','Laos'], ['LB','Lebanon'], ['LC','Saint Lucia'], ['LI','Liechtenstein'],
+            ['LK','Sri Lanka'], ['LR','Liberia'], ['LS','Lesotho'], ['LT','Lithuania'], ['LU','Luxembourg'],
+            ['LV','Latvia'], ['LY','Libya'], ['MA','Morocco'], ['MC','Monaco'], ['MD','Moldova'], ['ME','Montenegro'],
+            ['MF','Saint Martin (French part)'], ['MG','Madagascar'], ['MH','Marshall Islands'],
+            ['MK','North Macedonia'], ['ML','Mali'], ['MM','Myanmar'], ['MN','Mongolia'], ['MO','Macao'],
+            ['MP','Northern Mariana Islands'], ['MQ','Martinique'], ['MR','Mauritania'], ['MS','Montserrat'],
+            ['MT','Malta'], ['MU','Mauritius'], ['MV','Maldives'], ['MW','Malawi'], ['MX','Mexico'],
+            ['MY','Malaysia'], ['MZ','Mozambique'], ['NA','Namibia'], ['NC','New Caledonia'], ['NE','Niger'],
+            ['NF','Norfolk Island'], ['NG','Nigeria'], ['NI','Nicaragua'], ['NL','Netherlands'], ['NO','Norway'],
+            ['NP','Nepal'], ['NR','Nauru'], ['NU','Niue'], ['NZ','New Zealand'], ['OM','Oman'], ['PA','Panama'],
+            ['PE','Peru'], ['PF','French Polynesia'], ['PG','Papua New Guinea'], ['PH','Philippines'],
+            ['PK','Pakistan'], ['PL','Poland'], ['PM','Saint Pierre and Miquelon'], ['PN','Pitcairn'],
+            ['PR','Puerto Rico'], ['PS','Palestine'], ['PT','Portugal'], ['PW','Palau'], ['PY','Paraguay'],
+            ['QA','Qatar'], ['RE','Réunion'], ['RO','Romania'], ['RS','Serbia'], ['RU','Russia'], ['RW','Rwanda'],
+            ['SA','Saudi Arabia'], ['SB','Solomon Islands'], ['SC','Seychelles'], ['SD','Sudan'], ['SE','Sweden'],
+            ['SG','Singapore'], ['SH','Saint Helena, Ascension and Tristan da Cunha'], ['SI','Slovenia'],
+            ['SJ','Svalbard and Jan Mayen'], ['SK','Slovakia'], ['SL','Sierra Leone'], ['SM','San Marino'],
+            ['SN','Senegal'], ['SO','Somalia'], ['SR','Suriname'], ['SS','South Sudan'],
+            ['ST','Sao Tome and Principe'], ['SV','El Salvador'], ['SX','Sint Maarten (Dutch part)'], ['SY','Syria'],
+            ['SZ','Eswatini'], ['TC','Turks and Caicos Islands'], ['TD','Chad'], ['TF','French Southern Territories'],
+            ['TG','Togo'], ['TH','Thailand'], ['TJ','Tajikistan'], ['TK','Tokelau'], ['TL','Timor-Leste'],
+            ['TM','Turkmenistan'], ['TN','Tunisia'], ['TO','Tonga'], ['TR','Turkey'], ['TT','Trinidad and Tobago'],
+            ['TV','Tuvalu'], ['TW','Taiwan'], ['TZ','Tanzania'], ['UA','Ukraine'], ['UG','Uganda'],
+            ['UM','United States Minor Outlying Islands'], ['US','United States'], ['UY','Uruguay'],
+            ['UZ','Uzbekistan'], ['VA','Vatican City'], ['VC','Saint Vincent and the Grenadines'], ['VE','Venezuela'],
+            ['VG','Virgin Islands, British'], ['VI','Virgin Islands, U.S.'], ['VN','Vietnam'], ['VU','Vanuatu'],
+            ['WF','Wallis and Futuna'], ['WS','Samoa'], ['YE','Yemen'], ['YT','Mayotte'], ['ZA','South Africa'],
+            ['ZM','Zambia'], ['ZW','Zimbabwe']];
+
 // ── MODE ──────────────────────────────────────────────────────────────────────
 
 function getMode()  { return localStorage.getItem('wifimgr_mode') || 'basic'; }
@@ -53,6 +110,8 @@ var _onApplied      = null;
 var _netExpandState = {}; // sid → {expanded, editMode} — survives poll re-renders
 var _lastFormTouch  = 0;  // timestamp of last form interaction — blocks poll re-render
 var _pendingTxMode  = null; // user-selected TX mode not yet saved to UCI — survives re-renders
+var _pendingCountry = null;  // selected country code not yet saved to UCI
+var _globalApplying = false; // Global Settings save / WiFi reload is in progress
 var _signalHistory  = {}; // ifname → Array<number|null> ring buffer (last 20 samples)
 var _utilHistory    = {}; // radio_id → Array<number|null> ring buffer (last 20 samples)
 var _tpBufs        = {}; // radio_id → { rx:[], tx:[], prev:null } — survives poll re-renders
@@ -2718,82 +2777,6 @@ function wizardGeneric(mode, onDone) {
     });
 }
 
-function wizardCountry(onDone) {
-    openModal('Change Country / Regulatory', function(body, close, setCloseable) {
-        var COUNTRIES = [['00','World (00)'], ['AD','Andorra'], ['AE','United Arab Emirates'], ['AF','Afghanistan'],
-            ['AG','Antigua and Barbuda'], ['AI','Anguilla'], ['AL','Albania'], ['AM','Armenia'], ['AO','Angola'],
-            ['AQ','Antarctica'], ['AR','Argentina'], ['AS','American Samoa'], ['AT','Austria'], ['AU','Australia'],
-            ['AW','Aruba'], ['AX','Åland Islands'], ['AZ','Azerbaijan'], ['BA','Bosnia and Herzegovina'],
-            ['BB','Barbados'], ['BD','Bangladesh'], ['BE','Belgium'], ['BF','Burkina Faso'], ['BG','Bulgaria'],
-            ['BH','Bahrain'], ['BI','Burundi'], ['BJ','Benin'], ['BL','Saint Barthélemy'], ['BM','Bermuda'],
-            ['BN','Brunei'], ['BO','Bolivia'], ['BQ','Bonaire, Sint Eustatius and Saba'], ['BR','Brazil'],
-            ['BS','Bahamas'], ['BT','Bhutan'], ['BV','Bouvet Island'], ['BW','Botswana'], ['BY','Belarus'],
-            ['BZ','Belize'], ['CA','Canada'], ['CC','Cocos (Keeling) Islands'], ['CD','Congo, Democratic Republic'],
-            ['CF','Central African Republic'], ['CG','Congo'], ['CH','Switzerland'], ['CI','Côte d\'Ivoire'],
-            ['CK','Cook Islands'], ['CL','Chile'], ['CM','Cameroon'], ['CN','China'], ['CO','Colombia'],
-            ['CR','Costa Rica'], ['CU','Cuba'], ['CV','Cabo Verde'], ['CW','Curaçao'], ['CX','Christmas Island'],
-            ['CY','Cyprus'], ['CZ','Czech Republic'], ['DE','Germany'], ['DJ','Djibouti'], ['DK','Denmark'],
-            ['DM','Dominica'], ['DO','Dominican Republic'], ['DZ','Algeria'], ['EC','Ecuador'], ['EE','Estonia'],
-            ['EG','Egypt'], ['EH','Western Sahara'], ['ER','Eritrea'], ['ES','Spain'], ['ET','Ethiopia'],
-            ['FI','Finland'], ['FJ','Fiji'], ['FK','Falkland Islands (Malvinas)'], ['FM','Micronesia'],
-            ['FO','Faroe Islands'], ['FR','France'], ['GA','Gabon'], ['GB','United Kingdom'], ['GD','Grenada'],
-            ['GE','Georgia'], ['GF','French Guiana'], ['GG','Guernsey'], ['GH','Ghana'], ['GI','Gibraltar'],
-            ['GL','Greenland'], ['GM','Gambia'], ['GN','Guinea'], ['GP','Guadeloupe'], ['GQ','Equatorial Guinea'],
-            ['GR','Greece'], ['GS','South Georgia and the South Sandwich Islands'], ['GT','Guatemala'], ['GU','Guam'],
-            ['GW','Guinea-Bissau'], ['GY','Guyana'], ['HK','Hong Kong'], ['HM','Heard Island and McDonald Islands'],
-            ['HN','Honduras'], ['HR','Croatia'], ['HT','Haiti'], ['HU','Hungary'], ['ID','Indonesia'],
-            ['IE','Ireland'], ['IL','Israel'], ['IM','Isle of Man'], ['IN','India'],
-            ['IO','British Indian Ocean Territory'], ['IQ','Iraq'], ['IR','Iran'], ['IS','Iceland'], ['IT','Italy'],
-            ['JE','Jersey'], ['JM','Jamaica'], ['JO','Jordan'], ['JP','Japan'], ['KE','Kenya'], ['KG','Kyrgyzstan'],
-            ['KH','Cambodia'], ['KI','Kiribati'], ['KM','Comoros'], ['KN','Saint Kitts and Nevis'],
-            ['KP','Korea, North'], ['KR','Korea, South'], ['KW','Kuwait'], ['KY','Cayman Islands'],
-            ['KZ','Kazakhstan'], ['LA','Laos'], ['LB','Lebanon'], ['LC','Saint Lucia'], ['LI','Liechtenstein'],
-            ['LK','Sri Lanka'], ['LR','Liberia'], ['LS','Lesotho'], ['LT','Lithuania'], ['LU','Luxembourg'],
-            ['LV','Latvia'], ['LY','Libya'], ['MA','Morocco'], ['MC','Monaco'], ['MD','Moldova'], ['ME','Montenegro'],
-            ['MF','Saint Martin (French part)'], ['MG','Madagascar'], ['MH','Marshall Islands'],
-            ['MK','North Macedonia'], ['ML','Mali'], ['MM','Myanmar'], ['MN','Mongolia'], ['MO','Macao'],
-            ['MP','Northern Mariana Islands'], ['MQ','Martinique'], ['MR','Mauritania'], ['MS','Montserrat'],
-            ['MT','Malta'], ['MU','Mauritius'], ['MV','Maldives'], ['MW','Malawi'], ['MX','Mexico'],
-            ['MY','Malaysia'], ['MZ','Mozambique'], ['NA','Namibia'], ['NC','New Caledonia'], ['NE','Niger'],
-            ['NF','Norfolk Island'], ['NG','Nigeria'], ['NI','Nicaragua'], ['NL','Netherlands'], ['NO','Norway'],
-            ['NP','Nepal'], ['NR','Nauru'], ['NU','Niue'], ['NZ','New Zealand'], ['OM','Oman'], ['PA','Panama'],
-            ['PE','Peru'], ['PF','French Polynesia'], ['PG','Papua New Guinea'], ['PH','Philippines'],
-            ['PK','Pakistan'], ['PL','Poland'], ['PM','Saint Pierre and Miquelon'], ['PN','Pitcairn'],
-            ['PR','Puerto Rico'], ['PS','Palestine'], ['PT','Portugal'], ['PW','Palau'], ['PY','Paraguay'],
-            ['QA','Qatar'], ['RE','Réunion'], ['RO','Romania'], ['RS','Serbia'], ['RU','Russia'], ['RW','Rwanda'],
-            ['SA','Saudi Arabia'], ['SB','Solomon Islands'], ['SC','Seychelles'], ['SD','Sudan'], ['SE','Sweden'],
-            ['SG','Singapore'], ['SH','Saint Helena, Ascension and Tristan da Cunha'], ['SI','Slovenia'],
-            ['SJ','Svalbard and Jan Mayen'], ['SK','Slovakia'], ['SL','Sierra Leone'], ['SM','San Marino'],
-            ['SN','Senegal'], ['SO','Somalia'], ['SR','Suriname'], ['SS','South Sudan'],
-            ['ST','Sao Tome and Principe'], ['SV','El Salvador'], ['SX','Sint Maarten (Dutch part)'], ['SY','Syria'],
-            ['SZ','Eswatini'], ['TC','Turks and Caicos Islands'], ['TD','Chad'], ['TF','French Southern Territories'],
-            ['TG','Togo'], ['TH','Thailand'], ['TJ','Tajikistan'], ['TK','Tokelau'], ['TL','Timor-Leste'],
-            ['TM','Turkmenistan'], ['TN','Tunisia'], ['TO','Tonga'], ['TR','Turkey'], ['TT','Trinidad and Tobago'],
-            ['TV','Tuvalu'], ['TW','Taiwan'], ['TZ','Tanzania'], ['UA','Ukraine'], ['UG','Uganda'],
-            ['UM','United States Minor Outlying Islands'], ['US','United States'], ['UY','Uruguay'],
-            ['UZ','Uzbekistan'], ['VA','Vatican City'], ['VC','Saint Vincent and the Grenadines'], ['VE','Venezuela'],
-            ['VG','Virgin Islands, British'], ['VI','Virgin Islands, U.S.'], ['VN','Vietnam'], ['VU','Vanuatu'],
-            ['WF','Wallis and Futuna'], ['WS','Samoa'], ['YE','Yemen'], ['YT','Mayotte'], ['ZA','South Africa'],
-            ['ZM','Zambia'], ['ZW','Zimbabwe']];
-        var curCountry = (_data && _data.radios && _data.radios[0] && _data.radios[0].country) || '00';
-        var countrySel = selectEl(COUNTRIES, curCountry);
-        var applyDiv   = node('div', {});
-
-        body.appendChild(node('div', {
-            style: 'color:var(--wm-warn);font-size:12px;margin-bottom:12px;padding:8px 10px;background:var(--wm-warn-soft);border-radius:4px;border-left:3px solid var(--wm-warn)'
-        }, 'Changing the country reloads WiFi; connected clients may briefly disconnect.'));
-        body.appendChild(formRow('Country', countrySel));
-
-        body.appendChild(node('div', { style: 'margin-top:14px' },
-            btn('Save & Apply', null, function() {
-                applyFlow(applyDiv, function() { return wizard.wizard_country(countrySel.value); },
-                    function() { close(); if (onDone) onDone(); }, setCloseable);
-            })
-        ));
-        body.appendChild(applyDiv);
-    });
-}
-
 function scanWidth(bss) {
     var w = '20';
     var ht = bss.ht_op, vht = bss.vht_op, he = bss.he_op, eht = bss.eht_op;
@@ -4216,7 +4199,7 @@ function renderRadios(data) {
         efuse_max: 'eFuse max: hardware maximum, ignores country limits. Use only if you know what you\'re doing.',
         manual:    'Manual: enter dBm limits in the radio cards below, then click Apply here — mode and limits are saved in one step.'
     };
-    var modeHintEl = sp(tr(modeHints[curTxMode] || ''), 'color:var(--wm-muted);font-size:11px;margin-bottom:8px;display:block');
+    var modeHintEl = sp(tr(modeHints[txModeSel.value] || ''), 'color:var(--wm-muted);font-size:11px;margin-bottom:8px;display:block');
     function collectTxChanges() {
         return radioTxSelects.filter(function(item) {
             var cur = item.txSel.value.trim();
@@ -4226,64 +4209,64 @@ function renderRadios(data) {
             return { rid: item.rid, value: item.txSel.value.trim(), old: item.initial != null ? String(item.initial) : '' };
         });
     }
-    function applyTxChanges(changes) {
-        var applied = [];
-        var warns = [];
-        function rollback() {
-            var chain = Promise.resolve();
-            applied.slice().reverse().forEach(function(item) {
-                chain = chain.then(function() {
-                    return wireless.radio_set(item.rid, { txpower: item.old }).catch(function() {});
-                });
-            });
-            return chain;
-        }
-        return changes.reduce(function(chain, ch) {
-            return chain.then(function(prev) {
-                if (!prev.ok) return prev;
-                return wireless.radio_set(ch.rid, { txpower: ch.value }).then(function(rr) {
-                    if (!rr.ok)
-                        return { ok: false, errors: rr.errors || ['Failed to apply TX power to ' + ch.rid], warnings: warns.concat(rr.warnings || []) };
-                    applied.push(ch);
-                    if (rr.warnings && rr.warnings.length) warns = warns.concat(rr.warnings);
-                    return { ok: true, warnings: warns };
-                });
-            });
-        }, Promise.resolve({ ok: true })).then(function(last) {
-            if (last.ok) return { ok: true, warnings: warns };
-            return rollback().then(function() { return last; });
-        });
-    }
-    var txApplyLabel = isMt7921 ? 'Save & Apply' : 'Apply & Reboot';
-    var applyTxBtn = btn(txApplyLabel, null, function() {
+    var countrySel = selectEl(COUNTRY_OPTIONS, _pendingCountry || countryCode || '00');
+    countrySel.onchange = function() {
+        _pendingCountry = countrySel.value !== (countryCode || '00') ? countrySel.value : null;
+        _lastFormTouch = Date.now();
+    };
+    var globalSaveBtn = btn('Save & Apply', null, function() {
+        if (_globalApplying) return;
+        _globalApplying = true;
+        _lastFormTouch = Date.now();
+        countrySel.disabled = true;
+        if (showTxMode) txModeSel.disabled = true;
+        globalSaveBtn.disabled = true;
+        globalCancelBtn.disabled = true;
         applyFlow(sysApplyDiv, function() {
-            var mode = txModeSel.value;
-            var modeChanged = mode !== curTxMode;
-            var changes = collectTxChanges();
-            if (!modeChanged && mode === 'manual') {
-                if (!changes.length) return Promise.resolve({ ok: true, restartRequired: 'none', errors: [] });
-                return applyTxChanges(changes).then(function(res) {
-                    if (!res.ok) return { ok: false, restartRequired: 'none', errors: res.errors, warnings: res.warnings };
-                    _pendingTxMode = null;
-                    return { ok: true, restartRequired: 'reboot', errors: [], warnings: res.warnings };
-                });
-            }
-            return wireless.system_set_txpower_mode(mode).then(function(modeRes) {
-                if (!modeRes.ok) return modeRes;
-                _pendingTxMode = null;
-                if (mode !== 'manual' || !changes.length) return modeRes;
-                return applyTxChanges(changes).then(function(res) {
-                    if (!res.ok) {
-                        return wireless.system_set_txpower_mode(curTxMode).catch(function() {}).then(function() {
-                            return { ok: false, restartRequired: 'none', errors: res.errors, warnings: res.warnings };
-                        });
-                    }
-                    return Object.assign({}, modeRes, {
-                        warnings: (modeRes.warnings || []).concat(res.warnings || [])
-                    });
-                });
+            var countryVal = countrySel.value;
+            var mode = showTxMode ? txModeSel.value : null;
+            var changes = (showTxMode && mode === 'manual') ? collectTxChanges() : [];
+            return wireless.system_apply_global_settings({
+                country: countryVal,
+                countryChanged: countryVal !== (countryCode || '00'),
+                mode: mode,
+                modeChanged: showTxMode && mode !== curTxMode,
+                txpowerChanges: changes
             });
-        }, _onApplied);
+        }, function() {
+            _pendingCountry = null;
+            _pendingTxMode = null;
+            _globalApplying = false;
+            if (_onApplied) _onApplied();
+        }, function(unlocked) {
+            if (!unlocked) return; // applyFlow locked the controls at start
+            // Errors are appended immediately after unlock; keep controls busy
+            // on success until onDone refreshes the card.
+            setTimeout(function() {
+                if (sysApplyDiv.querySelector('.wm-error-text')) {
+                    _globalApplying = false;
+                    countrySel.disabled = false;
+                    if (showTxMode) txModeSel.disabled = false;
+                    globalSaveBtn.disabled = false;
+                    globalCancelBtn.disabled = false;
+                }
+            }, 0);
+        });
+    });
+    var globalCancelBtn = btnSecondary('Cancel', function() {
+        if (_globalApplying) return;
+        while (sysApplyDiv.firstChild) sysApplyDiv.removeChild(sysApplyDiv.firstChild);
+        _pendingCountry = null;
+        _pendingTxMode = null;
+        countrySel.value = countryCode || '00';
+        if (showTxMode) {
+            txModeSel.value = curTxMode;
+            txModeSel.onchange();
+        }
+        radioTxSelects.forEach(function(item) {
+            item.txSel.value = item.initial != null ? String(item.initial) : '';
+        });
+        _lastFormTouch = Date.now();
     });
     txModeSel.onchange = function() {
         var sel = txModeSel.value;
@@ -4291,26 +4274,19 @@ function renderRadios(data) {
         var isManual = sel === 'manual';
         el.querySelectorAll('.txpower-manual-row').forEach(function(row) { row.style.display = isManual ? '' : 'none'; });
         modeHintEl.textContent = tr(modeHints[sel] || '');
-        applyTxBtn.textContent = tr(txApplyLabel);
+        _lastFormTouch = Date.now();
     };
     var topCard = node('div', { 'class': 'wm-radio-top' },
-        node('div', { 'class': 'wm-radio-country-row' },
-            node('div', { 'class': 'wm-radio-country-line' },
-                spClass(tr('Country code'), 'wm-radio-country-label'),
-                node('span', { 'class': 'wm-radio-country' }, country),
-                spClass(tr('— takes effect after WiFi reload'), 'wm-hint-inline')
-            ),
-            node('div', { 'class': 'wm-actions' },
-                btn(tr('Edit'), null, function() { wizardCountry(_onApplied); })
-            )
-        )
+        formRow('Country code', countrySel),
+        node('div', { 'class': 'wm-warn-note wm-radio-warn' },
+            'Changing the country reloads WiFi; connected clients may briefly disconnect.')
     );
     if (showTxMode) {
         topCard.appendChild(formRow('TX power mode', txModeSel));
         topCard.appendChild(modeHintEl);
-        topCard.appendChild(node('div', { 'class': 'wm-actions' }, applyTxBtn));
-        topCard.appendChild(sysApplyDiv);
     }
+    topCard.appendChild(node('div', { 'class': 'wm-actions' }, globalSaveBtn, globalCancelBtn));
+    topCard.appendChild(sysApplyDiv);
     el.appendChild(card(spClass('GLOBAL SETTINGS', 'wm-card-title'), topCard));
 
     radios.forEach(function(r) {
@@ -6314,6 +6290,8 @@ return view.extend({
         _netExpandState  = {};
         _lastFormTouch   = 0;
         _pendingTxMode   = null;
+        _pendingCountry  = null;
+        _globalApplying  = false;
         _signalHistory   = {};
         _utilHistory     = {};
         _tpBufs          = {};
@@ -6459,6 +6437,7 @@ return view.extend({
                     /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName));
                 var editing = focusEditing || (_tab === 'networks' &&
                     Object.keys(_netExpandState).some(function(k) { return _netExpandState[k].editMode; })) ||
+                    (_tab === 'radios' && _globalApplying) ||
                     (Date.now() - _lastFormTouch < 15000);
                 if (!editing) refreshTab(_tab);
                 if ((_tab === 'diagnostics' || _tab === 'logs') && (_diagTs === 0 || Date.now() - _diagTs > 90000)) loadDiag();

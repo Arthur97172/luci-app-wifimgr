@@ -1422,6 +1422,13 @@
 	gap: 0.75rem;
 }
 
+.wm-radio-warn {
+	width: fit-content;
+	max-width: 100%;
+	margin: 0;
+	line-height: 1.4;
+}
+
 .wm-radio-country-row {
 	display: flex;
 	flex-direction: column;

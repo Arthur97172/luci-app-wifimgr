@@ -611,6 +611,97 @@ async function system_set_txpower_mode(mode) {
     return { ok: true, restartRequired: isMt7921 ? 'wifi' : 'reboot', errors: [] };
 }
 
+// Apply the Global Settings card in one atomic UCI pass: country and/or TX
+// power mode across all radios, plus optional per-radio manual dBm changes.
+// Returns the combined restart requirement (reboot > wifi > none).
+async function system_apply_global_settings(opts) {
+    opts = opts || {};
+    const countryChanged = !!opts.countryChanged;
+    const modeChanged = !!opts.modeChanged;
+    const country = opts.country;
+    const mode = opts.mode;
+    const changes = Array.isArray(opts.txpowerChanges) ? opts.txpowerChanges : [];
+    const errors = [], warnings = [];
+
+    if (!countryChanged && !modeChanged && !changes.length)
+        return { ok: true, restartRequired: 'none', errors: [], warnings };
+    if (modeChanged && !['regdb', 'efuse_max', 'manual'].includes(mode))
+        return { ok: false, restartRequired: 'none', errors: ['Invalid TX power mode'], warnings };
+    if (countryChanged && !/^[A-Z0-9]{2}$/.test(String(country || '')))
+        return { ok: false, restartRequired: 'none', errors: ['Invalid country code'], warnings };
+
+    const applyPowers = mode === 'manual' ? changes : [];
+    const powerByRid = {};
+    for (const ch of applyPowers) {
+        const raw = ch && ch.value != null ? String(ch.value).trim() : '';
+        if (raw !== '' && (!/^[0-9]+$/.test(raw) || parseInt(raw, 10) < 0 || parseInt(raw, 10) > 63))
+            return { ok: false, restartRequired: 'none', errors: ['Invalid TX power for ' + (ch && ch.rid)], warnings };
+        if (ch && ch.rid)
+            powerByRid[ch.rid] = raw === '' ? null : String(parseInt(raw, 10));
+    }
+
+    const ids = await radio_ids();
+    const uciRes = await system.uci_read('wireless');
+    const wData = uciRes.ok ? (uciRes.data.wireless || {}) : {};
+    let isMt7921 = false, isStdTx = false;
+    if (modeChanged) {
+        const hwRes = await system.sysfs_wifi_hardware();
+        const platform = hwRes.ok ? platformFromHardware(hwRes.data) : null;
+        isMt7921 = platform === 'mt7921';
+        isStdTx = platform === 'ath12k' || isMt7921;
+    }
+
+    const touched = [];
+    for (const rid of ids) {
+        const sec = wData[rid] || {};
+        const write = {};
+        if (countryChanged) write.country = country;
+        if (modeChanged) {
+            write.txpower_mode = mode;
+            if (isStdTx) {
+                if (mode === 'regdb') write.txpower = null;
+                else if (mode === 'efuse_max') write.txpower = ATH12K_EFUSE_MAX_DBM;
+            } else if (mode === 'efuse_max') {
+                write.sku_idx = null;
+                write.txpower = null;
+                write.lpi_sku_idx = null;
+            } else {
+                write.sku_idx = '0';
+                if (mode !== 'manual') {
+                    write.txpower = null;
+                    write.lpi_sku_idx = null;
+                }
+            }
+        }
+        if (Object.prototype.hasOwnProperty.call(powerByRid, rid))
+            write.txpower = powerByRid[rid];
+        if (!Object.keys(write).length) continue;
+
+        const prev = {};
+        Object.keys(write).forEach(function(k) { prev[k] = sec[k] ?? null; });
+        const res = await system.uci_write('wireless', rid, write);
+        if (!res.ok) {
+            errors.push('uci_write failed: ' + rid);
+            for (const t of touched.reverse())
+                await system.uci_write('wireless', t.rid, t.prev);
+            break;
+        }
+        touched.push({ rid, prev });
+    }
+    if (errors.length) return { ok: false, restartRequired: 'none', errors, warnings };
+
+    let restartRequired = 'none';
+    function mergeRestart(next) {
+        const rank = { none: 0, wifi: 1, reboot: 2 };
+        if (rank[next] > rank[restartRequired]) restartRequired = next;
+    }
+    if (countryChanged) mergeRestart('wifi');
+    if (modeChanged) mergeRestart(isMt7921 ? 'wifi' : 'reboot');
+    // Preserve existing behavior for per-radio manual TX changes without a mode change.
+    if (applyPowers.length && !modeChanged) mergeRestart('reboot');
+    return { ok: true, restartRequired, errors: [], warnings };
+}
+
 async function radio_get_channels(id) {
     const [chRes, dfsRes] = await Promise.all([
         system.iw_channels(id),
@@ -2965,7 +3056,7 @@ async function guest_create(radio_id, params) {
 
 const Wireless = {
     // radio
-    radio_ids, radio_is_6g, radio_get_all, radio_get, radio_set, radio_get_channels, system_set_txpower_mode,
+    radio_ids, radio_is_6g, radio_get_all, radio_get, radio_set, radio_get_channels, system_set_txpower_mode, system_apply_global_settings,
     // iface
     iface_get_all, iface_get, iface_set, iface_set_enabled, iface_add, iface_remove, iface_get_runtime,
     // mld

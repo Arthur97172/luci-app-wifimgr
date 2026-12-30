@@ -91,7 +91,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 
 ### Radios
 
-- The top **Global settings** card shows the current country code and hint on one line, with an Edit button below on the left (saves and applies via WiFi reload), and, where supported, the global TX power mode.
+- The top **Global settings** card shows the country code selector directly and, where supported, the global TX power mode selector; country and TX power mode changes are saved together with one **Save & Apply** button (country changes take effect via WiFi reload), while **Cancel** discards unsaved country, TX power mode and manual TX power changes.
 - Shows band, channel, width, TX power and live state per radio.
 - Expanding each band's radio card lets you edit the WiFi mode (Legacy, N, AC, AX, BE — with only compatible choices per band), adapting the channel width list and showing or hiding options by mode; also edit channel, channel width, TX power, DFS / background radar, scan options, LPI, TWT, legacy rates, spatial reuse, explicit TxBF and preamble puncturing.
 - Each radio card has an **Advanced parameters** collapsible for Beacon Interval (15–65535 ms, default 100), RTS/CTS Threshold (0–2347, blank = off), Fragmentation Threshold (256–2346, blank = off) and Cell Density (default / Disabled / Normal / High / Very High).
@@ -108,7 +108,7 @@ When uninstalling (not upgrading), LuCI caches are cleared and all active LuCI l
 - MLO / WiFi 7 internals and per-link state; the MT7996 MLD capabilities breakdown appears on MT7996 platforms and is hidden elsewhere.
 - Configuration backup / restore and snapshots: download a JSON bundle covering `wireless`, `network`, `dhcp` and `firewall`, preview the current configs or upload a backup to inspect section summaries and contents before restoring selected files; a snapshot of the current configuration is created automatically before every restore or rollback (stored in `/etc/wifimgr-snapshots/`, up to 10 kept), and snapshots can be created, previewed, rolled back or deleted from the Snapshots dialog. Writes are verified and related network / DHCP / firewall / WiFi services are reloaded as needed. Legacy plain wireless `.txt` backups remain supported.
 - Native menu visibility: three independent switches in the same card control showing or hiding Network → Wireless, Status → Channel Analysis, and Status → Realtime Graphs → Wireless; all are hidden by default, and changes take effect in the sidebar after reloading LuCI.
-- LuCI update card: shows the installed full version (`2.0.1-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
+- LuCI update card: shows the installed full version (`2.0.2-r1`), checks GitHub Releases for the latest version. After checking, Install update is always enabled: it upgrades when a newer version exists, otherwise reinstalls/overwrites the latest release (downgrade requires confirmation when the installed version is newer). It selects `.apk` or `.ipk` automatically, updates the installed Chinese language pack together, and verifies downloaded files with SHA-256 when GitHub provides a digest.
 
 ### Running Logs
 
