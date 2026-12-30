@@ -234,9 +234,17 @@ install_packages() {
 clear_luci_cache() {
 	rm -f /tmp/luci-indexcache* 2>/dev/null || true
 	rm -rf /tmp/luci-modulecache/* 2>/dev/null || true
-	if [ -f /www/luci-static/resources/view/wifimgr/index.js ]; then
-		touch /www/luci-static/resources/view/wifimgr/index.js 2>/dev/null || true
-	fi
+	for _js in /www/luci-static/resources/view/wifimgr/*.js \
+		/www/luci-static/resources/wifimgr/*.js; do
+		if [ -f "$_js" ]; then
+			touch "$_js" 2>/dev/null || true
+		fi
+	done
+	for _ver in /www/luci-static/*/js-version; do
+		if [ -f "$_ver" ]; then
+			printf '%s%06d\n' "$(date +%s)" "$$" | cut -c1-16 > "$_ver" 2>/dev/null || true
+		fi
+	done
 }
 
 case "$ACTION" in

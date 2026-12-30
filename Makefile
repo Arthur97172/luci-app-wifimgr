@@ -8,7 +8,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-wifimgr
-PKG_VERSION:=2.0.5
+PKG_VERSION:=2.0.6
 PKG_RELEASE:=1
 
 PKG_LICENSE:=GPL-3.0-only
@@ -28,6 +28,24 @@ define Package/luci-app-wifimgr/postinst
 # Single source of truth = PKG_VERSION above; bumping it updates the UI automatically.
 sed -i 's/@@PKG_VERSION@@/$(PKG_VERSION)-r$(PKG_RELEASE)/' \
 	"$${IPKG_INSTROOT}/www/luci-static/resources/view/wifimgr/index.js" 2>/dev/null
+if [ -z "$${IPKG_INSTROOT:-}" ]; then
+	# Drop LuCI server-side caches and invalidate browser-cached WebUI modules.
+	rm -f /tmp/luci-indexcache* 2>/dev/null || true
+	rm -rf /tmp/luci-modulecache/* 2>/dev/null || true
+	for _wm_js in /www/luci-static/resources/view/wifimgr/*.js \
+		/www/luci-static/resources/wifimgr/*.js; do
+		if [ -f "$$_wm_js" ]; then
+			touch "$$_wm_js" 2>/dev/null || true
+		fi
+	done
+	# Some themes (e.g. argon) embed this token in LuCI's module URLs; bumping
+	# it makes the browser fetch the new modules after an upgrade.
+	for _wm_ver in /www/luci-static/*/js-version; do
+		if [ -f "$$_wm_ver" ]; then
+			printf '%s%06d\n' "$$(date +%s)" "$$$$" | cut -c1-16 > "$$_wm_ver" 2>/dev/null || true
+		fi
+	done
+fi
 [ -x "$${IPKG_INSTROOT}/etc/init.d/mlo-steerd" ] && \
 	"$${IPKG_INSTROOT}/etc/init.d/mlo-steerd" enable
 exit 0
