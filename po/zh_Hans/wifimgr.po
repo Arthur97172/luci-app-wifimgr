@@ -2604,7 +2604,7 @@ msgid "Status → Channel Analysis"
 msgstr "状态 → 信道分析"
 
 msgid "Status → Realtime Graphs → Wireless"
-msgstr "状态 → 实时图表 → 无线"
+msgstr "状态 → 实时信息 → 无线"
 
 msgid "Saving…"
 msgstr "保存中…"
