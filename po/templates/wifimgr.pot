@@ -2674,3 +2674,6 @@ msgstr ""
 
 msgid "Enable 4-address WDS bridging so this AP can bridge frames with another WDS-capable AP; both ends must enable WDS."
 msgstr ""
+
+msgid "wifi_restart_failed"
+msgstr ""

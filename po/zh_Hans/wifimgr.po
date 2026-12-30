@@ -2674,3 +2674,6 @@ msgstr "阻止连接到此网络的客户端之间直接通信，适合访客网
 
 msgid "Enable 4-address WDS bridging so this AP can bridge frames with another WDS-capable AP; both ends must enable WDS."
 msgstr "启用 4 地址 WDS 桥接，使该 AP 能与另一台支持 WDS 的 AP 桥接转发；两端都需启用 WDS。"
+
+msgid "wifi_restart_failed"
+msgstr "WiFi 重启失败"

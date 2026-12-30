@@ -298,6 +298,14 @@
 	padding: 0.75rem 0.9rem;
 }
 
+.wm-net-apply {
+	padding: 0 0.9rem 0.75rem;
+}
+
+.wm-net-apply:empty {
+	display: none;
+}
+
 .wm-net-list {
 	border: 1px solid var(--wm-border);
 	border-radius: 8px;
@@ -878,6 +886,10 @@
 
 	.wm-panel {
 		padding: 0.65rem 0.75rem;
+	}
+
+	.wm-net-apply {
+		padding: 0 0.75rem 0.65rem;
 	}
 
 	.wm-modal-overlay {

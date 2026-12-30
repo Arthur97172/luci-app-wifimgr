@@ -1304,6 +1304,7 @@ function humanError(msg) {
         return 'Network name is required.';
     if (/uci_(write|add|list|delete)/i.test(m))
         return m;
+    if (m === 'wifi_restart_failed') return tr('wifi_restart_failed');
     return m;
 }
 
@@ -3008,7 +3009,7 @@ function netRow(type, iface, data, cliCount, country, isLast) {
 
     var expanded = (_netExpandState[sid] && _netExpandState[sid].expanded) || false;
     var editMode = (_netExpandState[sid] && _netExpandState[sid].editMode) || false;
-    var applyDiv = node('div', {});
+    var applyDiv = node('div', { 'class': 'wm-net-apply' });
 
     var wrapper = node('div', { style: isLast ? '' : 'border-bottom:1px solid var(--wm-border)' });
 
