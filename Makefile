@@ -8,7 +8,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-wifimgr
-PKG_VERSION:=2.1.0
+PKG_VERSION:=2.1.1
 PKG_RELEASE:=1
 
 PKG_LICENSE:=GPL-3.0-only
@@ -57,9 +57,33 @@ endef
 define Package/luci-app-wifimgr/postrm
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT:-}" ] && exit 0
+
+# opkg runs postrm on real removal, but also with "upgrade" (and the rollback
+# verbs) while replacing the package; apk registers it as post-deinstall,
+# which only runs on real removal. The session cleanup below logs the browser
+# out, so running it during a self-update freezes the progress poll: every
+# subsequent RPC fails and the page never learns the install finished.
+[ "$${PKG_UPGRADE}" = "1" ] && exit 0
 case "$${1:-}" in
-	upgrade) exit 0 ;;
+	upgrade|abort-upgrade|abort-install|disappear)
+		exit 0
+		;;
 esac
+
+# Same-version reinstall (the "Install update" path when the release is already
+# installed) is a remove+install to opkg: it runs postrm as "remove" with no
+# PKG_UPGRADE. The self-update worker holds its own lock across the package
+# manager call, so an active lock means this is an update, not an uninstall.
+if command -v flock >/dev/null 2>&1 && [ -e /tmp/wifimgr-update.lock ]; then
+	if ! ( exec 9>/tmp/wifimgr-update.lock && flock -n 9 ) 2>/dev/null; then
+		exit 0
+	fi
+fi
+if [ -d /tmp/wifimgr-update.lock.d ]; then
+	_wm_pid=$$(cat /tmp/wifimgr-update.lock.d/pid 2>/dev/null)
+	[ -n "$$_wm_pid" ] && kill -0 "$$_wm_pid" 2>/dev/null && exit 0
+fi
+
 rm -f /tmp/luci-indexcache* 2>/dev/null || true
 rm -rf /tmp/luci-modulecache/* 2>/dev/null || true
 rm -rf /tmp/luci-sessions/* /var/run/rpcd/sessions/* /tmp/run/rpcd/sessions/* 2>/dev/null || true
