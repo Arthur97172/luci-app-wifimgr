@@ -2686,3 +2686,30 @@ msgstr ""
 
 msgid "wifi_restart_failed"
 msgstr ""
+
+msgid "uci_write failed"
+msgstr ""
+
+msgid "uci_read failed"
+msgstr ""
+
+msgid "uci_add failed"
+msgstr ""
+
+msgid "uci_list failed"
+msgstr ""
+
+msgid "uci_delete failed"
+msgstr ""
+
+msgid "Operation failed"
+msgstr ""
+
+msgid "Invalid arguments"
+msgstr ""
+
+msgid "Write verification failed"
+msgstr ""
+
+msgid "Unknown error"
+msgstr ""

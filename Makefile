@@ -8,7 +8,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-wifimgr
-PKG_VERSION:=2.0.8
+PKG_VERSION:=2.0.9
 PKG_RELEASE:=1
 
 PKG_LICENSE:=GPL-3.0-only
@@ -33,7 +33,8 @@ if [ -z "$${IPKG_INSTROOT:-}" ]; then
 	rm -f /tmp/luci-indexcache* 2>/dev/null || true
 	rm -rf /tmp/luci-modulecache/* 2>/dev/null || true
 	for _wm_js in /www/luci-static/resources/view/wifimgr/*.js \
-		/www/luci-static/resources/wifimgr/*.js; do
+		/www/luci-static/resources/wifimgr/*.js \
+		/www/luci-static/resources/wifimgr/*.css; do
 		if [ -f "$$_wm_js" ]; then
 			touch "$$_wm_js" 2>/dev/null || true
 		fi

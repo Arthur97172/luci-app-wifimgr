@@ -1361,8 +1361,20 @@ function humanError(msg) {
         return 'WiFi 7 setup requires at least 2 radios.';
     if (/ssid/i.test(m) && /required/i.test(m))
         return 'Network name is required.';
-    if (/uci_(write|add|list|delete)/i.test(m))
-        return m;
+    if (/^uci_(write|read|add|list|delete) failed/i.test(m)) {
+        var ci = m.indexOf(':');
+        var chead = ci >= 0 ? m.slice(0, ci).trim() : m.trim();
+        var cdetail = ci >= 0 ? m.slice(ci + 1).trim() : '';
+        if (!cdetail) return tr(chead);
+        var cdetailKey = {
+            busy: 'Another operation is in progress',
+            exec_failed: 'Operation failed',
+            invalid_args: 'Invalid arguments',
+            hw_mismatch: 'Write verification failed',
+            unknown: 'Unknown error'
+        }[cdetail] || cdetail;
+        return tr(chead) + ': ' + tr(cdetailKey);
+    }
     if (m === 'wifi_restart_failed') return tr('wifi_restart_failed');
     return m;
 }

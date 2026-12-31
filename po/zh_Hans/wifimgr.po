@@ -2686,3 +2686,30 @@ msgstr "启用 4 地址 WDS 桥接，使该 AP 能与另一台支持 WDS 的 AP 
 
 msgid "wifi_restart_failed"
 msgstr "WiFi 重启失败"
+
+msgid "uci_write failed"
+msgstr "UCI 写入失败"
+
+msgid "uci_read failed"
+msgstr "UCI 读取失败"
+
+msgid "uci_add failed"
+msgstr "UCI 添加失败"
+
+msgid "uci_list failed"
+msgstr "UCI 列表读取失败"
+
+msgid "uci_delete failed"
+msgstr "UCI 删除失败"
+
+msgid "Operation failed"
+msgstr "操作失败"
+
+msgid "Invalid arguments"
+msgstr "参数无效"
+
+msgid "Write verification failed"
+msgstr "写入校验失败"
+
+msgid "Unknown error"
+msgstr "未知错误"

@@ -329,7 +329,8 @@ clear_luci_cache() {
 	rm -f /tmp/luci-indexcache* 2>/dev/null || true
 	rm -rf /tmp/luci-modulecache/* 2>/dev/null || true
 	for _js in /www/luci-static/resources/view/wifimgr/*.js \
-		/www/luci-static/resources/wifimgr/*.js; do
+		/www/luci-static/resources/wifimgr/*.js \
+		/www/luci-static/resources/wifimgr/*.css; do
 		if [ -f "$_js" ]; then
 			touch "$_js" 2>/dev/null || true
 		fi
