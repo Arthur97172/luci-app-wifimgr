@@ -1916,6 +1916,7 @@ async function sysfs_wifi_hardware() {
 async function system_dmesg_wifi() {
     try {
         const res = await fs.exec('/bin/sh', ['-c',
+            'dmesg 2>/dev/null | grep -iE "fw_version|fw_build|WM Firmware Version|QC_IMAGE_VERSION|firmware.*(version|loaded|api)" | head -n 80; ' +
             'dmesg 2>/dev/null | grep -iE "firmware|mt79|mt76|ath12k|ath11k|qcn|wcn|iwlwifi|be200|ieee80211" | tail -n 160'
         ]);
         if (res.code !== 0) return mkErr('exec_failed');
